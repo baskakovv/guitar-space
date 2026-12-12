@@ -29,6 +29,8 @@ export function createTempoControl({ tempo, onChange, compact = false }) {
   paint();
   return {
     el,
+    /** Кнопки 🐢 и 🐇 (для горячих клавиш ← →). */
+    down, up,
     get: () => t,
     set(nt) { t = nt; paint(); },
     /** Заблокировать кнопки (идёт прогон). */

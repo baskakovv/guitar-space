@@ -4,6 +4,7 @@ import { album as sharedAlbum } from '../store/album.js';
 import { dateRu, durationText, lessonLabel } from '../core/album-format.js';
 import { downloadBlob, extFor } from './download.js';
 import { createPlayback } from './playback.js';
+import { hotkeys } from './hotkeys.js';
 
 let cleanup = [];
 
@@ -57,7 +58,8 @@ export function albumScreen(el, params, app) {
 
   function confirmDelete(t) {
     const trigger = document.activeElement;
-    const close = () => { back.remove(); trigger?.focus?.(); };
+    const close = () => { offEsc(); back.remove(); trigger?.focus?.(); };
+    const offEsc = hotkeys.onEscape(() => close()); // Escape закрывает окно подтверждения
     const no = h('button', { class: 'btn btn-ghost al-btn', onclick: close }, 'Не удалять');
     const yes = h('button', { class: 'btn btn-red al-btn', onclick: async () => {
       close();

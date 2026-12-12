@@ -37,7 +37,7 @@ export function explain(item, { app } = {}) {
     h('div', { class: 'xp-text' }, e.text),
     btn);
   const back = h('div', { class: 'xp-back' }, card); // фон намеренно не закрывает карточку
-  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  const onKey = (ev) => { if (ev.key === 'Escape' || ev.key === 'Enter') { ev.preventDefault?.(); close(); } };
   function close() {
     if (done) return;
     done = true;
@@ -77,3 +77,4 @@ export function explain(item, { app } = {}) {
 }
 
 export function closeExplain() { open?.close(); }
+export const isExplainOpen = () => open !== null;

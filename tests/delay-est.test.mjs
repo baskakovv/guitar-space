@@ -15,7 +15,7 @@ function place(n, sr, hits, mk) {
   }
   return sig;
 }
-function scenario(kind, seed, delayMs, secs = 12) {
+function scenario(kind, seed, delayMs, secs = 12, scale = 1) {
   const r = rng(seed * 31 + 7);
   const n = Math.round(SR * secs);
   const hits = [];
@@ -24,6 +24,7 @@ function scenario(kind, seed, delayMs, secs = 12) {
     ? place(n, SR, hits, () => renderBell(SR, 659.25, 0.25, 0.5)) // один и тот же E5 снова и снова
     : place(n, SR, hits.filter((_, i) => i % 3 === 0), () => renderAppPluck(SR, 82.41, r, 0.3, 1.2)); // только бас E2
   const ir = makeRoomIR(SR, r, { tailMs: 100 });
+  for (let i = 0; i < n; i++) ref[i] *= scale; // тихая опора: 0,1× = −20 дБ
   const mic = roomEcho(ref, SR, ir, { delayMs, gain: 0.7 });
   const nz = noise(n, r, -55);
   for (let i = 0; i < n; i++) mic[i] += nz[i];
@@ -37,29 +38,49 @@ function runTracker(ref, mic, n) {
     for (let j = 0; j < B; j++) { a[j] = ref[i + j]; b[j] = mic[i + j]; }
     tr.pushBlock(a, b, B);
     tr.work();
-    trace.push({ t: (i + B) / SR, ms: tr.state.delayMs });
+    trace.push({ t: (i + B) / SR, ms: tr.state.delayMs, waiting: tr.state.waiting });
   }
-  return trace;
+  const lockAt = trace.find((p) => p.ms != null)?.t ?? null;
+  return { trace, lockAt };
 }
 
-test('повторяющийся колокольчик: оценка не гуляет больше ±2 мс', () => {
+test('повторяющийся колокольчик: захват к 3,5 с, после захвата ±2 мс', () => {
   for (const seed of [1, 2, 3, 4]) {
     for (const d of [120, 250]) {
       const { ref, mic, n } = scenario('bell', seed, d);
-      const trace = runTracker(ref, mic, n);
-      const seen = trace.filter((p) => p.ms != null && p.t > 4);
-      for (const p of seen) assert.ok(Math.abs(p.ms - d) <= 2, `seed ${seed}, ${d} мс: в ${p.t.toFixed(1)} с оценка ${p.ms.toFixed(1)}`);
+      const { trace, lockAt } = runTracker(ref, mic, n);
+      assert.ok(lockAt !== null && lockAt <= 3.5, `seed ${seed}, ${d} мс: захват в ${lockAt}`);
+      for (const p of trace.filter((q) => q.t >= lockAt)) assert.ok(p.ms != null && Math.abs(p.ms - d) <= 2, `seed ${seed}, ${d} мс: в ${p.t.toFixed(1)} с оценка ${p.ms}`);
+      for (const p of trace.filter((q) => q.t < lockAt && q.t > 1.5)) assert.equal(p.waiting, true, 'до захвата state.waiting');
+      assert.equal(trace.at(-1).waiting, false);
     }
   }
 });
 
-test('только бас: не прилипаем к краю 0–400 мс, ответ верный либо «неизвестно»', () => {
+test('тихий колокольчик (0,1×): захват через запасной путь к 4,5 с, без блуждания', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    for (const d of [120, 250]) {
+      const { ref, mic, n } = scenario('bell', seed, d, 12, 0.1);
+      const { trace, lockAt } = runTracker(ref, mic, n);
+      assert.ok(lockAt !== null && lockAt <= 4.5, `seed ${seed}, ${d} мс: захват в ${lockAt}`);
+      for (const p of trace.filter((q) => q.t >= lockAt)) assert.ok(Math.abs(p.ms - d) <= 2, `seed ${seed}, ${d} мс: в ${p.t.toFixed(1)} с оценка ${p.ms}`);
+    }
+  }
+});
+
+test('только бас: либо «неизвестно» всё время, либо после захвата верно; край 0–400 мс не берём', () => {
+  let locked = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const { ref, mic, n } = scenario('bass', seed, 121);
-    const trace = runTracker(ref, mic, n);
-    for (const p of trace) if (p.ms != null) assert.ok(Math.abs(p.ms - 121) <= 3, `seed ${seed}: в ${p.t.toFixed(1)} с оценка ${p.ms.toFixed(1)}`);
+    const { trace, lockAt } = runTracker(ref, mic, n);
+    if (lockAt === null) {
+      assert.ok(trace.every((p) => p.ms === null), `seed ${seed}: null всё время`);
+    } else {
+      locked++;
+      for (const p of trace.filter((q) => q.t >= lockAt)) assert.ok(p.ms != null && Math.abs(p.ms - 121) <= 3, `seed ${seed}: в ${p.t.toFixed(1)} с оценка ${p.ms}`);
+    }
     const once = estimateDelay(ref, mic, SR, 400);
-    if (once.delayMs != null && once.confidence >= 0.12) assert.ok(Math.abs(once.delayMs - 121) <= 3 || once.delayMs === null, `seed ${seed}: разовая ${once.delayMs}`);
-    assert.ok(!(once.delayMs > 395), `seed ${seed}: край диапазона ${once.delayMs}`);
+    assert.ok(once.delayMs === null || Math.abs(once.delayMs - 121) <= 3, `seed ${seed}: разовая ${once.delayMs}`);
   }
+  assert.ok(locked >= 4, `захватил только ${locked} из 6`);
 });

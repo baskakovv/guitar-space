@@ -69,6 +69,7 @@ export async function run(stage, step, app, ui) {
 
   // ---------- управление ----------
   let practice = 'song'; // song | wait | loop
+  let resultNext = null; // что делает «Дальше» на итоге: 'next' / 'solo' / null
   let loopSel = null;
   let running = false, stopReq = false;
   let playResolve = null;
@@ -79,6 +80,12 @@ export async function run(stage, step, app, ui) {
   const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
   const manual = createManual({ label: 'Получилось ✓', onClick: () => manualHit() });
   ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, manual.el, goBtn);
+  // горячие клавиши и педаль: тот же обработчик, что у кнопки; пока идёт прогон, режимы и темп заблокированы (кнопки disabled), и клавиши молчат
+  ui.hotkeys.bind({
+    main: goBtn, slower: tempoCtl.down, faster: tempoCtl.up, loop: loopBtn, wait: waitBtn, mode: modeBtn,
+    again: () => { if (!result.hidden) { closeResult('again'); return true; } if (!running) { onGo(); return true; } return false; }, // R: итог — «Ещё раз», пауза — сыграть снова, прогон — шаг заново
+    next: () => { if (!result.hidden && resultNext) { closeResult(resultNext); return true; } return false; }, // Enter на итоге: «Дальше» / «Сам»
+  });
   if (!micOk(app) && !listenOnly) { manual.show(); manual.note(true); }
 
   const bars = []; for (let i = range[0]; i <= range[1]; i++) bars.push(i);
@@ -283,10 +290,11 @@ export async function run(stage, step, app, ui) {
     refreshCtl();
     return new Promise((r) => { resultRes = r; });
   }
-  function closeResult(v) { result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
+  function closeResult(v) { resultNext = null; result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
   const btn = (cls, label, v) => h('button', { class: `btn ${cls}`, onclick: () => closeResult(v) }, label);
   function showResult(verdict, canNext) {
     const st = verdict.stars;
+    resultNext = canNext ? 'next' : null;
     return showOverlay([
       h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= st ? '' : 'off' }, '⭐'))),
       h('div', { class: 'sg-pct' }, `${Math.round(verdict.accuracy * 100)}%`),
@@ -294,6 +302,7 @@ export async function run(stage, step, app, ui) {
   }
   // «Вместе» — тренировка: без звёзд, без рекорда; предлагаем сыграть самому
   function showTogetherDone() {
+    resultNext = 'solo';
     return showOverlay([
       h('div', { class: 'sg-stars' }, '🔔'),
       h('div', { class: 'sg-pct' }, 'Теперь сам?'),

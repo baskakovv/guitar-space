@@ -54,6 +54,7 @@ export async function run(stage, step, app, ui) {
   let pending = null; // collect()
   const manual = createManual({ onClick: () => { if (phase !== 'you' || !pending) return; manualHit = true; pending.finish(); } });
   const bar = h('div', { class: 'pl-ctl echo-ctl' }, tempoCtl.el, manual.el);
+  ui.hotkeys.bind({ slower: tempoCtl.down, faster: tempoCtl.up });
   stage.append(h('div', { class: 'pl-host echo-host' }, sampleBox, youBox, pad), bar);
   if (!micOk(app)) { manual.show(); manual.note(true); }
 

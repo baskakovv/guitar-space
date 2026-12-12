@@ -77,6 +77,7 @@ export async function run(stage, step, app, ui) {
   let prevT = togetherTempo;
   tempoCtl.el.hidden = true;
   ctlBar.append(tempoCtl.el, drum, manual.el, again);
+  ui.hotkeys.bind({ again, slower: tempoCtl.down, faster: tempoCtl.up, metro: drum }); // R — «Покажи ещё», ← → темп (только в «Вместе»), M — щелчки
 
   // Где держать кнопки: сначала слева под дорожкой, потом справа под картинкой приёма (от левого края колонки до края
   // сцены); кнопки пробуем на месте и меряем, не налезают ли они на колонку. Если нигде нет места (шесть струн) —

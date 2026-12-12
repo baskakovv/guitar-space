@@ -1,6 +1,7 @@
 // Папина панель: вход через умножение, настройки, сохранение/загрузка прогресса.
 import { h, registerScreen, showScreen } from './screens.js';
 import { nextLesson, parse, serialize } from '../store/progress.js';
+import { hotkeys } from './hotkeys.js';
 
 const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
 
@@ -169,7 +170,10 @@ function panelScreen(el, app, note = '') {
         h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'),
         h('div', { class: 'panel-title' }, 'Подсказки'),
         legendRow, explainRow, orchRow,
-        h('p', { class: 'hint' }, 'Полоска «p i m a» с цветами пальцев в упражнениях. «Нажми — объясню»: слова с пунктиром и шаги карточки можно нажать, Аккордий объяснит и покажет.'))),
+        h('p', { class: 'hint' }, 'Полоска «p i m a» с цветами пальцев в упражнениях. «Нажми — объясню»: слова с пунктиром и шаги карточки можно нажать, Аккордий объяснит и покажет.'),
+        h('div', { class: 'panel-title' }, 'Клавиши и педаль'),
+        h('p', { class: 'hint' }, 'Пробел или PageDown (педаль) — «Играть/Стоп»; R или PageUp — «Ещё раз»; Enter — «Дальше»; ← → — темп; L, W, S, M — режимы и метроном; Esc никогда не выходит из урока.'),
+        h('button', { class: 'btn btn-teal', onclick: () => hotkeys.toggleHelp() }, '⌨ Показать клавиши'))),
   );
 }
 

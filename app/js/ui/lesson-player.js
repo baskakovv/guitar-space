@@ -25,6 +25,7 @@
 //                              на время речи), сцена ≈ 1024×510 / 1280×710. После каждого шага и при отмене плеер возвращает 'normal'.
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
+import { hotkeys } from './hotkeys.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
@@ -181,8 +182,10 @@ async function run(lessonId, opts, app, hooks) {
     navObs = new ResizeObserver(() => measureNav());
     for (const b of [homeBtn, backBtn, againBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
   }
+  // горячие клавиши: Enter — «Дальше», R — «Ещё раз» (шаг заново); шаги поверх этого привязывают свои кнопки через ui.hotkeys.bind
+  const offKeys = hotkeys.bind({ next: nextBtn, again: againBtn });
   hooks.stop = () => stopNavWatch();
-  const stopNavWatch = () => { keptBg?.remove(); keptBg = null; globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
+  const stopNavWatch = () => { offKeys(); keptBg?.remove(); keptBg = null; globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
   function setLayout(mode) {
     const m = mode === 'wide' ? 'wide' : 'normal';
     el.dataset.layout = m;
@@ -197,6 +200,8 @@ async function run(lessonId, opts, app, hooks) {
       stage,
       alive,
       lesson,
+      /** Привязать кнопки шага к клавишам: ui.hotkeys.bind({main, again, next, slower, faster, loop, wait, mode, metro}); снимается при конце/отмене шага. */
+      hotkeys: { bind(actions) { const off = hotkeys.bind(actions); c.onCancel(off); return off; } },
       layout(mode) { if (alive()) setLayout(mode); },
       info: { index: idx, count: n, from: fromStep, stars: () => starsFromScores(scores) },
       showDadTip(text) { dadTip = text; dadBtn.hidden = false; },

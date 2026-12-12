@@ -1,0 +1,17 @@
+/* Горячие клавиши: подписи на кнопках (только когда есть клавиатура: body.kbd) и окно со списком */
+body.kbd [data-hk]::after {
+  content: attr(data-hk); position: absolute; right: 8px; top: -12px; z-index: 5; pointer-events: none;
+  min-width: 30px; height: 28px; padding: 0 7px; box-sizing: border-box; border-radius: 9px;
+  background: #fffdf4; color: #1b1f4a; border: 2px solid #1b1f4a; box-shadow: 0 2px 0 rgba(0, 0, 0, .35);
+  font: 800 22px/24px system-ui, sans-serif; text-align: center; white-space: nowrap;
+}
+.hk-back { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 30, .72); }
+.hk-card { width: min(640px, 92vw); max-height: 94vh; overflow: auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px 24px 18px; border-radius: 32px; background: #fffdf4; color: #1b1f4a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+.hk-title { font-size: 30px; font-weight: 900; text-align: center; }
+.hk-list { display: flex; flex-direction: column; gap: 4px; }
+.hk-row { display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 700; }
+.hk-key { flex: 0 0 210px; text-align: center; padding: 2px 10px; border-radius: 10px; background: #e7ecff; border: 2px solid #1b1f4a; font-weight: 900; }
+.hk-act { flex: 1; }
+.hk-note { font-size: 22px; font-weight: 700; text-align: center; opacity: .85; }
+.hk-ok { align-self: center; min-height: 72px; min-width: 240px; font-size: 30px; }
+@media (max-height: 700px) { .hk-card { gap: 4px; padding: 10px 20px 12px; } .hk-row { font-size: 22px; } .hk-title { font-size: 26px; } }
