@@ -29,10 +29,10 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   const root = h('div', compact ? 'ex ex-compact' : 'ex');
   if ((el.getBoundingClientRect?.().width || globalThis.innerWidth || 0) >= 1200) root.classList.add('ex-wide');
   // палец каждой цели круга; finger — код ('p', 'ima'…) или карта по струнам {3:'p', 1:'im'}
-  const perTarget = fingerFor(finger, targets);
-  const used = fingersUsed(finger, targets);
+  let allFingers = fingerFor(finger, targets, count);   // по нотам всего упражнения: im чередуется через круги
+  const used = fingersUsed(finger, targets, count);
   const mapMode = typeof finger === 'object';
-  const fingerAt = (st, idx) => (multi || mapMode ? perTarget[idx] ?? perTarget[0] : perTarget[0]);
+  const fingerAt = abs => allFingers[abs % allFingers.length] ?? allFingers[0];
   const groupOf = f => (f === 'p' ? 'p' : 'fingers');
 
   // --- верх: порядок + счётчик
@@ -44,9 +44,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     c.style.setProperty('--ink', inkOn(stringColor(st)));
     c.append(h('div', 'ex-chip-glow'), h('div', 'ex-chip-n', labels === 'animals' ? ANIMALS[st].emoji : st));
     if (mapMode || used.length > 1) {   // у каждой цели свой палец: буква на кружке
-      const f = h('div', 'ex-chip-f', perTarget[i]);
-      f.style.setProperty('--f', RIGHT_FINGERS[perTarget[i]].color);
-      c.append(f);
+      c.append(h('div', 'ex-chip-f', allFingers[i]));
     }
     order.append(c);
     if (i < targets.length - 1) order.append(h('div', 'ex-arrow', '→'));
@@ -92,9 +90,9 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   const fb = renderFretboard(fbHost, { frets: 5, labels, compact });
   fbHost.append(mode);
   // приём: у карты — по одному персонажу на палец (лягушка для p, пальчик для i/m/a), меняем, когда цель сменила палец
-  let tech = createTechnique(techHost, { finger: mapMode ? perTarget[0] : finger });
-  let techFinger = mapMode ? perTarget[0] : null;
-  let curFinger = mapMode ? perTarget[0] : (finger === 'p' ? 'p' : finger);
+  let tech = createTechnique(techHost, { finger: mapMode ? allFingers[0] : finger });
+  let techFinger = mapMode ? allFingers[0] : null;
+  let curFinger = mapMode ? allFingers[0] : (finger === 'p' ? 'p' : finger);
   const rows = [...new Set(targets)].sort((a, b) => a - b);
   const laneLabels = labels === 'animals' ? 'animals' : labels === 'numbers' ? 'string' : 'notes';
   const events = sequenceToEvents(targets, count);
@@ -151,6 +149,19 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     const guess = done % targets.length;
     return targets[guess] === string ? guess : Math.max(0, targets.indexOf(string));
   }
+  // буквы на кружках — пальцы текущего круга
+  let chipRound = 0;
+  function paintChipFingers(r) {
+    chipRound = r;
+    chips.forEach((c, i) => {
+      const f = c.querySelector('.ex-chip-f');
+      if (!f) return;
+      const letter = fingerAt(r * targets.length + i);
+      f.textContent = letter;
+      f.style.setProperty('--f', RIGHT_FINGERS[letter].color);
+    });
+  }
+  if (mapMode || used.length > 1) paintChipFingers(0);
   function paintChips(idx) {
     const pos = idx ?? -1;
     chips.forEach((c, i) => {
@@ -159,11 +170,13 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       c.classList.toggle('next', multi && pos >= 0 && i === pos + 1);
     });
   }
-  function highlight(string, idx = chipIndex(string)) {
+  function highlight(string, idx = chipIndex(string), abs = Math.min(done, total - 1)) {
     curIdx = idx;
     paintChips(string == null ? null : idx);
     if (string == null) { fb.setTarget(null); tech.idle(); stepProgress(null); return; }
-    const f = fingerAt(string, idx);
+    const rnd = Math.floor(abs / targets.length);
+    if (rnd !== chipRound && (mapMode || used.length > 1)) paintChipFingers(rnd);
+    const f = fingerAt(abs);
     useFinger(f);
     fb.setTarget({ string, finger: f });
   }
@@ -213,6 +226,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     const token = ++demoToken;
     stopLoop(); demoing = true;
     const seq = demoSequence(targets, rounds);
+    allFingers = fingerFor(finger, targets, Math.max(count, Math.ceil(seq.length / targets.length)));
     const dt = 60 / tempo;
     setMode('demo');
     for (let i = 0; i < total; i++) lane.mark(i, null);
@@ -229,7 +243,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       if (wait > 0) await sleep(wait);
       if (token !== demoToken || destroyed) return;
       const [st, ci] = seq[i];
-      highlight(st, ci);
+      highlight(st, ci, i);
       fb.pluck(st, 'demo');
       play(st);
     }

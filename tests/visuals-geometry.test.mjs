@@ -142,6 +142,13 @@ test('fingerFor: карта по струнам, im чередует i/m и ка
   assert.deepEqual(fingerFor(spec, ['3-0', '1-0', '3-0', '1-0']), ['p', 'i', 'p', 'm']);
   assert.deepEqual(fingerFor({ 2: 'im', 3: 'a' }, [2, 2, 2, 3]), ['i', 'm', 'i', 'a']);
 });
+test('fingerFor: im чередует через круги (count)', () => {
+  assert.deepEqual(fingerFor({ 1: 'im' }, [1], 4), ['i', 'm', 'i', 'm']);
+  assert.deepEqual(fingerFor({ 3: 'p', 1: 'im' }, [3, 1], 2), ['p', 'i', 'p', 'm']);
+  assert.deepEqual(fingerFor({ 1: 'im', 3: 'p' }, [1, 1, 3], 2), ['i', 'm', 'p', 'i', 'm', 'p']);
+  assert.deepEqual(fingerFor({ 1: 'im' }, [1], 8).join(''), 'imimimim');
+  assert.deepEqual(fingerFor('ima', [1, 2], 2), ['a', 'm', 'a', 'm']);
+});
 test('fingersUsed: различные пальцы в порядке появления', () => {
   assert.deepEqual(fingersUsed({ 3: 'p', 1: 'im' }, [3, 1, 3, 1]), ['p', 'i', 'm']);
   assert.deepEqual(fingersUsed('p', [6]), ['p']);

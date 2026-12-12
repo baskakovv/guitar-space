@@ -22,7 +22,7 @@ export async function run(stage, step, app, ui) {
   const common = app.content.common;
   const { targets, count, finger } = step;
   const mapMode = typeof finger === 'object';
-  const used = fingersUsed(finger, targets);
+  const used = fingersUsed(finger, targets, count);
   const groups = [...new Set(used.map(ICON_GROUP))]; // какие «Что делать» нужны, в порядке появления
   const group = groups[0];
   const first = ui.lesson?.steps ? isFirstPlay(ui.lesson.steps, ui.info.index, ui.info.from) : true;

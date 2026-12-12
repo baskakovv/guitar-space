@@ -58,26 +58,29 @@ export function fingerForString(s) { return s >= 4 ? 'p' : s === 3 ? 'i' : s ===
 
 const strOf = t => (typeof t === 'string' ? parseInt(t, 10) : t);
 /**
- * Какой палец играет каждую цель круга. spec: 'p'|'i'|'m'|'a' (все одним), 'im'/'ima' (по струне, R3),
- * либо карта {струна: 'p'|'i'|'m'|'a'|'im'}: 'im' чередует i, m на подряд идущих нотах этой струны внутри круга
- * (каждый круг начинается с i, поэтому круги одинаковы). targets — номера струн или sf-строки '3-0'.
+ * Какой палец играет каждую ноту упражнения (targets × count, круг за кругом). spec: 'p'|'i'|'m'|'a' (все одним),
+ * 'im'/'ima' (по струне, R3), либо карта {струна: 'p'|'i'|'m'|'a'|'im'}: 'im' чередует i, m непрерывно по всем нотам
+ * этой струны через все круги (i,m,i,m…), даже если за круг струна встречается один раз. targets — номера струн или sf-строки.
+ * count по умолчанию 1: тогда результат — один круг.
  */
-export function fingerFor(spec, targets) {
+export function fingerFor(spec, targets, count = 1) {
   const ss = targets.map(strOf);
   if (spec && typeof spec === 'object') {
     const seen = {};
-    return ss.map(st => {
+    const out = [];
+    for (let r = 0; r < count; r++) for (const st of ss) {
       const f = spec[st];
-      if (f !== 'im') return f;
+      if (f !== 'im') { out.push(f); continue; }
       const k = seen[st] = (seen[st] ?? -1) + 1;
-      return k % 2 === 0 ? 'i' : 'm';
-    });
+      out.push(k % 2 === 0 ? 'i' : 'm');
+    }
+    return out;
   }
-  if (spec.length === 1) return ss.map(() => spec);
-  return ss.map(st => (spec.includes(fingerForString(st)) ? fingerForString(st) : spec[0]));
+  const round = spec.length === 1 ? ss.map(() => spec) : ss.map(st => (spec.includes(fingerForString(st)) ? fingerForString(st) : spec[0]));
+  return Array.from({ length: count }, () => round).flat();
 }
 /** Различные пальцы упражнения в порядке появления. */
-export function fingersUsed(spec, targets) { return [...new Set(fingerFor(spec, targets))]; }
+export function fingersUsed(spec, targets, count = 1) { return [...new Set(fingerFor(spec, targets, count))]; }
 
 /**
  * Струна-«кочка»: куда садится палец после апояндо.
