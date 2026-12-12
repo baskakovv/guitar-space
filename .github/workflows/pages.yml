@@ -23,7 +23,8 @@ jobs:
         run: python3 tools/build_precache.py --stamp-sw
       - name: Guard - sw.js must be stamped
         run: |
-          if grep -q "__VERSION__" app/sw.js; then echo 'sw.js not stamped'; exit 1; fi
+          if grep -qF "const VERSION = '__VERSION__';" app/sw.js; then echo 'sw.js not stamped'; exit 1; fi
+          grep -qE "^const VERSION = '[0-9a-f]{8,}';" app/sw.js || { echo 'sw.js VERSION is not a hash'; exit 1; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
