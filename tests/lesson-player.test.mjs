@@ -134,3 +134,11 @@ test('фикстура T1 проходит validateLesson', () => {
   const t1 = JSON.parse(readFileSync(new URL('./fixtures/T1.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateLesson(t1, { sprites: new Set(['crew/boy_wave']) }), []);
 });
+
+test('гриф: нажатия чередуют «гриф» и «лады»', async () => {
+  const { nextNeckPart } = await import('../app/js/ui/visuals/guitar.js');
+  assert.equal(nextNeckPart(null), 'neck');
+  assert.equal(nextNeckPart('neck'), 'frets');
+  assert.equal(nextNeckPart('frets'), 'neck');
+  assert.equal(nextNeckPart('body'), 'neck');
+});

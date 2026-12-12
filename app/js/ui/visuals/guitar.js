@@ -26,6 +26,9 @@ const TAG = { head: [120, 124], pegs: [120, 380], neck: [372, 120], frets: [372,
 
 let uid = 0;
 
+/** Повторные нажатия на гриф чередуют части: сначала «гриф», потом «лады», потом снова «гриф». */
+export function nextNeckPart(current) { return current === 'neck' ? 'frets' : 'neck'; }
+
 export function renderGuitar(el, opts = {}) {
   const id = `gt${++uid}`;
   const showAll = opts.labels === true;
@@ -107,9 +110,8 @@ export function renderGuitar(el, opts = {}) {
   const hit = (name, el2) => { el2.setAttribute('data-part', name); hits.append(el2); };
   hit('body', s('path', { d: BODY }));
   hit('strings', s('rect', { x: 540, y: 184, width: 380, height: 92, rx: 12 }));
-  hit('neck', s('rect', { x: NUT, y: 160, width: NECK_LEN + 10, height: 140 }));
+  hit('neck', s('rect', { x: NUT - 6, y: NECK_Y0 - 10, width: NECK_END - NUT + 12, height: NECK_Y1 - NECK_Y0 + 20 })); // весь гриф — одна зона
   hit('head', s('path', { d: HEAD, stroke: 'transparent', 'stroke-width': 24 }));
-  for (let n = 1; n <= 7; n++) hit('frets', s('rect', { x: fx(n) - 20, y: 176, width: 40, height: 108 }));
   for (const [px, top] of PEGS) hit('pegs', s('circle', { cx: px, cy: top ? edgeY(px, top) - 22 : edgeY(px, top) + 22, r: 36 }));
   hit('bridge', s('rect', { x: 900, y: 166, width: 70, height: 128, rx: 14 }));
   hit('soundhole', s('circle', { cx: HOLE.x, cy: HOLE.y, r: 62 }));
@@ -174,12 +176,15 @@ export function renderGuitar(el, opts = {}) {
   svg.addEventListener('click', (e) => {
     const t = e.target.closest?.('[data-part]');
     if (!t) return;
-    const name = t.dataset.part;
+    const name = t.dataset.part === 'neck' ? nextNeckPart(current) : t.dataset.part;
     highlight(name);
     onPart?.(name);
   });
 
   el.replaceChildren(svg);
   highlight(opts.highlight);
-  return { highlight, get current() { return current; }, destroy() { svg.remove(); } };
+  // размер таблички зависит от масштаба: пересчитываем при изменении размера
+  let ro = null;
+  if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => paint()); ro.observe(svg); }
+  return { highlight, get current() { return current; }, destroy() { ro?.disconnect(); svg.remove(); } };
 }
