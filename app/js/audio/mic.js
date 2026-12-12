@@ -6,11 +6,16 @@
 // по запасу у атаки. В режиме «наушники» (или без AudioWorklet) — прежний сырой путь.
 // deps.trace(row) — отладочный крючок (строки тиков и выдачи онсетов) для стендов и скриптов разбора; в приложении не задан.
 //
-// mic.listening(true) — шаг слушает игру ребёнка: фильтр эха замирает (не учится на гитаре), listening(false) — снова
-// учится. Вешает это общий listen() шагов (steps/mic-util.js). Если слушать некому (нет подписчиков onset/note) дольше
-// AUTO_RELEASE_MS, фильтр снова учится сам: забытый listening(true) не замораживает его навсегда.
-// Фильтр сохраняется (deps.aecStore) раз в минуту, пока он хорошо работает и шаг не слушает; при старте —
-// восстанавливается (ворклет проверит его первую секунду звука) и стартует с задержки прошлой проверки (deps.aecSeed).
+// Когда фильтр учится: только в «окнах настройки» — mic.tuning(true) («Аккордий настраивает уши», фаза «слушаю эхо»
+// проверки звука) — или пока он ещё не сошёлся. Сошедшийся фильтр вне окон заморожен: ребёнок с гитарой в руках
+// играет и между шагами (пока Аккордий говорит), и обучение на гитаре портит фильтр. mic.listening(true) — шаг слушает
+// игру ребёнка: фильтр не учится никогда (вешает это общий listen() шагов, steps/mic-util.js). Если слушать некому
+// (нет подписчиков onset/note) дольше AUTO_RELEASE_MS, listening снимается сам.
+// Запасной путь: шаг слушает, а фильтр не сошёлся дольше FALLBACK_MS (наушники при выключенном переключателе — эха
+// нет и сходиться не на чем; очень тихо; фильтр сброшен сторожем) — читаем сырой микрофон без гейта, как в режиме
+// «наушники», пока фильтр снова не сойдётся. Иначе осторожный гейт глушит всё, пока звучит приложение.
+// Фильтр сохраняется (deps.aecStore) в конце окна настройки, если он хорошо работает; при старте — восстанавливается
+// (ворклет проверит его первую секунду звука) и стартует с задержки прошлой проверки (deps.aecSeed).
 import { detectPitch, rms as calcRms } from '../core/pitch.js';
 import { createOnsetDetector } from '../core/onset.js';
 import { AEC_BLOCK } from '../core/aec.js';
@@ -42,6 +47,7 @@ const UNKNOWN_DELAY_SEC = 0.2, UNKNOWN_SLACK_SEC = 0.25; // задержка е�
 const AUTO_RELEASE_MS = 5000;
 const SAVE_EVERY_MS = 60000, SAVE_MIN_DB = 15;
 const LATENCY_WAIT_MS = 1000, LATENCY_RECHECK_MS = 3000;
+const FALLBACK_MS = 1500; // шаг слушает, фильтр не сошёлся столько — сырой микрофон без гейта
 
 function energyTail(buf, n) {
   let s = 0;
@@ -76,6 +82,8 @@ export function createMic(ctx, deps = {}) {
   let rPrev = 0;
   let lastEmit = { t: -Infinity, freq: 0 };
   let listenOn = false, idleSince = null;
+  let tuneOn = false, learnPosted = null, saveAfterTune = false;
+  let uncSince = null, rawFallback = false; // запасной путь: с какого момента шаг слушает несошедшийся фильтр
   let node = null; // AudioWorkletNode «aec»
   let lastSaveAt = -Infinity;
 
@@ -90,22 +98,32 @@ export function createMic(ctx, deps = {}) {
       return () => { if (done) return; done = true; if (type in subs) subs[type]--; off(); };
     },
     /** Состояние эхоподавления: active — микрофон слушается через AEC; остальное присылает ворклет. */
-    aec: { active: false, delayMs: null, erleDb: null, doubleTalk: false, converged: false, learning: true, restored: 'none' },
+    aec: { active: false, delayMs: null, erleDb: null, doubleTalk: false, converged: false, learning: true, restored: 'none', fallback: false },
     /** Кратко для проверки звука и папиной панели. */
     aecState() {
       const a = mic.aec;
-      return { converged: a.active && a.converged, erleDb: a.erleDb, delayMs: a.delayMs, active: a.active, learning: a.learning, restored: a.restored };
+      return { converged: a.active && a.converged, erleDb: a.erleDb, delayMs: a.delayMs, active: a.active, learning: a.learning, restored: a.restored, tuning: tuneOn, fallback: a.active && a.fallback };
     },
-    /** Шаг слушает игру ребёнка (true): фильтр эха не учится. false — снова учится. */
+    /** Шаг слушает игру ребёнка (true): фильтр эха не учится. false — шаг больше не слушает. */
     listening(on) {
       const v = Boolean(on);
       idleSince = null;
       if (v === listenOn) return;
       listenOn = v;
-      mic.aec.learning = !v;
-      post({ type: 'learn', on: !v });
+      if (!v) { uncSince = null; setFallback(false); }
+      syncLearn();
     },
     get isListening() { return listenOn; },
+    /** Окно настройки (true): ребёнка попросили не играть, звучит голос / «вжух» / оркестр — фильтр учится, даже если
+     *  уже сошёлся. false — окно кончилось: сошедшийся фильтр замирает и сохраняется. */
+    tuning(on) {
+      const v = Boolean(on);
+      if (v === tuneOn) return;
+      tuneOn = v;
+      if (!v) saveAfterTune = true;
+      syncLearn();
+    },
+    get isTuning() { return tuneOn; },
     /** Сохранить фильтр сейчас (если он сошёлся). → Promise<boolean>. */
     saveAec() { return requestSave(true); },
     mute() { mic.muted = true; pending = null; },
@@ -119,6 +137,22 @@ export function createMic(ctx, deps = {}) {
   };
 
   function post(m) { try { node?.port.postMessage(m); } catch { /* ignore */ } }
+  /** Учится ли фильтр: никогда, пока шаг слушает; иначе — в окне настройки или пока не сошёлся. */
+  function syncLearn() {
+    const want = !listenOn && (tuneOn || !mic.aec.converged);
+    mic.aec.learning = want;
+    if (want === learnPosted) return;
+    learnPosted = want;
+    post({ type: 'learn', on: want });
+  }
+  function setFallback(on) {
+    if (rawFallback === on) return;
+    rawFallback = on;
+    mic.aec.fallback = on;
+    pending = null; // источник сменился: начатая атака и база уровня — от другого сигнала
+    switched = true;
+  }
+  let switched = false;
 
   async function doStart() {
     let stream = null;
@@ -178,7 +212,8 @@ export function createMic(ctx, deps = {}) {
       n.connect(echo, 1, 0);
       n.port.onmessage = (e) => onWorklet(e?.data);
       if (saved) post({ type: 'import', state: saved });
-      if (!listenOn) post({ type: 'learn', on: true }); else post({ type: 'learn', on: false });
+      learnPosted = null;
+      syncLearn();
       // задержка вывода выросла (Bluetooth подключился позже) — ворклет пересоздаёт фильтр с бо́льшим запасом
       if (deps.latencyRecheck !== false) {
         setTimeout(() => {
@@ -200,9 +235,13 @@ export function createMic(ctx, deps = {}) {
       mic.aec.delayMs = Number.isFinite(s.delayMs) ? s.delayMs : null;
       mic.aec.erleDb = Number.isFinite(s.erleDb) ? s.erleDb : null;
       mic.aec.doubleTalk = Boolean(s.doubleTalk);
+      const was = mic.aec.converged;
       mic.aec.converged = Boolean(s.converged);
       if (typeof s.restored === 'string') mic.aec.restored = s.restored;
-      if (!listenOn && mic.aec.active && mic.aec.converged && mic.aec.erleDb >= SAVE_MIN_DB && now() - lastSaveAt >= SAVE_EVERY_MS) requestSave(false);
+      // сохраняем свежевыученное: в конце окна настройки или когда фильтр сошёлся сам (дальше он замрёт)
+      const good = mic.aec.active && mic.aec.converged && mic.aec.erleDb >= SAVE_MIN_DB && !listenOn && !tuneOn;
+      if (good && (saveAfterTune || (!was && learnPosted && now() - lastSaveAt >= SAVE_EVERY_MS))) { saveAfterTune = false; requestSave(false); }
+      syncLearn();
     } else if (m?.type === 'snapshot') {
       const cb = saveWaiters.splice(0);
       const ok = Boolean(m.state && deps.aecStore);
@@ -213,7 +252,7 @@ export function createMic(ctx, deps = {}) {
   const saveWaiters = [];
   function requestSave(force) {
     if (!node || !deps.aecStore || !mic.aec.active) return Promise.resolve(false);
-    if (!force && saveWaiters.length) return Promise.resolve(false);
+    if (!force && (saveWaiters.length || now() - lastSaveAt < 1000)) return Promise.resolve(false);
     lastSaveAt = now();
     return new Promise((resolve) => { saveWaiters.push(resolve); post({ type: 'export' }); });
   }
@@ -227,6 +266,7 @@ export function createMic(ctx, deps = {}) {
       a.on = want;
       post({ type: 'enable', on: want });
       pending = null;
+      switched = true;
     }
     mic.aec.active = want;
     return want;
@@ -234,7 +274,14 @@ export function createMic(ctx, deps = {}) {
 
   function tick(ana, detect) {
     if (ctx.state !== 'running') return;
-    const useAec = syncMode(ana);
+    const aecOn = syncMode(ana);
+    // запасной путь: шаг слушает, а фильтр не сошёлся FALLBACK_MS — сырой микрофон без гейта, пока не сойдётся
+    if (aecOn && listenOn && !mic.aec.converged) {
+      uncSince ??= now();
+      if (now() - uncSince >= (deps.fallbackMs ?? FALLBACK_MS)) setFallback(true);
+    } else { uncSince = null; setFallback(false); }
+    const useAec = aecOn && !rawFallback; // остаток AEC с гейтом; иначе сырой микрофон
+    const tuned = aecOn; // приёмы для звучащего фона (свежая атака, окно высоты, субгармоники) — и на запасном пути
     // забытый listening(true): ни одного подписчика онсетов и нот — значит, никто не слушает, фильтр снова учится
     if (listenOn && subs.onset === 0 && subs.note === 0) {
       idleSince ??= now();
@@ -257,17 +304,20 @@ export function createMic(ctx, deps = {}) {
     bus.emit('level', { rms: r });
     // детектор обновляем всегда, чтобы база не «залипала» во время приглушения. С AEC атаку ищем по свежей части
     // кадра (то, что пришло за этот тик): следующая нота, пока звенит предыдущая, иначе тонет в длинном окне
-    const ra = useAec && deps.freshAttack !== false ? Math.sqrt(energyTail(buf, freshN) / freshN) : r;
-    const attack = detect(ra, tMs) && ra > RISE * rPrev;
+    const ra = tuned && deps.freshAttack !== false ? Math.sqrt(energyTail(buf, freshN) / freshN) : r;
+    const attack = detect(ra, tMs) && ra > RISE * rPrev && !switched; // на тике смены источника скачок уровня — не атака
     rPrev = ra;
+    switched = false;
     if (mic.muted) return;
 
     const gateOk = margin >= G.gate;
+    // запасной путь: эхо в микрофоне есть, но оценки нет — высоту, совпавшую с нотой приложения, не принимаем вовсе
+    const plMargin = rawFallback ? 0 : margin;
     // атака: только если гейт открыт (атака эха — не наша и паузу после атаки не занимает) и пауза прошла
     let newAttack = false;
     if (attack && gateOk && tMs - lastAttack >= REFRACTORY_MS) {
       if (pending) emitOnset(pending, pending.last, margin); // новая атака, пока прежняя не завершена: сначала прежняя
-      pending = { t0: tMs, rms: r, last: null, margin, appNote: false };
+      pending = { t0: tMs, rms: r, last: null, margin, plMargin, appNote: false };
       lastAttack = tMs;
       newAttack = true;
     }
@@ -276,12 +326,12 @@ export function createMic(ctx, deps = {}) {
     // высоту ищем, если гейт открыт — или если уже идёт чистая атака (ребёнок начал раньше, чем пришло эхо)
     if (r > NOTE_RMS && (gateOk || pending)) {
       // свежая атака с AEC: высоту ищем по последним pitchN отсчётам — в длинном кадре ещё звенит прежняя нота
-      const pb = useAec && pending && pitchN < buf.length ? buf.subarray(buf.length - pitchN) : buf;
+      const pb = tuned && pending && pitchN < buf.length ? buf.subarray(buf.length - pitchN) : buf;
       p = detectPitch(pb, ctx.sampleRate);
       if (p && !(p.clarity > NOTE_CLARITY)) p = null;
-      if (p && useAec && subharm) p = upFromSubharmonic(pb, p);
+      if (p && tuned && subharm) p = upFromSubharmonic(pb, p);
       // нота приложения из динамика: решаем по запасу у атаки (к этому кадру эхо приложения могло догнать ребёнка)
-      const mRef = pending ? pending.margin : margin;
+      const mRef = pending ? pending.plMargin : plMargin;
       if (p && mRef < G.pitch && isAppNote(p.freq)) { p = null; appNote = true; }
     }
     if (p && gateOk) bus.emit('note', { ...noteFromFreq(p.freq), clarity: p.clarity, rms: r, tMs });
@@ -300,7 +350,7 @@ export function createMic(ctx, deps = {}) {
     } else if (!newAttack) {
       pending.last = null; // «2 кадра подряд»
     }
-    if (tMs - pending.t0 >= (useAec ? aecTimeout : ONSET_TIMEOUT_MS)) {
+    if (tMs - pending.t0 >= (tuned ? aecTimeout : ONSET_TIMEOUT_MS)) {
       emitOnset(pending, null, margin);
       pending = null;
     }
@@ -313,7 +363,7 @@ export function createMic(ctx, deps = {}) {
     deps.trace?.({ emit: true, t0: pd.t0, freq, marginNow, attackMargin: pd.margin, appNote: pd.appNote });
     if (m < (freq ? EMIT_PITCH_GATE_DB : EMIT_GATE_DB)) return;
     if (!freq && pd.appNote) return; // высота совпадала с нотой приложения — это она и была
-    if (freq && pd.margin < G.pitch && isAppNote(freq)) return;
+    if (freq && (pd.plMargin ?? pd.margin) < G.pitch && isAppNote(freq)) return;
     // та же высота сразу после принятой ноты: остаток снова вырос (пришло эхо приложения) — это та же нота
     if (freq && lastEmit.freq && pd.t0 - lastEmit.t < DEDUPE_MS && Math.abs(1200 * Math.log2(freq / lastEmit.freq)) <= DEDUPE_CENTS) return;
     if (freq) lastEmit = { t: pd.t0, freq };

@@ -206,18 +206,43 @@ test('inline: упавший шаг — left, прогресс цел', async ()
   assert.equal(snap(app), before);
 });
 
-test('«Аккордий настраивает уши»: «вжух» перед шагом с микрофоном, если фильтр не сошёлся; не перед «say» и не в наушниках', async () => {
-  const run = async (aec, types) => {
+test('«Аккордий настраивает уши»: перед первым шагом с микрофоном — всегда; дальше — пока не сошёлся, не больше 2 раз; не перед «say» и не в наушниках', async () => {
+  const run = async (aec, types, { converges = true, talking = 0 } = {}) => {
     const app = makeApp(lesson(types));
     const log = [];
-    app.content.common.tuneEars = line('Секунду!');
-    app.mic = { aecState: () => aec, isListening: false };
-    app.audio = { ctx: { currentTime: 0 }, synth: { whoosh: () => { log.push('whoosh'); aec.converged = true; return 0.01; } } };
+    let talk = talking;
+    app.akkordiy.say = async (l) => { log.push(`say:${l.text}`); };
+    Object.defineProperty(app.akkordiy, 'talking', { get: () => (talk > 0 ? (talk--, true) : false) });
+    app.content.common.tuneEars = line('Тсс!');
+    app.mic = { aecState: () => aec, isListening: false, tuning: (v) => log.push(`tuning:${v}`) };
+    app.audio = { ctx: { currentTime: 0 }, synth: { whoosh: () => { log.push('whoosh'); if (converges) aec.converged = true; return 0.01; } } };
     const loadStep = (type) => ({ run: async () => { log.push(type); return { score: 1 }; } });
     await playLesson('X1', { el: new FakeEl('div'), loadStep }, app);
     return log;
   };
-  assert.deepEqual(await run({ active: true, converged: false }, ['say', 'play', 'echo']), ['say', 'whoosh', 'play', 'echo'], 'один раз: после «вжуха» фильтр сошёлся');
-  assert.deepEqual(await run({ active: true, converged: true }, ['play']), ['play'], 'сошёлся — без «вжуха»');
+  const W = ['tuning:true', 'say:Тсс!', 'whoosh', 'tuning:false'];
+  assert.deepEqual(await run({ active: true, converged: false }, ['say', 'play', 'echo']), ['say', ...W, 'play', 'echo'], 'после «вжуха» сошёлся — дальше без него');
+  assert.deepEqual(await run({ active: true, converged: true }, ['say', 'play', 'echo']), ['say', ...W, 'play', 'echo'], 'сошёлся — всё равно в начале урока (ребёнок молчит, фильтр освежается)');
   assert.deepEqual(await run({ active: false, converged: false }, ['play']), ['play'], 'наушники/без микрофона — без «вжуха»');
+  assert.deepEqual(await run({ active: true, converged: false }, ['play', 'echo', 'play', 'ear'], { converges: false }), [...W, 'play', ...W, 'echo', 'play', 'ear'], 'не сходится — не больше двух раз за урок');
+  assert.deepEqual(await run({ active: true, converged: true }, ['play'], { talking: 3 }), [...W, 'play'], 'прежняя реплика договаривается до «вжуха» (без обрыва)');
+});
+
+test('«Аккордий настраивает уши»: «Назад»/выход во время настройки — сразу, шаг не запускается, окно настройки закрыто', async () => {
+  made.length = 0;
+  const app = makeApp(lesson(['play', 'finish']));
+  const log = [];
+  app.akkordiy.say = () => new Promise(() => {}); // реплика «не кончается»
+  app.content.common.tuneEars = line('Тсс!');
+  app.mic = { aecState: () => ({ active: true, converged: false }), isListening: false, tuning: (v) => log.push(`tuning:${v}`) };
+  app.audio = { ctx: { currentTime: 0 }, synth: { whoosh: () => { log.push('whoosh'); return 0.01; } } };
+  const loadStep = (type) => ({ run: async () => { log.push(type); return { score: 1 }; } });
+  const p = playLesson('X1', { el: new FakeEl('div'), loadStep }, app);
+  await tick(50);
+  made.find((e) => e.attrs['aria-label'] === 'Домой').listeners.click[0]();
+  const res = await Promise.race([p, tick(500).then(() => 'hang')]);
+  assert.notEqual(res, 'hang', 'выход не ждёт конца настройки');
+  assert.equal(res.left, true);
+  await tick(20);
+  assert.deepEqual(log, ['tuning:true', 'tuning:false'], 'шаг не запускался, «вжуха» не было, окно закрыто');
 });

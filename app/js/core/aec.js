@@ -53,7 +53,8 @@ export const AEC_DEFAULTS = Object.freeze({
   CONVERGED_MIN_S: 0.5, // … но не раньше, чем фильтр проучился столько секунд (первые слоги речи — ещё не комната)
   READY_DB: 8, // быстрая ERLE выше — фильтр заработал: с этого момента ищем «двойной разговор» (навсегда, до сброса)
   BROKEN_HOLD_S: 0.3,
-  PROBATION_S: 1, // восстановленный фильтр проверяем столько секунд звука приложения
+  BROKEN_FROZEN_S: 0.05, // фильтр заморожен (шаг слушает): «сломан» столько подряд — гейт осторожен
+  PROBATION_S: 0.5, // восстановленный фильтр проверяем столько секунд звука приложения (гейт пока осторожен)
   PROBATION_DB: 6, // ERLE ниже — восстановленный фильтр не подходит (другая комната, другая громкость)
   NOVELTY_RATIO: 4, // энергия опоры у прямого звука выросла в 4 раза (6 дБ) против недавней — пришёл новый звук
   NOVELTY_HOLD_MS: 150, // столько после нового звука опоры: ERLE не меряем, «двойной разговор» не ищем, гейт осторожнее
@@ -78,7 +79,7 @@ export function createAec({ sampleRate = 48000, blockSize = AEC_BLOCK, partition
   const {
     MARGIN_MS, REALIGN_TOL_MS, REALIGN_FFTS, ACTIVE, STEP, NORM_REG, REG_FLOOR_DBFS, EXCITE_DB, EXCITE_TAU_S, PROP_FLOOR,
     CONSTRAIN_PER_BLOCK, PRE_GUARD_MS, DT_RATIO, BROKEN_RATIO, CORR_BROKEN, DIVERGE_BLOCKS, DIVERGE_WIN_MS, DIVERGE_DB, GATE_SAFETY, GATE_FLOOR,
-    CONVERGED_DB, CONVERGED_MIN_S, READY_DB, BROKEN_HOLD_S, PROBATION_S, PROBATION_DB, NOVELTY_RATIO, NOVELTY_HOLD_MS, NOVELTY_BOOST,
+    CONVERGED_DB, CONVERGED_MIN_S, READY_DB, BROKEN_HOLD_S, BROKEN_FROZEN_S, PROBATION_S, PROBATION_DB, NOVELTY_RATIO, NOVELTY_HOLD_MS, NOVELTY_BOOST,
     NOVELTY_GUARD, NOVELTY_EXEMPT, RES_LEARN, RES_U_SAFE, RES_KAPPA, RES_BETA, RES_GP_EVERY, RES_ERLE_TAU_S,
     RES_TONE_RATIO, RES_TONE_HOLD_S, RES_TONE_FRAC, RES_TONE_MEM_S,
   } = T;
@@ -401,11 +402,14 @@ export function createAec({ sampleRate = 48000, blockSize = AEC_BLOCK, partition
       brokenHold = blk(BROKEN_HOLD_S);
     }
 
-    // «сломан»: остаток больше микрофона или почти целиком повторяет оценку эха (громкость/путь изменились)
+    // «сломан»: остаток больше микрофона или почти целиком повторяет оценку эха (громкость/путь изменились). И когда
+    // фильтр заморожен: шаг слушает, громкость прибавили — гейт должен стать осторожным, а не верить старой ERLE
+    // (гитара ребёнка с оценкой эха не коррелирует и микрофона не громче — её это не задевает)
     const corr = Syf > 0 && Sff > 0 ? (Sfy * Sfy) / (Sff * Syf) : 0;
-    const broken = learning && refActive && loud && Syf > 0.05 * Sdd && (Sff > BROKEN_RATIO * Sdd || (ready && corr > CORR_BROKEN && Sff > (DT_RATIO * Syf) / erleLin));
+    const broken = refActive && loud && Syf > 0.05 * Sdd && (Sff > BROKEN_RATIO * Sdd || (ready && corr > CORR_BROKEN && Sff > (DT_RATIO * Syf) / erleLin));
     brokenCnt = broken ? brokenCnt + 1 : 0;
-    if (brokenCnt >= 2) brokenHold = blk(BROKEN_HOLD_S);
+    // замороженный фильтр: «сломан» — только устойчиво (громкость, путь); короткое несовпадение на новом звуке — нет
+    if (brokenCnt >= (learning ? 2 : blk(BROKEN_FROZEN_S))) brokenHold = blk(BROKEN_HOLD_S);
     else if (brokenHold > 0) brokenHold--;
 
     // новый звук опоры (у прямого звука): фильтр его ещё не знает, остаток вырастет — это не игра ребёнка
@@ -452,7 +456,7 @@ export function createAec({ sampleRate = 48000, blockSize = AEC_BLOCK, partition
     }
 
     // выход для гейта: оценка остаточного эха
-    if (!everConverged || brokenHold > 0) {
+    if (!everConverged || brokenHold > 0 || probation > 0) { // восстановленный фильтр на испытании — тоже осторожно
       const a = refAny ? 1 : 0;
       for (let i = 0; i < B; i++) echo[i] = out[i] * (actPrev + ((a - actPrev) * (i + 1)) / B);
       actPrev = a;
@@ -468,7 +472,7 @@ export function createAec({ sampleRate = 48000, blockSize = AEC_BLOCK, partition
     state.learning = learning;
     debug.Sdd = Sdd; debug.Sff = Sff; debug.Syf = Syf; debug.See = See; debug.copied = copied; debug.resetBg = resetBg;
     debug.broken = broken; debug.novelty = novelty; debug.erleLin = erleLin; debug.dt = dt; debug.ready = ready; debug.erleFast = erleFast;
-    debug.mode = brokenHold > 0 || !everConverged ? 1 : 0; debug.diverged = diverged; debug.realigning = rjPhase > 0;
+    debug.mode = brokenHold > 0 || !everConverged || probation > 0 ? 1 : 0; debug.diverged = diverged; debug.realigning = rjPhase > 0;
 
     // шаг адаптации: заморозка, пока шаг слушает, при тишине опоры, перегрузке, «двойном разговоре» и сдвиге опоры
     frozen = !learning || rjPhase > 0 || !refActive || saturated > 0 || (dt && brokenHold === 0);
@@ -610,7 +614,7 @@ export function createAec({ sampleRate = 48000, blockSize = AEC_BLOCK, partition
         if (c2 > nf) { bNum[j] += c2; bDen[j] += AR[j] * AR[j] + AI[j] * AI[j]; }
       }
     }
-    const careful = !everConverged || brokenHold > 0;
+    const careful = !everConverged || brokenHold > 0 || probation > 0;
     if (!careful && ++gpAge >= RES_GP_EVERY) { gpAge = 0; updateGp(); }
     // новый тон опоры в бине (пик спектра, которого в бине недавно не было): у щелчка пиков нет — он не «новый тон»
     const s0 = slotOf(0) < 0 ? 0 : slotOf(0), xb0 = s0 * K, hold = blk(RES_TONE_HOLD_S);

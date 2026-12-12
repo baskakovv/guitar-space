@@ -347,28 +347,89 @@ test('aec: атака без высоты — только с запасом ≥
   assert.equal(s.ev.onset[0].freq, null);
 });
 
-test('aec: фильтр восстанавливается из хранилища при старте и сохраняется, когда хорошо работает и шаг не слушает', async () => {
+test('aec: фильтр восстанавливается из хранилища при старте и сохраняется в конце окна настройки, если хорошо работает', async () => {
   const saved = [];
   const store = { load: async (k) => (k === 'sr:44100' ? { v: 1, W: new Float32Array(4) } : null), save: async (k, st) => { saved.push([k, st]); return true; } };
-  const s = setupAec({ deps: { aecStore: store } }); await s.mic.start();
+  let t = 0;
+  const s = setupAec({ deps: { aecStore: store, now: () => t } }); await s.mic.start();
   assert.ok(s.node.port.sent.some((m) => m.type === 'import' && m.state.v === 1), 'снимок отправлен ворклету');
   const good = { delayMs: 100, erleDb: 22, converged: true };
+  const exports = () => s.node.port.sent.filter((m) => m.type === 'export').length;
+  s.mic.tuning(true);
+  s.node.port.onmessage({ data: { type: 'state', state: good } });
+  s.mic.tuning(false);
   s.mic.listening(true);
   s.node.port.onmessage({ data: { type: 'state', state: good } });
-  assert.ok(!s.node.port.sent.some((m) => m.type === 'export'), 'шаг слушает — не сохраняем');
+  assert.equal(exports(), 0, 'шаг слушает — не сохраняем');
   s.mic.listening(false);
   s.node.port.onmessage({ data: { type: 'state', state: { ...good, erleDb: 12 } } });
-  assert.ok(!s.node.port.sent.some((m) => m.type === 'export'), 'ERLE мала — не сохраняем');
+  assert.equal(exports(), 0, 'ERLE мала — не сохраняем');
   s.node.port.onmessage({ data: { type: 'state', state: good } });
-  assert.equal(s.node.port.sent.filter((m) => m.type === 'export').length, 1);
+  assert.equal(exports(), 1, 'окно настройки кончилось, фильтр хорош — сохраняем один раз');
   s.node.port.onmessage({ data: { type: 'snapshot', state: { v: 1, W: new Float32Array(2) } } });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(saved.length, 1); assert.equal(saved[0][0], 'sr:44100');
+  t += 120000;
   s.node.port.onmessage({ data: { type: 'state', state: good } });
-  assert.equal(s.node.port.sent.filter((m) => m.type === 'export').length, 1, 'не чаще раза в минуту');
+  assert.equal(exports(), 1, 'замороженный фильтр не меняется — и не пересохраняется');
+  s.mic.tuning(true); t += 500; s.mic.tuning(false);
+  s.node.port.onmessage({ data: { type: 'state', state: good } });
+  assert.equal(exports(), 2, 'следующее окно настройки — снова сохраняем');
   const p = s.mic.saveAec();
   s.node.port.onmessage({ data: { type: 'snapshot', state: null } });
   assert.equal(await p, false, 'нечего сохранять');
+});
+
+test('aec: фильтр учится только в окне настройки или пока не сошёлся; пока шаг слушает — никогда', async () => {
+  const s = setupAec(); await s.mic.start();
+  const learn = () => s.node.port.sent.filter((m) => m.type === 'learn').map((m) => m.on);
+  const state = (converged) => s.node.port.onmessage({ data: { type: 'state', state: { delayMs: 100, erleDb: converged ? 22 : 3, converged } } });
+  assert.deepEqual(learn(), [true], 'не сошёлся — учится');
+  state(true);
+  assert.deepEqual(learn(), [true, false], 'сошёлся — замер (ребёнок может играть, пока Аккордий говорит)');
+  assert.equal(s.mic.aecState().learning, false);
+  s.mic.tuning(true);
+  assert.deepEqual(learn(), [true, false, true], 'окно настройки — учится и сошедшийся');
+  assert.equal(s.mic.aecState().tuning, true);
+  s.mic.listening(true);
+  assert.deepEqual(learn(), [true, false, true, false], 'шаг слушает — не учится, даже в окне настройки');
+  s.mic.listening(false); s.mic.tuning(false);
+  assert.deepEqual(learn(), [true, false, true, false, true, false]);
+  state(false); // сторож сбросил фильтр, шаг не слушает — учится снова
+  assert.equal(learn().at(-1), true);
+  s.mic.listening(true);
+  assert.equal(learn().at(-1), false);
+  state(false); state(true); state(false);
+  assert.equal(learn().at(-1), false, 'пока слушает — состояние фильтра не включает обучение');
+});
+
+test('aec: шаг слушает, а фильтр не сошёлся 1,5 с — сырой микрофон без гейта; сошёлся — снова AEC', async () => {
+  const s = setupAec(); await s.mic.start();
+  const loudRaw = () => sine(110, 0.3);
+  s.mic.listening(true);
+  // 1,2 с: остаток «утонул» в оценке эха (осторожный гейт) — ребёнка не слышно
+  for (let i = 0; i < 38; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 }); s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 }); s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 });
+  for (let i = 0; i < 5; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  assert.equal(s.ev.onset.length, 0, 'до 1,5 с — осторожный гейт');
+  assert.equal(s.mic.aecState().fallback, false);
+  for (let i = 0; i < 10; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  assert.equal(s.mic.aecState().fallback, true, 'после 1,5 с — запасной путь');
+  s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 });
+  assert.equal(s.ev.onset.length, 1, 'ребёнок слышен по сырому микрофону');
+  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
+  for (let i = 0; i < 10; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  s.node.port.onmessage({ data: { type: 'state', state: { delayMs: 100, erleDb: 22, converged: true } } });
+  s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); // смена источника: скачок уровня — не атака
+  assert.equal(s.mic.aecState().fallback, false, 'сошёлся — снова AEC');
+  for (let i = 0; i < 3; i++) s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 });
+  assert.equal(s.ev.onset.length, 1, 'сырой микрофон больше не слушаем');
+  // шаг кончился — запасной путь выключен сразу
+  s.node.port.onmessage({ data: { type: 'state', state: { delayMs: 100, erleDb: 3, converged: false } } });
+  for (let i = 0; i < 60; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  assert.equal(s.mic.aecState().fallback, true);
+  s.mic.listening(false);
+  assert.equal(s.mic.aecState().fallback, false);
 });
 
 test('aec: задержка вывода выросла после старта — ворклету уходит reconfigure', async () => {

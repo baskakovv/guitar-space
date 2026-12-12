@@ -93,7 +93,7 @@ export const readAec = (mic) => mic.aecState?.() ?? mic.aec ?? null;
  *  mic {on, listening?, aecState?, aec?, start?}, say(key) → Promise (резолв, когда реплика договорена), whoosh(), playOrchestra(),
  *  playAccompaniment(), isSpeaking(), wait(ms) → Promise, now() → секунды, alive() → bool, silent,
  *  ui {status(text), progress(0..1), paint(tracker)}.
- * Порядок: say(listen) договорил → listening(false) (фильтр учится) → «вжух» + оркестр, меряем эхо LISTEN_SEC → listening(true) (фильтр замер, ребёнок играет) → say(play) … в конце listening(false)
+ * Порядок: say(listen) договорил → tuning(true) (окно настройки: фильтр учится) → «вжух» + оркестр, меряем эхо LISTEN_SEC → tuning(false), listening(true) (фильтр замер, ребёнок играет) → say(play) … в конце listening(false)
  * договорил → аккомпанемент, считаем ноты до 5 или PLAY_SEC. Возвращает {stat, aborted}.
  */
 export async function runSoundcheck({ mic, say, whoosh, playOrchestra, playAccompaniment, isSpeaking, wait, now, alive, silent, ui }) {
@@ -101,13 +101,14 @@ export async function runSoundcheck({ mic, say, whoosh, playOrchestra, playAccom
   let done = false;
   tracker.onDone = () => { done = true; };
   const off = mic.on('onset', (e) => { tracker.onset(e); ui.paint(tracker); });
-  const out = (aborted) => { off?.(); mic.listening?.(false); return { stat: tracker.stat, aborted }; };
+  const out = (aborted) => { off?.(); mic.tuning?.(false); mic.listening?.(false); return { stat: tracker.stat, aborted }; };
   try {
     ui.status('Слушаю эхо… Не трогайте струны');
     if (!silent) await say('listen');
     if (!alive()) return out(true);
     tracker.setPhase('listen');
-    mic.listening?.(false); // ребёнок молчит: фильтр эха учится
+    mic.listening?.(false);
+    mic.tuning?.(true); // ребёнок молчит: окно настройки — фильтр эха учится (и сошедшийся тоже)
     if (!silent) { whoosh(); playOrchestra(); }
     const t0 = now();
     while (now() - t0 < LISTEN_SEC) {
@@ -119,6 +120,7 @@ export async function runSoundcheck({ mic, say, whoosh, playOrchestra, playAccom
     }
     tracker.measure(readAec(mic), now());
     tracker.setPhase('talk');
+    mic.tuning?.(false);
     mic.listening?.(true);
     ui.status('Сыграйте первую струну пять раз!');
     if (!silent) await say('play');

@@ -27,13 +27,14 @@
 import { h, registerScreen, showScreen } from './screens.js';
 import { hotkeys } from './hotkeys.js';
 import { shortenMute } from '../steps/mic-util.js';
-import { tuneEars } from '../audio/tune-ears.js';
+import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
-// шаги, где микрофон слушает игру ребёнка: перед таким шагом, если фильтр эха ещё не сошёлся, один раз звучит «вжух»
+// шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
+// «вжух» — фильтр эха учится), перед следующими — только если фильтр не сошёлся; не больше TUNE_MAX раз за урок
 const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song']);
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
@@ -270,8 +271,9 @@ async function run(lessonId, opts, app, hooks) {
   // ---------- внешняя отмена (уход с экрана): showScreen сам остановит голос и уберёт Аккордия ----------
   signal?.addEventListener('abort', () => ctl?.trigger('exit'));
 
-    // ---------- основной цикл ----------
+  // ---------- основной цикл ----------
   let result = null;
+  let tuneTries = 0; // «Аккордий настраивает уши» за этот урок
   while (!ended) {
     if (signal?.aborted) { result = LEFT; break; }
     const i = state.i;
@@ -293,13 +295,23 @@ async function run(lessonId, opts, app, hooks) {
     let ev = 'done';
     let crashed = false;
     try {
-      // «Аккордий настраивает уши»: no-op, если микрофон выключен, наушники или фильтр уже сошёлся (в т.ч. восстановлен)
-      if (EAR_STEPS.has(step.type) && !step.listenOnly) { try { await tuneEars(app, { say: (l) => ui.say(l) }); } catch { /* ignore */ } }
-      const mod = await (opts.loadStep ?? loadStepModule)(step.type);
-      const out = await Promise.race([
-        mod.run(stage, step, app, ui).then((r) => ({ kind: 'done', r }), (e) => ({ kind: 'error', e })),
-        c.interrupt,
-      ]);
+      // «Аккордий настраивает уши»: перед первым шагом с микрофоном — всегда, дальше — пока фильтр не сошёлся.
+      // Сам пропускает наушники и выключенный микрофон; «Назад» и выход прерывают его сразу.
+      let out = null;
+      if (EAR_STEPS.has(step.type) && !step.listenOnly && tuneTries < TUNE_MAX && (tuneTries === 0 || needsTuning(app.mic))) {
+        const tuned = tuneEars(app, { say: (l) => ui.say(l), force: tuneTries === 0, alive: ui.alive, until: c.interrupt })
+          .then((r) => ({ kind: 'tuned', r }), () => ({ kind: 'tuned', r: 'skip' }));
+        const r = await Promise.race([tuned, c.interrupt]);
+        if (r.kind === 'interrupt') out = r;
+        else if (r.r === 'tuned') tuneTries++;
+      }
+      if (!out) {
+        const mod = await (opts.loadStep ?? loadStepModule)(step.type);
+        out = await Promise.race([
+          mod.run(stage, step, app, ui).then((r) => ({ kind: 'done', r }), (e) => ({ kind: 'error', e })),
+          c.interrupt,
+        ]);
+      }
       if (out.kind === 'interrupt') ev = out.ev;
       else if (out.kind === 'error') { console.error(`Шаг ${i + 1} (${step.type}) упал`, out.e); crashed = true; }
       else scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
