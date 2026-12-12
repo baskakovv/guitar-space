@@ -130,6 +130,16 @@ function soundcheckScreen(el, params, app) {
   const progress = (frac) => { bar.firstChild.style.width = `${Math.round(Math.min(1, frac) * 100)}%`; };
 
   async function run() {
+    try { await runInner(); } catch (e) {
+      // что-то сломалось (микрофон, звук): не оставляем экран висеть и не даём отказу промиса уйти в никуда
+      console.warn('soundcheck failed', e);
+      stopListening();
+      try { app.mic.listening?.(true); } catch { /* ignore */ }
+      if (!dead) showResult({ erleDb: null, delayMs: null, falseEvents: 0, heard: 0 }); // «не включилось — наушники» + переключатель
+    }
+  }
+
+  async function runInner() {
     const my = ++runId;
     const alive = () => !dead && my === runId;
     stopListening();

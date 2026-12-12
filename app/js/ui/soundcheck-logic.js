@@ -28,7 +28,7 @@ export function verdictOf({ erleDb, heard, falseEvents }) {
       advice: 'Включите переключатель «Играем в наушниках» ниже. Или сделайте звук тише и поверните планшет динамиком от гитары.',
     };
   }
-  if (erleDb < GOOD_ERLE_DB || falseEvents > 0) {
+  if (heard >= TARGET_NOTES && (erleDb < GOOD_ERLE_DB || falseEvents > 0)) { // «эхо ещё слышно» — только при 5 из 5; меньше нот — «ещё раз»
     return {
       kind: 'partly', ok: false, line: 'partly',
       headline: 'Эхо ещё слышно.',

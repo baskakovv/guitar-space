@@ -29,6 +29,14 @@ test('итог: «эхо ещё слышно» при 10–15 дБ или 1–2 
     assert.equal(showPhones(v), true);
   }
 });
+test('итог: 2 ноты и эхо 10–15 дБ — «ещё раз», а не «эхо слышно» (partly только при 5 из 5)', () => {
+  for (const r of [{ erleDb: 12, heard: 2, falseEvents: 0 }, { erleDb: 25, heard: 4, falseEvents: 1 }]) {
+    const v = verdictOf(r);
+    assert.equal(v.kind, 'retry', JSON.stringify(r));
+    assert.equal(v.line, 'retry');
+    assert.equal(showPhones(v), true);
+  }
+});
 test('итог: эхо не измерено — «не включилось, играйте в наушниках», даже при 5 из 5', () => {
   const v = verdictOf({ erleDb: null, heard: 5, falseEvents: 0 });
   assert.equal(v.kind, 'nomeasure');
@@ -89,7 +97,7 @@ test('счётчик: пять нот завершают фазу, шестая 
 });
 
 // ---- ход проверки с поддельными say/mic/synth и виртуальным временем ----
-function harness({ notesAt = [], speechOnsetsAt = [], withApi = true, silent = false } = {}) {
+function harness({ notesAt = [], speechOnsetsAt = [], speechWindows = [], withApi = true, silent = false } = {}) {
   const log = [];
   let clock = 0, speaking = false;
   const mic = createFakeMic();
@@ -100,7 +108,8 @@ function harness({ notesAt = [], speechOnsetsAt = [], withApi = true, silent = f
     mic.aec = { converged: true, erleDb: 18, delayMs: 130 };
   }
   const pending = [...notesAt.map((t) => ({ t, f: 330 })), ...speechOnsetsAt.map((t) => ({ t, f: 330, speech: true }))].sort((a, b) => a.t - b.t);
-  const fire = () => { while (pending.length && pending[0].t <= clock) { const p = pending.shift(); mic.emitFreq(p.f); log.push(`onset@${p.t}${speaking ? ':speech' : ''}`); } };
+  const talk = () => speaking || speechWindows.some(([a, b]) => clock >= a && clock < b);
+  const fire = () => { while (pending.length && pending[0].t <= clock) { const p = pending.shift(); mic.emitFreq(p.f); log.push(`onset@${p.t}${talk() ? ':speech' : ''}`); } };
   const wait = async (ms) => { clock += ms / 1000; fire(); };
   const sayTime = 3;
   const say = async (key) => {
@@ -112,7 +121,7 @@ function harness({ notesAt = [], speechOnsetsAt = [], withApi = true, silent = f
     log.push(`say:${key}:done`);
   };
   const run = () => runSoundcheck({
-    mic, say, silent, wait, now: () => clock, alive: () => true, isSpeaking: () => speaking,
+    mic, say, silent, wait, now: () => clock, alive: () => true, isSpeaking: talk,
     whoosh: () => log.push('whoosh'), playOrchestra: () => log.push('orchestra'), playAccompaniment: () => log.push('accompaniment'),
     ui: { status() {}, progress() {}, paint() {} },
   });
@@ -157,4 +166,13 @@ test('ход: тихий режим не говорит и не играет', a
   const h = harness({ silent: true });
   await h.run();
   assert.ok(!h.log.some((s) => s.startsWith('say') || s === 'whoosh' || s === 'orchestra' || s === 'accompaniment'));
+});
+
+test('ход: речь внутри фазы «слушаю» и внутри фазы игры — онсеты не считаются', async () => {
+  // слушаю 3–11 с: речь 5–7; играет 14–28 с: речь 16–18
+  const h = harness({ speechWindows: [[5, 7], [16, 18]], speechOnsetsAt: [5.5, 6.5, 16.5, 17], notesAt: [14.5, 15, 15.5, 18.5, 19, 19.5, 20] });
+  const { stat } = await h.run();
+  assert.equal(stat.falseEvents, 0, 'речь в фазе listen не даёт ложных');
+  assert.equal(stat.heard, 5, 'ноты в речи (16.5, 17) не засчитаны; из остальных — пять');
+  assert.ok(h.log.filter((x) => x.endsWith(':speech')).length >= 4, 'онсеты в речи действительно были');
 });

@@ -41,7 +41,7 @@ function runTracker(ref, mic, n) {
     trace.push({ t: (i + B) / SR, ms: tr.state.delayMs, waiting: tr.state.waiting });
   }
   const lockAt = trace.find((p) => p.ms != null)?.t ?? null;
-  return { trace, lockAt };
+  return { trace, lockAt, lockedBy: tr.state.lockedBy };
 }
 
 test('повторяющийся колокольчик: захват к 3,5 с, после захвата ±2 мс', () => {
@@ -61,7 +61,8 @@ test('тихий колокольчик (0,1×): захват через зап�
   for (const seed of [1, 2, 3, 4]) {
     for (const d of [120, 250]) {
       const { ref, mic, n } = scenario('bell', seed, d, 12, 0.1);
-      const { trace, lockAt } = runTracker(ref, mic, n);
+      const { trace, lockAt, lockedBy } = runTracker(ref, mic, n);
+      assert.equal(lockedBy, 'vote', `seed ${seed}, ${d} мс: захват должен быть запасным путём`);
       assert.ok(lockAt !== null && lockAt <= 4.5, `seed ${seed}, ${d} мс: захват в ${lockAt}`);
       for (const p of trace.filter((q) => q.t >= lockAt)) assert.ok(Math.abs(p.ms - d) <= 2, `seed ${seed}, ${d} мс: в ${p.t.toFixed(1)} с оценка ${p.ms}`);
     }
@@ -80,7 +81,22 @@ test('только бас: либо «неизвестно» всё время, 
       for (const p of trace.filter((q) => q.t >= lockAt)) assert.ok(p.ms != null && Math.abs(p.ms - 121) <= 3, `seed ${seed}: в ${p.t.toFixed(1)} с оценка ${p.ms}`);
     }
     const once = estimateDelay(ref, mic, SR, 400);
-    assert.ok(once.delayMs === null || Math.abs(once.delayMs - 121) <= 3, `seed ${seed}: разовая ${once.delayMs}`);
+    if (once.delayMs !== null) assert.ok(Math.abs(once.delayMs - 121) <= 3, `seed ${seed}: разовая ${once.delayMs}`);
+    assert.ok(trace.every((p) => p.ms === null || p.ms <= 395), `seed ${seed}: захват у края диапазона`);
+    assert.ok(!(once.delayMs > 395), `seed ${seed}: разовая у края диапазона`);
   }
   assert.ok(locked >= 4, `захватил только ${locked} из 6`);
+});
+
+test('нет согласия (шум вместо эха): задержка null и waiting после 8 с — запасной срок работает только при согласии', () => {
+  for (const seed of [1, 2, 3]) {
+    const r = rng(seed * 17 + 3);
+    const { ref, n } = scenario('bell', seed, 120);
+    const mic = noise(n, r, -30); // микрофон не связан с опорой
+    const { trace, lockAt } = runTracker(ref, mic, n);
+    assert.equal(lockAt, null, `seed ${seed}: захват без эха в ${lockAt}`);
+    const p = trace.find((q) => q.t >= 8);
+    assert.equal(p.ms, null);
+    assert.equal(p.waiting, true);
+  }
 });

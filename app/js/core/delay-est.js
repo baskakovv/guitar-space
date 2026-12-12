@@ -14,10 +14,16 @@ const CONF_STRONG = 0.4; // такой пик при первой оценке �
 const FIRST_CONFIRM = 4; // слабее — четыре согласных оценки подряд (≈1 с; первый щипок даёт ложный устойчивый пик)
 const SMALL_SHIFT_MS = 15; // сдвиг меньше этого — вероятно соседний период ноты: нужно больше подтверждений
 const CHANGE_CONFIRM = 3; // согласных оценок подряд, чтобы сдвинуть принятую задержку на малую величину (на большую хватает двух)
-const WAIT_HOPS = 8; // столько оценок (≈2 с) ждём чистого захвата; потом берём самого частого кандидата
+// Оценки идут раз в 0,256 с, первая — через ≈0,9 с после начала звука опоры. Ждём чистого захвата 8 оценок (≈2 с), то есть до ≈3 с
+// от начала; потом берём самого частого кандидата. Это ограничение по времени работает ТОЛЬКО при согласии: если голосов за одного
+// кандидата меньше VOTE_MIN (бас, шум), задержка остаётся null и waiting=true сколько угодно — надёжного ответа нет, ядро (aec.js)
+// пока живёт с заданной или стандартной задержкой.
+const WAIT_HOPS = 8;
 const VOTE_MIN = 4; // голосов за кандидата (±1,5 мс, уверенность ≥ VOTE_CONF), чтобы принять его без проверки второго пика
 const VOTE_WINDOW = 12;
-const VOTE_CONF = 0.1; // для голосов порог ниже: тихая опора на фоне шума даёт верный, но слабый пик (кандидаты кучкуются, шум — нет)
+// Для голосов порог ниже CONF_MIN: опора 0,1× на фоне шума −55 dBFS даёт ВЕРНЫЙ пик, но с уверенностью 0,15–0,19 (замерено), то есть
+// чуть ниже CONF_MIN. Одиночный слабый пик ничего не значит, но ≥ VOTE_MIN таких в пределах ±1,5 мс — значит: шум не кучкуется.
+const VOTE_CONF = 0.1;
 const EDGE_MS = 2; // пик ближе 2 мс к верхнему краю диапазона — скорее всего мусор, не принимаем
 
 export const decimationFactor = (sr) => Math.max(1, Math.round(sr / TARGET_RATE));
@@ -170,7 +176,7 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
   const voteMs = new Float64Array(VOTE_WINDOW), voteConf = new Float64Array(VOTE_WINDOW);
   let nVotes = 0, voteAt = 0;
   // waiting: опора играет, оценки идут, а задержка ещё не принята
-  const state = { delayMs: null, confidence: 0, raw: null, changed: false, updates: 0, waiting: false };
+  const state = { delayMs: null, confidence: 0, raw: null, changed: false, updates: 0, waiting: false, lockedBy: null }; // lockedBy: 'clean' | 'vote' (отладка/тесты)
 
   function topVote() {
     let bestMs = null, bestConf = 0, n = 0;
@@ -201,10 +207,13 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
       // запасной путь: долго нет чистого захвата (повтор одной ноты, тихая опора) — самый частый кандидат, второй пик не смотрим
       if (hops >= WAIT_HOPS) {
         const v = topVote();
-        if (v !== null) { state.delayMs = v; state.changed = true; state.waiting = false; cand = null; candN = 0; return; }
+        if (v !== null) { state.delayMs = v; state.changed = true; state.waiting = false; state.lockedBy = 'vote'; cand = null; candN = 0; return; }
       }
     }
-    if (conf < CONF_MIN || edge) { cand = null; candN = 0; return; }
+    if (conf < CONF_MIN || edge) { // слабая оценка у лага кандидата серию не рвёт (и не продвигает); любая другая — рвёт
+      if (edge || cand === null || Math.abs(rawMs - cand) > 1.5) { cand = null; candN = 0; }
+      return;
+    }
     if (!ok) { // неоднозначный пик: серию рвём, только если он не про того же кандидата
       if (cand === null || Math.abs(rawMs - cand) > 1.5) { cand = null; candN = 0; }
       return;
@@ -212,9 +221,9 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
     state.updates++;
     const cur = state.delayMs;
     if (cur === null) {
-      if (conf >= CONF_STRONG) { state.delayMs = rawMs; state.changed = true; state.waiting = false; cand = null; candN = 0; }
+      if (conf >= CONF_STRONG) { state.delayMs = rawMs; state.changed = true; state.waiting = false; state.lockedBy = 'clean'; cand = null; candN = 0; }
       else if (cand !== null && Math.abs(rawMs - cand) <= 1.5) {
-        if (++candN >= FIRST_CONFIRM) { state.delayMs = rawMs; state.changed = true; state.waiting = false; cand = null; candN = 0; }
+        if (++candN >= FIRST_CONFIRM) { state.delayMs = rawMs; state.changed = true; state.waiting = false; state.lockedBy = 'clean'; cand = null; candN = 0; }
       } else { cand = rawMs; candN = 1; }
     } else if (Math.abs(rawMs - cur) <= 2) {
       state.delayMs = cur + 0.3 * (rawMs - cur);
@@ -259,6 +268,6 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
       }
       return false;
     },
-    reset() { haveG = false; cand = null; candN = 0; hops = 0; nVotes = 0; voteAt = 0; state.waiting = false; state.delayMs = null; state.raw = null; state.confidence = 0; GR.fill(0); GI.fill(0); },
+    reset() { haveG = false; cand = null; candN = 0; hops = 0; nVotes = 0; voteAt = 0; state.waiting = false; state.lockedBy = null; state.delayMs = null; state.raw = null; state.confidence = 0; GR.fill(0); GI.fill(0); },
   };
 }
