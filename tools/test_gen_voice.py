@@ -32,6 +32,13 @@ class GenVoiceTests(unittest.TestCase):
             self.assertNotIn('tts', lines[0])
             self.assertEqual(g.spoken(lines[1]), 'Лад — по-рожек.')
 
+    def test_collect_trainings_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            tr = {'trainings': [{'id': 't01', 'steps': [{'type': 'song', 'prompt': {'id': 't01-01', 'text': 'Играй.'}}]}]}
+            json.dump(tr, open(os.path.join(d, 'trainings.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            lines = g.collect_lines(d)
+            self.assertEqual([l['id'] for l in lines], ['t01-01'])
+
     def test_collect_howto_explain(self):
         with tempfile.TemporaryDirectory() as d:
             common = {'howTo': {'p': [{'id': 'C-howTo-p-1', 'text': 'Короткая', 'explain': 'Длинное объяснение.'}]}}
