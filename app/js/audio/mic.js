@@ -9,7 +9,9 @@ const NOTE_RMS = 0.008;
 const STABLE_CENTS = 30;
 const ONSET_TIMEOUT_MS = 150;
 
-export function createMic(ctx) {
+export function createMic(ctx, deps = {}) {
+  const now = deps.now ?? (() => performance.now());
+  const setIv = deps.setInterval ?? ((f, ms) => setInterval(f, ms));
   const bus = createBus();
   let startPromise = null;
   let timer = null;
@@ -29,11 +31,12 @@ export function createMic(ctx) {
   };
 
   async function doStart() {
+    let stream = null;
     try {
       const md = globalThis.navigator?.mediaDevices;
       if (!md?.getUserMedia) return (mic.state = 'unavailable');
-      const stream = await md.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      stream = await md.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
       try { if (ctx.state !== 'running') await ctx.resume(); } catch { /* ignore */ }
       const src = ctx.createMediaStreamSource(stream);
@@ -43,17 +46,20 @@ export function createMic(ctx) {
       mic.stream = stream;
       const buf = new Float32Array(analyser.fftSize);
       const detect = createOnsetDetector();
-      timer = setInterval(() => tick(analyser, buf, detect), INTERVAL_MS);
+      timer = setIv(() => tick(analyser, buf, detect), INTERVAL_MS);
       return (mic.state = 'ok');
     } catch (e) {
+      try { stream?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+      mic.stream = null;
       const name = e?.name;
       return (mic.state = name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable');
     }
   }
 
   function tick(analyser, buf, detect) {
+    if (ctx.state !== 'running') return;
     analyser.getFloatTimeDomainData(buf);
-    const tMs = performance.now();
+    const tMs = now();
     const r = calcRms(buf);
     bus.emit('level', { rms: r });
     // детектор обновляем всегда, чтобы база не «залипала» во время приглушения
@@ -67,7 +73,11 @@ export function createMic(ctx) {
     }
     if (p) bus.emit('note', { ...noteFromFreq(p.freq), clarity: p.clarity, rms: r, tMs });
 
-    if (attack) pending = { t0: tMs, rms: r, last: null };
+    if (attack) {
+      // новая атака, пока прежняя не завершена: сначала выдаём прежнюю
+      if (pending) bus.emit('onset', { tMs: pending.t0, freq: pending.last, rms: pending.rms });
+      pending = { t0: tMs, rms: r, last: null };
+    }
     if (!pending) return;
     if (p) {
       const prev = pending.last;
