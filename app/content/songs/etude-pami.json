@@ -1,0 +1,19 @@
+{
+ "id": "etude-pami",
+ "title": "Перебор p-a-m-i",
+ "kind": "etude",
+ "meter": [ 4, 4 ],
+ "key": "Em",
+ "tempo": { "green": 70, "yellow": 70, "red": 70 },
+ "bars": {
+  "green": [
+   [ { "sf": "5-0", "d": 1 }, { "sf": "1-0", "d": 1 }, { "sf": "2-0", "d": 1 }, { "sf": "3-0", "d": 1 } ],
+   [ { "sf": "5-0", "d": 1 }, { "sf": "1-0", "d": 1 }, { "sf": "2-0", "d": 1 }, { "sf": "3-0", "d": 1 } ],
+   [ { "sf": "5-0", "d": 1 }, { "sf": "1-0", "d": 1 }, { "sf": "2-0", "d": 1 }, { "sf": "3-0", "d": 1 } ],
+   [ { "sf": "5-0", "d": 1 }, { "sf": "1-0", "d": 1 }, { "sf": "2-0", "d": 1 }, { "sf": "3-0", "d": 1 } ]
+  ]
+ },
+ "pickup": false,
+ "form": [ 0, 1, 2, 3 ],
+ "accompaniment": { "melody": null, "melodyShift": 0, "bass": false, "pad": null }
+}
