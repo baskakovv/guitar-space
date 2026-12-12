@@ -113,13 +113,13 @@
  "howTo": {
   "p": [
    { "id": "C-howTo-p-1", "text": "Большой палец на струну" },
-   { "id": "C-howTo-p-2", "text": "Толкни к кочке" },
-   { "id": "C-howTo-p-3", "text": "Сядь на кочку" }
+   { "id": "C-howTo-p-2", "text": "Толкни струну к полу" },
+   { "id": "C-howTo-p-3", "text": "Остановись на соседней струне" }
   ],
   "fingers": [
-   { "id": "C-howTo-fingers-1", "text": "Пальчик спит на своей струне" },
+   { "id": "C-howTo-fingers-1", "text": "Кончик пальца на струну" },
    { "id": "C-howTo-fingers-2", "text": "Дёрни к ладошке" },
-   { "id": "C-howTo-fingers-3", "text": "Вернись в кроватку" }
+   { "id": "C-howTo-fingers-3", "text": "Палец снова на струну" }
   ]
  },
  "play": {

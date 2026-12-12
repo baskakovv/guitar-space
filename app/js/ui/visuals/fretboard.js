@@ -16,7 +16,7 @@ let uid = 0;
 /**
  * renderFretboard(el, {frets=5, labels, marks, target:{string, finger?}, rest?}) →
  * {setTarget(t|null, rest?), setMarks(m), pluck(string, kind:'hit'|'wrong'|'demo'), destroy()}.
- * rest по умолчанию = restString(target.finger, target.string): кочка только у p.
+ * rest по умолчанию = restString(target.finger, target.string): стоп-метка только у p.
  */
 export function renderFretboard(el, opts = {}) {
   const id = `fb${++uid}`;
@@ -158,15 +158,15 @@ export function renderFretboard(el, opts = {}) {
     const f = target.finger ? RIGHT_FINGERS[target.finger] : null;
     const discR = compact ? 24 : 30;
     if (rest != null) {
-      // кочка: крупный 🪨 на соседней струне рядом с зоной щипка (не под диском пальца)
+      // стоп-метка на соседней струне рядом с зоной щипка (не под диском пальца): куда большой палец останавливается после толчка
       const ry = Y(rest);
-      tagLayer.append(s('g', { class: 'fb-rest', transform: `translate(${ZONE_C + 70} ${ry})` },
-        s('circle', { class: 'fb-rest-ring', r: 30, fill: 'rgba(30,90,56,.9)', stroke: '#3ddc84', 'stroke-width': 4, 'stroke-dasharray': '7 7' }),
-        s('text', { class: 'fb-rock', x: 0, y: 17, 'text-anchor': 'middle', text: '🪨' })));
+      tagLayer.append(s('g', { class: 'fb-rest', transform: `translate(${ZONE_C + 90} ${ry})` },
+        s('rect', { class: 'fb-rest-ring', x: -60, y: -29, width: 120, height: 58, rx: 29, fill: 'rgba(30,90,56,.92)', stroke: '#3ddc84', 'stroke-width': 4, 'stroke-dasharray': '7 7' }),
+        s('text', { class: 'fb-stop', x: 0, y: 13, 'text-anchor': 'middle', text: 'стоп' })));
     }
     if (f) {
       tagLayer.append(
-        s('g', { class: 'fb-finger', transform: `translate(${ZONE_C - 6} ${y})` },
+        s('g', { class: 'fb-finger', style: `transform: translate(${ZONE_C - 6}px, ${y}px)` },
           s('circle', { class: 'fb-finger-halo', r: discR + 8, fill: f.color, opacity: .35 }),
           s('circle', { r: discR, fill: f.color, stroke: '#fff', 'stroke-width': 4 }),
           s('text', { class: 'fb-finger-letter', 'text-anchor': 'middle', y: compact ? 13 : 15, fill: inkOn(f.color), text: f.letter })),
@@ -254,7 +254,12 @@ export function renderFretboard(el, opts = {}) {
       if (rest != null && (rest < 1 || rest > 6)) rest = null;
       drawTarget();
     },
-    highlightRest(on) { tagLayer.querySelector('.fb-rest')?.classList.toggle('active', !!on); },
+    // на шаге «остановись на соседней струне»: метка пульсирует, диск пальца переезжает на эту струну и стоит там
+    highlightRest(on) {
+      tagLayer.querySelector('.fb-rest')?.classList.toggle('active', !!on);
+      const d = tagLayer.querySelector('.fb-finger');
+      if (d && target) d.style.transform = `translate(${ZONE_C - 6}px, ${on && rest != null ? Y(rest) : Y(target.string)}px)`;
+    },
     setMarks(m) { if (dead) return; marks = m ?? []; drawMarks(); },
     pluck(string, kind = 'demo') {
       const st = strings[string];

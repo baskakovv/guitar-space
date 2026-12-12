@@ -10,8 +10,8 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const DEFAULT_STEPS = {
-  p: [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }],
-  fingers: [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }],
+  p: [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👇', text: 'Толкни струну к полу', short: 'Толкни к полу' }, { icon: '✋', text: 'Остановись на соседней струне', short: 'Стоп на соседней' }],
+  fingers: [{ icon: '☝️', text: 'Кончик пальца на струну', short: 'Кончик на струну' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '🔁', text: 'Палец снова на струну', short: 'Снова на струну' }],
 };
 
 /**

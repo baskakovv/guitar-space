@@ -60,8 +60,8 @@ test('общие реплики: id с C-, ≤140 символов, нужное
   }
 });
 test('общие реплики задачи 10: howTo (формулировки как в карточке пульта), этапы, темп, тюнер, слух, эхо, пульс', () => {
-  assert.deepEqual(common.howTo.p.map(l => l.text), ['Большой палец на струну', 'Толкни к кочке', 'Сядь на кочку']);
-  assert.deepEqual(common.howTo.fingers.map(l => l.text), ['Пальчик спит на своей струне', 'Дёрни к ладошке', 'Вернись в кроватку']);
+  assert.deepEqual(common.howTo.p.map(l => l.text), ['Большой палец на струну', 'Толкни струну к полу', 'Остановись на соседней струне']);
+  assert.deepEqual(common.howTo.fingers.map(l => l.text), ['Кончик пальца на струну', 'Дёрни к ладошке', 'Палец снова на струну']);
   assert.deepEqual(Object.keys(common.play), ['together', 'solo', 'again', 'half']);
   for (const k of ['tempoSlower', 'tempoBack', 'tempoSlow', 'tempoFast']) assert.match(common[k]?.id, /^C-tempo/, k);
   assert.deepEqual(Object.keys(common.tuner), ['start', 'other', 'done']);

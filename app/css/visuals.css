@@ -10,10 +10,11 @@
 .fb-zone { fill: rgba(126, 240, 217, .10); stroke: rgba(126, 240, 217, .55); stroke-width: 3; stroke-dasharray: 10 10; }
 .fb-pill-text { font-size: 38px; font-weight: 800; }
 .fb-finger-letter { font-size: 44px; font-weight: 900; }
-.fb-rock { font-size: 50px; }
+.fb-stop { font-size: 38px; font-weight: 900; fill: #fff; }
+.fb-finger { transition: transform .45s cubic-bezier(.3, 1.2, .5, 1); }
 .fb-emoji-c { font-size: 37px; }
 .fb-rest.active .fb-rest-ring { animation: fb-rest-pulse .8s ease-in-out infinite; }
-.fb-rest.active .fb-rock { animation: fb-rock-pulse .8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.fb-rest.active .fb-stop { animation: fb-stop-pulse .8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .fb-mark-text { font-size: 38px; font-weight: 900; }
 .fb-mark-note { font-weight: 900; }
 .fb-mark-badge { font-size: 22px; font-weight: 900; fill: #0b1030; }
@@ -29,7 +30,7 @@
 @keyframes fb-halo { 0%, 100% { transform: scale(.9); opacity: .25; } 50% { transform: scale(1.25); opacity: .6; } }
 @keyframes fb-pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes fb-rest-pulse { 0%, 100% { stroke-width: 4; opacity: .8; } 50% { stroke-width: 12; opacity: 1; } }
-@keyframes fb-rock-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+@keyframes fb-stop-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
 @keyframes fb-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- табулатура-дорожка ---------- */

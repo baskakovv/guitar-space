@@ -87,8 +87,8 @@ const EX = {
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
   R5: { targets: [3, 1, 3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · н-в: {3:p, 1:im}' },
 };
-const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }]];
-const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }]];
+const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👇', text: 'Толкни струну к полу', short: 'Толкни к полу' }, { icon: '✋', text: 'Остановись на соседней струне', short: 'Стоп на соседней' }]];
+const CARD_I = ['Пальчики-пилоты', [{ icon: '☝️', text: 'Кончик пальца на струну', short: 'Кончик на струну' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '🔁', text: 'Палец снова на струну', short: 'Снова на струну' }]];
 const ctrls = [];
 
 /** Монтирует пульт в host; возвращает контроллер с кнопками. */
@@ -107,7 +107,7 @@ function mountExercise(host, btnHost, pickHost, key, opts = {}) {
   btn(btnHost, 'Вместе', () => { c.view.together(true); c.expected = seq(); c.view.expect(c.expected); });
   btn(btnHost, 'Ты', () => { c.view.together(false); c.expected = seq(); c.view.expect(c.expected); });
   btn(btnHost, 'Карточка: 🐸', () => c.view.setInstruction(...CARD_P));
-  btn(btnHost, 'Карточка: 😴', () => c.view.setInstruction(...CARD_I));
+  btn(btnHost, 'Карточка: ☝️', () => c.view.setInstruction(...CARD_I));
   btn(btnHost, '↺ сначала', () => { c.done = 0; c.view.setProgress(0); c.expected = null; c.view.expect(null); });
   c.key = n => {
     const total = c.cur.targets.length * c.cur.count;

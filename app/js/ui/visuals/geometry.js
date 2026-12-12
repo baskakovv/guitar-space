@@ -83,7 +83,7 @@ export function fingerFor(spec, targets, count = 1) {
 export function fingersUsed(spec, targets, count = 1) { return [...new Set(fingerFor(spec, targets, count))]; }
 
 /**
- * Струна-«кочка»: куда садится палец после апояндо.
+ * Струна-опора («стоп»): на неё останавливается палец после апояндо.
  * p (апояндо) толкает струну к полу и садится на более тонкую (string-1); i/m/a — тирандо, опоры нет.
  */
 export function restString(finger, string) {
