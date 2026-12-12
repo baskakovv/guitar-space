@@ -246,3 +246,63 @@ test('«Аккордий настраивает уши»: «Назад»/вых�
   await tick(20);
   assert.deepEqual(log, ['tuning:true', 'tuning:false'], 'шаг не запускался, «вжуха» не было, окно закрыто');
 });
+// ---------- папин пропуск шага ----------
+const withKids = (root, pred, out = []) => { if (root && typeof root === 'object') { if (pred(root)) out.push(root); (root.children ?? []).forEach((k) => withKids(k, pred, out)); } return out; };
+const btnByText = (text) => made.filter((e) => e.textContent === text || e.children.includes(text)).at(-1);
+
+test('папин пропуск: кнопка есть в уроке, замок, шаг отменяется (score null), урок идёт дальше и сохраняет прогресс', async () => {
+  made.length = 0;
+  const realRandom = Math.random; Math.random = () => 0; // вопрос 7 × 8 = 56
+  try {
+    const app = makeApp(lesson(['a', 'b', 'finish']));
+    const log = [];
+    const loadStep = (type) => ({ run: async (stage, step, a, ui) => {
+      log.push(`start ${type}`);
+      if (type === 'a') { ui.showDadTip('t'); ui.later(5000, () => log.push('timer')); ui.onCancel(() => log.push('cleanup a')); return new Promise(() => {}); }
+      return { score: 1 };
+    } });
+    const el = new FakeEl('div');
+    const p = playLesson('X1', { el, loadStep }, app);
+    await tick();
+    made.find((e) => e.children.includes('👨 Папе')).listeners.click[0]();
+    const skip = btnByText('⏭ Пропустить шаг');
+    assert.ok(skip, 'кнопка пропуска в панели папы');
+    skip.listeners.click[0]();
+    await tick(5);
+    assert.deepEqual(log, ['start a'], 'без ответа на замок шаг не отменён');
+    for (const k of ['5', '6', '✓']) btnByText(k).listeners.click[0]();
+    const res = await p;
+    assert.deepEqual(log.slice(0, 3), ['start a', 'cleanup a', 'start b']);
+    assert.equal(res.left, false);
+    assert.equal(app.progress.get().done.X1.stars, 3); // a пропущен (null), b = 1, finish = 1
+    await tick(5);
+    assert.ok(!log.includes('timer'), 'таймер отменённого шага не сработал');
+  } finally { Math.random = realRandom; }
+});
+
+test('папин пропуск: неверный ответ не пропускает; в inline-уроке кнопки нет', async () => {
+  made.length = 0;
+  const realRandom = Math.random; Math.random = () => 0;
+  try {
+    const app = makeApp(lesson(['a', 'finish']));
+    const log = [];
+    const p = playLesson('X1', { el: new FakeEl('div'), loadStep: (t) => ({ run: async () => { log.push(t); return t === 'a' ? new Promise(() => {}) : { score: 1 }; } }) }, app);
+    await tick();
+    made.find((e) => e.children.includes('👨 Папе')).listeners.click[0]();
+    btnByText('⏭ Пропустить шаг').listeners.click[0]();
+    btnByText('1').listeners.click[0](); btnByText('✓').listeners.click[0]();
+    await tick();
+    assert.deepEqual(log, ['a']);
+    made.find((e) => e.textContent === '🏠' || e.attrs['aria-label'] === 'Домой').listeners.click[0]();
+    await p;
+    // inline
+    made.length = 0;
+    const app2 = seeded(); const p2 = playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: () => new Promise(() => {}) }) }, app2);
+    await tick();
+    const dad = made.find((e) => e.children.includes('👨 Папе'));
+    dad.listeners.click[0]();
+    assert.equal(btnByText('⏭ Пропустить шаг'), undefined);
+    made.find((e) => e.textContent === '◀ Песни').listeners.click[0]();
+    await p2;
+  } finally { Math.random = realRandom; }
+});

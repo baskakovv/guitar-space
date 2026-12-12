@@ -27,3 +27,15 @@ export function makeEarRounds(game, strings, rounds, rng = Math.random) {
   }
   return out;
 }
+
+/** Режим ответа: при работающем микрофоне и вариантах-номерах струн ('1'..'6') ребёнок играет ответ ('play'), иначе нажимает ('tap'). */
+export function earMode({ micOk, options }) {
+  return micOk && Array.isArray(options) && options.length > 0 && options.every((v) => /^[1-6]$/.test(String(v))) ? 'play' : 'tap';
+}
+
+/** Ограничитель частоты: allow() → true не чаще раза в `ms` (для подсказки «не расслышал»). */
+export function createThrottle(ms, now = () => Date.now()) {
+  let last = -Infinity;
+  return { allow() { const t = now(); if (t - last < ms) return false; last = t; return true; } };
+}
+export const EAR_IDLE_MS = 12000;

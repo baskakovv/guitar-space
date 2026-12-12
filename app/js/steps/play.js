@@ -167,7 +167,7 @@ export async function run(stage, step, app, ui) {
   });
   const iv = setInterval(() => {
     if (!ui.alive() || phase !== 'solo' || demoing || app.explainPaused) return;
-    if (logic.tick(performance.now()) === 'idle') { manual.show(); ui.idleHint(); }
+    if (logic.tick(performance.now()) === 'idle') { if (!micOk(app)) manual.show(); ui.idleHint(); } // при работающем микрофоне — только подсказка: дальше играем
   }, 1000);
   ui.onCancel(() => clearInterval(iv));
 

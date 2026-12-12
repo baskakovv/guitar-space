@@ -30,7 +30,7 @@ test('каждая ссылка common.<путь> (и псевдоним const X
 });
 
 // Реплики, которые ещё ждут озвучки (gen_voice): после озвучки убрать из списка.
-const PENDING = new Set(['C-perf-watch', 'C-perf-rehearse', 'C-perf-ready', 'C-perf-faster', 'C-perf-slow', 'C-perf-pass', 'C-perf-record', 'C-cap-new', 'C-strings-intro', 'C-strings-louder', 'C-strings-ok', 'C-strings-dad']); // id новых реплик, ещё не озвученных gen_voice
+const PENDING = new Set(['C-perf-watch', 'C-perf-rehearse', 'C-perf-ready', 'C-perf-faster', 'C-perf-slow', 'C-perf-pass', 'C-perf-record', 'C-cap-new', 'C-strings-intro', 'C-strings-louder', 'C-strings-ok', 'C-strings-dad', 'C-earLines-play']); // id новых реплик, ещё не озвученных gen_voice
 test('озвучка common.json: у каждой реплики есть mp3 и совпадающий хеш, либо она в списке ожидающих', () => {
   const dir = 'app/audio/voice';
   assert.ok(existsSync(`${dir}/manifest.json`), 'manifest.json озвучки на месте'); // без него проверка молча проходила бы

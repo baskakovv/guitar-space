@@ -175,7 +175,8 @@
  },
  "earLines": {
   "listen": { "id": "C-earLines-listen", "text": "Слушай внимательно." },
-  "touch": { "id": "C-earLines-touch", "text": "Нажми на ответ. Можно и сыграть эту струну на гитаре." }
+  "touch": { "id": "C-earLines-touch", "text": "Нажми на ответ. Можно и сыграть эту струну на гитаре." },
+  "play": { "id": "C-earLines-play", "text": "Сыграй эту струну на гитаре!" }
  },
  "echoLines": {
   "listen": { "id": "C-echoLines-listen", "text": "Слушай, как я играю." },

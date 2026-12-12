@@ -2,8 +2,8 @@
 import { h } from '../ui/screens.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS } from '../ui/visuals/geometry.js';
-import { makeEarRounds } from './ear-logic.js';
-import { stringFromOnset, listen, muteFor, voiceTalking } from './mic-util.js';
+import { makeEarRounds, earMode, createThrottle, EAR_IDLE_MS } from './ear-logic.js';
+import { stringFromOnset, listen, muteFor, voiceTalking, micOk } from './mic-util.js';
 
 const OPT = {
   high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
@@ -53,26 +53,49 @@ export async function run(stage, step, app, ui) {
       ui.say(pick(common.retry), 'think');
     }
   }
+  // режим игры: молчание ~12 с — повторить «Сыграй…» и подсказку; нераспознанная нота — мягкий намёк без голоса, не чаще раза в 5 с
+  let playMode = false, idleT = 0;
+  const unheard = createThrottle(5000);
+  const stopIdle = () => clearTimeout(idleT);
+  const armIdle = () => {
+    stopIdle();
+    if (!playMode) return;
+    idleT = ui.later(EAR_IDLE_MS, async () => {
+      if (!playMode || locked) return;
+      if (common.earLines.play) await ui.say(common.earLines.play);
+      if (!locked) ui.idleHint?.();
+    });
+  };
+  ui.onCancel(stopIdle);
+  function notHeard() {
+    if (!unheard.allow()) return;
+    const was = info.textContent;
+    info.textContent = 'Не расслышал — ещё раз';
+    opts.classList.remove('shake'); void opts.offsetWidth; opts.classList.add('shake');
+    ui.later(1800, () => { if (info.textContent === 'Не расслышал — ещё раз') info.textContent = was; });
+  }
   listen(app, ui, 'onset', (ev) => {
-    if (step.game !== 'which-string' || !cur || voiceTalking(app)) return;
+    if (step.game !== 'which-string' || !cur || locked || voiceTalking(app)) return;
     const st = stringFromOnset(ev);
-    if (st != null) answer(String(st));
+    if (st != null && cur.options.includes(String(st))) { armIdle(); answer(String(st)); }
+    else if (playMode) notHeard(); // не считаем ошибкой
   });
   replay.addEventListener('click', () => { if (cur) playRound(cur); });
 
   await ui.say(step.prompt);
   if (!ui.alive()) return { score: null };
   await ui.say(common.earLines.listen);
-  if (step.game === 'which-string') { await ui.say(common.earLines.touch); }
+  if (step.game === 'which-string') { await ui.say(rounds.length && earMode({ micOk: micOk(app), options: rounds[0].options }) === 'play' ? common.earLines.play : common.earLines.touch); }
   for (let i = 0; i < rounds.length; i++) {
     if (!ui.alive()) return { score: null };
     cur = rounds[i]; locked = false; firstTry = true;
     label = `${i + 1} из ${rounds.length}`;
     info.textContent = label;
+    const play = playMode = earMode({ micOk: micOk(app), options: cur.options }) === 'play'; // играет ребёнок: карточки только показывают варианты
     opts.replaceChildren(...cur.options.map((v) => {
       const o = OPT[v];
       const st = o ? null : Number(v);
-      const card = h('button', { class: `ear-opt ${o ? '' : 'ear-str'}`, 'data-v': v, onclick: () => answer(v) },
+      const card = h('button', { class: `ear-opt ${o ? '' : 'ear-str'}${play ? ' ear-view' : ''}`, 'data-v': v, onclick: play ? null : () => answer(v) },
         h('div', { class: 'ear-icon' }, o ? o.icon : ANIMALS[st].emoji),
         h('div', { class: 'ear-label' }, o ? o.label : v));
       if (!o) card.style.setProperty('--c', stringColor(st));
@@ -81,7 +104,9 @@ export async function run(stage, step, app, ui) {
     const done = new Promise((r) => { resolveRound = r; });
     await new Promise((r) => ui.later(i === 0 ? 300 : 500, r));
     playRound(cur);
+    armIdle();
     await done;
+    stopIdle();
   }
   if (!ui.alive()) return { score: null };
   await ui.setNext();

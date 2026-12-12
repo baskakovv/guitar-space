@@ -25,6 +25,7 @@
 //                              на время речи), сцена ≈ 1024×510 / 1280×710. После каждого шага и при отмене плеер возвращает 'normal'.
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
+import { dadGate } from './dad.js';
 import { hotkeys } from './hotkeys.js';
 import { shortenMute } from '../steps/mic-util.js';
 import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
@@ -149,8 +150,19 @@ async function run(lessonId, opts, app, hooks) {
       h('div', { class: 'panel-title' }, '👨 Для папы'),
       lesson.dad ? h('p', { class: 'hint' }, lesson.dad) : null,
       (dadTip ?? st.dad) ? h('p', { class: 'hint hint-step' }, h('b', {}, 'Сейчас: '), dadTip ?? st.dad) : null,
+      opts.inline ? null : h('button', { class: 'btn btn-gold', onclick: () => askSkip() }, '⏭ Пропустить шаг'),
       h('button', { class: 'btn btn-teal', onclick: () => { dadPanel.hidden = true; } }, '✕ Закрыть'));
     dadPanel.hidden = false;
+  }
+
+  // «⏭ Пропустить шаг»: только папа, за замком; шаг отменяется как при «Назад» (звук, микрофон, таймеры), оценка null
+  function askSkip() {
+    const c = ctl;
+    if (!c) return;
+    const back = h('div', { class: 'modal-back' });
+    const close = () => back.remove();
+    dadGate(back, app, () => { close(); dadPanel.hidden = true; if (ctl === c) c.trigger('skip'); }, close);
+    el.append(back);
   }
 
   const fromStep = state.i;
@@ -334,8 +346,8 @@ async function run(lessonId, opts, app, hooks) {
     } catch { /* ignore */ }
     if (!aborted) { app.voice.stop(); akk.clear(); }
     stage.remove();
-    if (ev === 'done' && scores[i] === undefined) scores[i] = null;
-    state = navigate(state, ev);
+    if ((ev === 'done' || ev === 'skip') && scores[i] === undefined) scores[i] = null;
+    state = navigate(state, ev === 'skip' ? 'done' : ev);
     if (state.left) { result = LEFT; ended = true; }
     else if (state.finished) ended = true;
   }

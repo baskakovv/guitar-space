@@ -151,7 +151,7 @@ test('ear: ответ микрофона вне вариантов игнори�
   const app = {
     dev: true, silent: true, mic: { state: 'ok', on: (t, f) => { subs.add(f); return () => subs.delete(f); }, mute() {}, unmute() {}, listening() {} },
     audio: { ctx: { currentTime: 0 }, synth: { pluck: (m) => played.push(m), chime() {}, bell() {} } }, akkordiy: { talking: false },
-    content: { common: { ear: {}, earLines: { listen: { id: 'l', text: 'l' }, touch: { id: 't', text: 't' } }, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
+    content: { common: { ear: {}, earLines: { listen: { id: 'l', text: 'l' }, touch: { id: 't', text: 't' }, play: { id: 'pl', text: 'pl' } }, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
   };
   const step = { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, strings: [1, 2, 3] };
   const stage = mk('div');
@@ -168,7 +168,11 @@ test('ear: ответ микрофона вне вариантов игнори�
   const right = String(OPEN_STRINGS.findIndex((x) => x.midi === played[0]) + 1);
   const card = findAll(stage, (e) => e.attrs?.['data-v'] === right)[0];
   assert.ok(card, 'карточка верной струны есть');
-  card.click();
+  assert.ok(String(card.attrs?.class ?? card.className).includes('ear-view'), 'микрофон ок: карточки только для просмотра');
+  assert.ok(!card.listeners?.click?.length, 'у карточки нет обработчика нажатия');
+  assert.ok(said.some((l) => l.id === 'pl') && !said.some((l) => l.id === 't'), 'говорит «Сыграй», а не «Нажми»');
+  const hz = 440 * 2 ** ((played[0] - 69) / 12);
+  for (const f of subs) f({ freq: hz, tMs: 0 }); // ответ — игрой
   const res = await p;
   assert.equal(res.score, 1);
 });
@@ -211,4 +215,50 @@ test('tune: мягкий режим тюнера в игре — зелёная 
   const u = createTuneLogic({ strings: [6], okCents: 20, keepCents: 28 }); let r;
   for (let k = 0; k < 5; k++) r = u.feed({ freq: f(22), tMs: k * 100 });
   assert.equal(r.state, 'high', 'вход — только в ±20');
+});
+
+test('earMode: играть — при живом микрофоне и вариантах-струнах; иначе нажимать', async () => {
+  const { earMode } = await import('../app/js/steps/ear-logic.js');
+  assert.equal(earMode({ micOk: true, options: ['1', '2', '3'] }), 'play');
+  assert.equal(earMode({ micOk: false, options: ['1', '2', '3'] }), 'tap');
+  assert.equal(earMode({ micOk: true, options: ['high', 'low'] }), 'tap');
+  assert.equal(earMode({ micOk: true, options: ['same', 'different'] }), 'tap');
+  assert.equal(earMode({ micOk: true, options: ['1', 'low'] }), 'tap');
+  assert.equal(earMode({ micOk: true, options: [] }), 'tap');
+});
+
+test('createThrottle: не чаще раза в интервал', async () => {
+  const { createThrottle } = await import('../app/js/steps/ear-logic.js');
+  let t = 0; const th = createThrottle(5000, () => t);
+  assert.equal(th.allow(), true);
+  t = 4999; assert.equal(th.allow(), false);
+  t = 5000; assert.equal(th.allow(), true);
+});
+
+test('ear (игра): через 12 с молчания «Сыграй…» повторяется и звучит подсказка; нераспознанная нота — намёк без голоса и без штрафа', async () => {
+  const { fakeDom } = await import('./fixtures/fake-dom.mjs');
+  const mk = fakeDom();
+  const { run } = await import('../app/js/steps/ear.js');
+  const subs = new Set(), said = [], played = [], timers = [];
+  let idle = 0;
+  const ui = { alive: () => true, layout() {}, pose() {}, showDadTip() {}, onCancel() {}, idleHint: async () => { idle++; },
+    later: (ms, fn) => { const t = { ms, fn }; timers.push(t); return ms < 1000 ? setTimeout(fn, 0) : 0; }, say: async (l) => { said.push(l.id); }, setNext: async () => {} };
+  const app = {
+    dev: true, silent: true, mic: { state: 'ok', on: (t, f) => { subs.add(f); return () => subs.delete(f); }, mute() {}, unmute() {}, listening() {} },
+    audio: { ctx: { currentTime: 0 }, synth: { pluck: (m) => played.push(m), chime() {}, bell() {} } }, akkordiy: { talking: false },
+    content: { common: { ear: {}, earLines: { listen: { id: 'l', text: 'l' }, touch: { id: 't', text: 't' }, play: { id: 'pl', text: 'pl' } }, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
+  };
+  const stage = mk('div');
+  run(stage, { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, strings: [1, 2, 3] }, app, ui);
+  for (let i = 0; i < 100 && !played.length; i++) await new Promise((r) => setTimeout(r, 20));
+  const before = said.length;
+  for (const f of subs) f({ freq: 110, tMs: 0 }); // чужая струна
+  for (const f of subs) f({ freq: 110, tMs: 0 });
+  assert.equal(timers.filter((t) => t.ms === 1800).length, 1, 'намёк «не расслышал» не чаще раза в 5 с');
+  assert.ok(!said.slice(before).includes('r'), 'не штраф и не голос');
+  const t12 = timers.filter((t) => t.ms === 12000).pop();
+  assert.ok(t12, 'таймер молчания на 12 с');
+  await t12.fn(); await new Promise((r) => setTimeout(r, 5));
+  assert.equal(said.slice(before).filter((x) => x === 'pl').length, 1);
+  assert.equal(idle, 1);
 });
