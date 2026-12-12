@@ -32,7 +32,7 @@ import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
-import { settleTrainings } from './trainings-logic.js';
+import { afterTrainingRun } from './trainings-logic.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
@@ -441,14 +441,9 @@ async function inlineScreen(el, params, app) {
   if (mine.signal.aborted) return;
   abort = null;
   if (!toTrainings) return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
-  // тренировки: дошли до конца — записываем те, что не записал шаг-песня (день в копилку), и возвращаемся к карточкам
-  let granted = [];
-  if (res.finished && ids.length) {
-    const r = settleTrainings(app.progress.get(), { ids, steps: params.inline.steps, scores: res.scores, playsBefore, dateISO: app.today() });
-    app.progress.update(() => r.state);
-    granted = r.granted;
-  }
-  return showScreen('trainings', { dayDone: Boolean(res.finished && params.day), capNew: granted.length > 0 });
+  // тренировки: дошли до конца — записываем то, что не записал шаг-песня, и возвращаемся к карточкам
+  const out = afterTrainingRun(app, params, res, playsBefore);
+  return showScreen('trainings', out);
 }
 
 export function registerLesson() {

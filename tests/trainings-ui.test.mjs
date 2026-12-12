@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { daysWord, dayBadge, lockText, recordText, trainingCards, trainingParams, dayParams, recordParams, settleTrainings } from '../app/js/ui/trainings-logic.js';
-import { emptyState, recordTraining } from '../app/js/store/progress.js';
+import { daysWord, dayBadge, lockText, recordText, trainingCards, trainingParams, dayParams, recordParams, settleTrainings, afterTrainingRun, shelfCaps } from '../app/js/ui/trainings-logic.js';
+import { emptyState, recordTraining, TRAINING_CAPS } from '../app/js/store/progress.js';
 
 const T = (id, unlockAfter = null, steps = [{ type: 'pulse', block: 'game' }]) => ({ id, title: `Т ${id}`, icon: '🎸', unlockAfter, minutes: 2, steps });
 const trainings = [T('t01', 'K3'), T('t02', 'K3'), T('t03', 'K4'), T('t04', 'K3')];
@@ -59,4 +59,54 @@ test('версия: суффикс кеша akkordiy-*, иначе «—»', asy
   assert.equal(await versionText(async () => ['other']), '—');
   assert.equal(await versionText(() => { throw new Error('x'); }), '—');
   assert.equal(await versionText(() => undefined), '—');
+});
+
+// ---- обвязка inlineScreen: playsBefore, settle, dayDone, capNew (с подменой прогресса)
+const fakeApp = (state) => { let st = state; return { today: () => '2026-12-13', progress: { get: () => st, update: (fn) => { st = fn(st); } } }; };
+const song = (id) => ({ type: 'song', _training: id });
+const pulse = (id) => ({ type: 'pulse', _training: id });
+const base = () => withDone(emptyState(), 'K3');
+
+test('settle: только null-оценки (Дальше без игры, пропуск, сбой) — ни звёзд, ни дня, ни кепок', () => {
+  const app = fakeApp(base());
+  const params = { training: 't01', inline: { steps: [pulse('t01'), pulse('t01')] } };
+  const out = afterTrainingRun(app, params, { finished: true, scores: [null, null] }, { t01: 0 });
+  assert.deepEqual(out, { dayDone: false, capNew: false });
+  assert.deepEqual(app.progress.get().trainings ?? {}, {});
+  assert.deepEqual(app.progress.get().days, []);
+  assert.deepEqual(app.progress.get().rewards, []);
+});
+test('inline: песня уже записала сама — повторной записи и чужих звёзд нет, даже с null-оценкой', () => {
+  const s = recordTraining(base(), 't01', { stars: 2, accuracy: 0.7, tempo: 50, dateISO: '2026-12-13' }).state; // как шаг song
+  const app = fakeApp(s);
+  afterTrainingRun(app, { training: 't01', inline: { steps: [song('t01')] } }, { finished: true, scores: [null] }, { t01: 0 });
+  assert.equal(app.progress.get().trainings.t01.plays, 1);
+  assert.equal(app.progress.get().trainings.t01.stars, 2);
+  const app2 = fakeApp(base()); // песня упала (нет записи): песенную тренировку не пишем
+  afterTrainingRun(app2, { training: 't01', inline: { steps: [song('t01')] } }, { finished: true, scores: [1] }, { t01: 0 });
+  assert.equal(app2.progress.get().trainings?.t01, undefined);
+});
+test('inline: тренировка без песни с настоящей оценкой пишется (звёзды по оценке, день)', () => {
+  const app = fakeApp(base());
+  const out = afterTrainingRun(app, { training: 't02', inline: { steps: [pulse('t02')] } }, { finished: true, scores: [0.5] }, { t02: 0 });
+  assert.equal(app.progress.get().trainings.t02.stars, 1);
+  assert.deepEqual(app.progress.get().days, ['2026-12-13']);
+  assert.equal(out.dayDone, false);
+});
+test('день: все три дошли до конца — dayDone и кепка за 10★; ушли на середине — ничего', () => {
+  let s = base();
+  for (const id of ['t10', 't11', 't12', 't13']) s = recordTraining(s, id, { stars: 3, accuracy: 1, tempo: 0, dateISO: '2026-12-01' }).state; // 12★
+  const steps = [pulse('t01'), pulse('t02'), pulse('t03')];
+  const app = fakeApp(s);
+  const out = afterTrainingRun(app, { day: ['t01', 't02', 't03'], inline: { steps } }, { finished: true, scores: [1, 1, 1] }, {});
+  assert.deepEqual(out, { dayDone: true, capNew: true }); // 12 + 9 = 21★ → зелёная и бирюзовая
+  assert.ok(app.progress.get().rewards.includes('cap-green'));
+  const half = fakeApp(base());
+  const o2 = afterTrainingRun(half, { day: ['t01', 't02', 't03'], inline: { steps } }, { left: true, finished: false, scores: [1, undefined, undefined] }, {});
+  assert.deepEqual(o2, { dayDone: false, capNew: false });
+  assert.deepEqual(half.progress.get().trainings ?? {}, {});
+});
+test('полка: подписи всех четырёх кепок тренировок из TRAINING_CAPS, не сырой id', () => {
+  const caps = shelfCaps([{ id: 'cap-red', label: 'Красная кепка' }], TRAINING_CAPS.map((c) => c[1]), TRAINING_CAPS);
+  assert.deepEqual(caps.map((c) => c.label), ['Красная кепка', 'Зелёная кепка', 'Бирюзовая кепка', 'Фиолетовая кепка', 'Радужная кепка']);
 });

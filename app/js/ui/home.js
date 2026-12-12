@@ -2,7 +2,7 @@
 import { h, registerScreen, showScreen } from './screens.js';
 import { unlockAudio } from '../audio/context.js';
 import { akkordiyLevel, nextLesson, daysWithGuitar, TRAINING_CAPS } from '../store/progress.js';
-import { dayBadge } from './trainings-logic.js';
+import { dayBadge, shelfCaps } from './trainings-logic.js';
 import { startDay } from './trainings.js';
 import { installPersistOnGesture } from '../store/persist.js';
 
@@ -35,8 +35,7 @@ function startScreen(el, params, app) {
 
 function shelf(app, st) {
   const earned = new Set(st.rewards);
-  const caps = app.content.planets.planets.map((p) => p.reward).filter(Boolean);
-  for (const id of st.rewards) if (!caps.some((c) => c.id === id)) caps.push({ id, label: TRAINING_CAPS.find((c) => c[1] === id)?.[2] ?? id }); // кепки за звёзды тренировок: подпись из TRAINING_CAPS
+  const caps = shelfCaps(app.content.planets.planets.map((p) => p.reward).filter(Boolean), st.rewards, TRAINING_CAPS); // кепки за звёзды тренировок: подпись из TRAINING_CAPS
   return h('div', { class: 'panel shelf' },
     h('div', { class: 'panel-title' }, 'Мои кепки'),
     h('div', { class: 'shelf-row' }, caps.map((c) => {

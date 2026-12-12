@@ -60,19 +60,44 @@ export function recordParams(t, line) {
 }
 
 /**
- * Итог пройденного inline: песенный шаг сам пишет результат (recordTraining), поэтому здесь — только то,
- * что осталось без записи: тренировка, у которой `plays` не выросло с начала прогона (до), получает 1–3★ по оценкам её шагов.
- * Так день ложится в копилку, а двойного счёта нет. → {state, granted}
+ * Итог пройденного inline без песни. Песенный шаг сам пишет результат (recordTraining), поэтому здесь —
+ * только тренировки без шагов `song`, и только по настоящим оценкам шагов (числа). Нет ни одной оценки
+ * (микрофон выключен, пропуск папой, упавший шаг, «Дальше» без игры) — не пишем ничего: ни звёзд, ни дня.
+ * Уже записанные за этот прогон (plays вырос) не трогаем. → {state, granted}
  */
 export function settleTrainings(state, { ids, steps, scores, playsBefore, dateISO }) {
   let s = state;
   for (const id of ids) {
     if ((s.trainings?.[id]?.plays ?? 0) > (playsBefore[id] ?? 0)) continue;
+    if (steps.some((st) => st._training === id && st.type === 'song')) continue;
     const mine = scores.filter((_, i) => steps[i]?._training === id);
-    const rated = mine.filter((v) => typeof v === 'number');
-    const accuracy = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : 0;
-    s = recordTraining(s, id, { stars: starsFromScores(mine), accuracy, tempo: 0, dateISO }).state;
+    const rated = mine.filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (!rated.length) continue;
+    const accuracy = rated.reduce((a, b) => a + b, 0) / rated.length;
+    s = recordTraining(s, id, { stars: starsFromScores(rated), accuracy, tempo: 0, dateISO }).state;
   }
   const g = grantTrainingCaps(s);
   return { state: g.state, granted: g.granted };
+}
+
+/**
+ * Что делать после inline-прогона на экране тренировок: записать итог (если дошли до конца) и сказать, что показать.
+ * → {dayDone, capNew}. Вызывается из lesson-player: inlineScreen.
+ */
+export function afterTrainingRun(app, params, res, playsBefore) {
+  const ids = params.day ?? (params.training ? [params.training] : []);
+  let granted = [];
+  if (res.finished && ids.length) {
+    const r = settleTrainings(app.progress.get(), { ids, steps: params.inline.steps, scores: res.scores, playsBefore, dateISO: app.today() });
+    app.progress.update(() => r.state);
+    granted = r.granted;
+  }
+  return { dayDone: Boolean(res.finished && params.day), capNew: granted.length > 0 };
+}
+
+/** Полка кепок: кепки планет + заработанные за тренировки (подпись из TRAINING_CAPS, не сырой id). */
+export function shelfCaps(planetCaps, rewards, trainingCaps) {
+  const caps = [...planetCaps];
+  for (const id of rewards) if (!caps.some((c) => c.id === id)) caps.push({ id, label: trainingCaps.find((c) => c[1] === id)?.[2] ?? id });
+  return caps;
 }
