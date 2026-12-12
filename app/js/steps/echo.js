@@ -3,7 +3,8 @@ import { h } from '../ui/screens.js';
 import { OPEN_STRINGS } from '../core/notes.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { patternToBeats, judgeEcho } from './echo-logic.js';
-import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, mutedDuring, createManual } from './mic-util.js';
+import { startTempo } from '../core/tempo.js';
+import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -42,17 +43,16 @@ export async function run(stage, step, app, ui) {
     ? `Эхо на струне: Аккордий играет ритм на ${step.string}-й струне, Фёдор повторяет. Темп можно сделать медленнее кнопкой с черепашкой.`
     : 'Эхо: Аккордий хлопает ритм, Фёдор повторяет хлопками (или нажимает на большую кнопку). Темп можно сделать медленнее.');
   ensureMic(app);
-  const muted = mutedDuring(app, ui);
 
   let titleText = '';
   const sampleBox = h('div', { class: 'echo-box echo-sample' }, h('div', { class: 'echo-who' }, '😺 Аккордий'));
   const youBox = h('div', { class: 'echo-box echo-you' }, h('div', { class: 'echo-who' }, '🧒 Ты'));
   const pad = h('button', { class: 'echo-pad' }, isString ? '🎸 Играй или жми' : '👏 Хлопай или жми');
-  let tempo = step.tempo;
+  let tempo = startTempo(step.tempo, app.progress.get().settings);
   const tempoCtl = createTempoControl({ tempo, onChange: (t) => { tempo = t; } });
   let manualHit = false;
   let pending = null; // collect()
-  const manual = createManual({ onClick: () => { manualHit = true; pending?.finish(); } });
+  const manual = createManual({ onClick: () => { if (phase !== 'you' || !pending) return; manualHit = true; pending.finish(); } });
   const bar = h('div', { class: 'pl-ctl echo-ctl' }, tempoCtl.el, manual.el);
   stage.append(h('div', { class: 'pl-host echo-host' }, sampleBox, youBox, pad), bar);
   if (!micOk(app)) { manual.show(); manual.note(true); }
@@ -66,12 +66,12 @@ export async function run(stage, step, app, ui) {
     if (phase !== 'you' || voiceTalking(app)) return;
     if (isString && stringFromOnset(ev) !== step.string) return;
     micUsed = true;
-    pending?.push(ev.tMs ?? performance.now());
+    pending?.push(micTime(app, ev));
   });
 
   async function playSample(pattern, cs, nodes, total) {
     phase = 'sample';
-    muted.on();
+    muteFor(app, 400 + total * mpb() + 1000); // хвост образца не должен попасть в микрофон, даже если шаг прервут
     const spb = 60 / tempo;
     const t0 = app.audio.ctx.currentTime + 0.4;
     for (const o of patternToBeats(pattern).onsets) {
@@ -84,7 +84,6 @@ export async function run(stage, step, app, ui) {
       ui.later(c.beat * mpb(), () => { if (c.kind !== 'rest') { nodes[i].classList.remove('bounce'); void nodes[i].offsetWidth; nodes[i].classList.add('bounce'); } });
     }
     await new Promise((r) => ui.later(total * mpb() + 300, r));
-    muted.off();
     phase = 'wait';
   }
 
@@ -92,6 +91,7 @@ export async function run(stage, step, app, ui) {
   function collect(expectedCount, total, you) {
     return new Promise((resolve) => {
       const ons = [];
+      manualHit = false;
       let timer = 0, grace = 0, idleT = 0;
       const finish = () => { clearTimeout(timer); clearTimeout(grace); clearTimeout(idleT); pending = null; resolve(ons); };
       const arm = () => { idleT = setTimeout(() => { manual.show(); ui.idleHint(); }, 14000); };
@@ -132,7 +132,8 @@ export async function run(stage, step, app, ui) {
       if (attempt === 1 && p === 0) ui.say(L.listen);
       await playSample(pattern, cs, sample.nodes, totalBeats);
       if (!ui.alive()) return { score: null };
-      ui.say(L.turn, 'guitar');
+      await ui.say(L.turn, 'guitar'); // окно ребёнка открываем, когда Аккордий договорил: иначе первые хлопки теряются
+      if (!ui.alive()) return { score: null };
       phase = 'you';
       const ons = await collect(onsets.length, totalBeats, you);
       phase = 'wait';

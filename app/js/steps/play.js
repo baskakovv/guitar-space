@@ -5,8 +5,9 @@ import { createExerciseView, DEFAULT_STEPS } from '../ui/visuals/exercise-view.j
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { demoSequence } from '../ui/visuals/geometry.js';
 import { isFirstPlay } from '../core/lesson.js';
-import { createPlayLogic, fingerForTarget } from './play-logic.js';
-import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, mutedDuring, createManual } from './mic-util.js';
+import { startTempo } from '../core/tempo.js';
+import { createPlayLogic } from './play-logic.js';
+import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, createManual } from './mic-util.js';
 
 const ICON_GROUP = (finger) => (finger === 'p' ? 'p' : 'fingers');
 const TIPS = {
@@ -35,11 +36,10 @@ export async function run(stage, step, app, ui) {
   view.setInstruction(step.prompt.text, lines.map((l, i) => ({ ...DEFAULT_STEPS[group][i], text: l.text })));
   const total = targets.length * count;
   const logic = createPlayLogic({ targets, count, startMs: performance.now() });
-  const muted = mutedDuring(app, ui);
+  const settings = app.progress.get().settings;
 
-  let phase = 'demo'; // demo | together | solo | done
+  let phase = 'init'; // init | demo | together | solo | done
   let demoing = false;
-  let micWorks = micOk(app);
   let lastWrongSay = -1e9;
   let hits = 0;
   let finish;
@@ -47,68 +47,81 @@ export async function run(stage, step, app, ui) {
 
   // ---------- кнопки ----------
   const manual = createManual({ onClick: () => { logic.confirm(); view.setProgress(total); end(); } });
-  const again = h('button', { class: 'btn btn-ghost pl-again', onclick: () => showAgain() }, '👀 Покажи ещё');
+  const again = h('button', { class: 'btn btn-ghost pl-again', 'aria-label': 'Покажи ещё', onclick: () => showAgain() }, '👀', h('span', { class: 'lbl' }, 'Покажи ещё'));
   let drumOn = false;
   const drum = h('button', { class: 'btn btn-ghost pl-drum', hidden: true, 'aria-pressed': 'false', onclick: () => {
     drumOn = !drumOn; drum.setAttribute('aria-pressed', String(drumOn)); drum.classList.toggle('on', drumOn);
   } }, '🥁');
-  const tempoCtl = createTempoControl({ tempo: step.tempo ?? 50, onChange: (t) => { togetherTempo = t; ui.say(t < prevT ? common.tempoSlow : common.tempoFast); prevT = t; } });
+  const tempoCtl = createTempoControl({ compact: true, tempo: startTempo(step.tempo ?? 50, settings), onChange: (t) => { togetherTempo = t; ui.say(t < prevT ? common.tempoSlow : common.tempoFast); prevT = t; } });
   let togetherTempo = tempoCtl.get();
   let prevT = togetherTempo;
   tempoCtl.el.hidden = true;
   ctlBar.append(tempoCtl.el, drum, manual.el, again);
 
-  // Где держать кнопки: там, где под пультом есть свободные ≥78 px (слева под дорожкой или справа под картинкой приёма);
-  // если пульт занимает всю сцену (шесть струн) — резервируем полосу внизу, пульт сам уменьшится (view.fit).
-  let reserved = false; // после резерва не возвращаемся: пульт уже уменьшен, иначе будет «дрожание»
+  // Где держать кнопки: сначала слева под дорожкой, потом справа под картинкой приёма (от левого края колонки до края
+  // сцены); кнопки пробуем на месте и меряем, не налезают ли они на колонку. Если нигде нет места (шесть струн) —
+  // резервируем полосу внизу, пульт сам уменьшится (view.fit).
+  let reserved = false; // после резерва не возвращаемся в этом этапе: иначе будет «дрожание»
+  const setMode = (m) => ['left', 'right', 'reserve'].forEach((k) => ctlBar.classList.toggle(`pl-ctl-${k}`, k === m));
   function placeControls() {
     if (!ui.alive() || reserved) return;
-    const hb = host.getBoundingClientRect().bottom;
+    const hr = host.getBoundingClientRect();
     const lr = stage.querySelector('.ex-left')?.getBoundingClientRect();
     const rr = stage.querySelector('.ex-right')?.getBoundingClientRect();
-    const need = phase === 'together' ? 450 : 260; // ширина кнопок: «Вместе» (темп + барабан) или «Покажи ещё»
-    const okL = lr && hb - lr.bottom >= 78 && lr.right - 112 >= need;
-    const okR = rr && hb - rr.bottom >= 78 && rr.width >= need;
-    const mode = okL ? 'left' : okR ? 'right' : 'reserve';
-    ctlBar.classList.toggle('pl-ctl-left', mode === 'left');
-    ctlBar.classList.toggle('pl-ctl-right', mode === 'right');
-    ctlBar.classList.toggle('pl-ctl-reserve', mode === 'reserve');
+    const fits = (mode) => {
+      const col = mode === 'left' ? lr : rr;
+      if (!col) return false;
+      setMode(mode);
+      // справа допускаем заход на 72 px в угол дорожки: иначе тесный ряд «темп + 🥁 + 👀» не помещается в одну строку
+      ctlBar.style.maxWidth = mode === 'left' ? `${Math.max(0, lr.right - 112)}px` : `${Math.max(0, hr.right - rr.left - 8 + 72)}px`;
+      return ctlBar.getBoundingClientRect().top >= col.bottom - 2;
+    };
+    const mode = fits('left') ? 'left' : fits('right') ? 'right' : 'reserve';
+    setMode(mode);
+    if (mode === 'reserve') ctlBar.style.maxWidth = '';
     const had = host.classList.contains('pl-reserve');
     host.classList.toggle('pl-reserve', mode === 'reserve');
     if (mode === 'reserve') reserved = true;
     if (had !== (mode === 'reserve')) view.fit?.();
   }
-  // новый этап — новая ширина кнопок: снимаем резерв, даём пульту вырасти и меряем заново
-  function replace() { reserved = false; host.classList.remove('pl-reserve'); view.fit?.(); ui.later(450, placeControls); ui.later(1300, placeControls); }
+  // новый этап — другие кнопки: снимаем резерв, даём пульту вырасти и меряем заново
+  function replace() { ctlBar.classList.toggle('compact', phase === 'together'); reserved = false; host.classList.remove('pl-reserve'); view.fit?.(); ui.later(450, placeControls); ui.later(1300, placeControls); }
   const settle = setInterval(placeControls, 700); // пульт доводит размер сам (fit), поэтому проверяем несколько раз
   ui.onCancel(() => clearInterval(settle));
   ui.later(6000, () => clearInterval(settle));
-  if (first) again.hidden = true; // пока идёт «Смотри/Вместе», кнопка не нужна
-  if (!micWorks) { manual.show(); manual.note(true); }
+  if (!micOk(app)) { manual.show(); manual.note(true); }
 
   // ---------- демо (единственный звук приложения) ----------
   async function sayHowTo() { for (const l of lines) { if (!ui.alive()) return; await ui.say(l); } }
+  let againP = null;
   async function runDemo(tempo, speak) {
     const prev = phase;
     demoing = true; phase = 'demo';
-    muted.on();
+    // микрофон глухой, пока звучит демо и хвост последней струны
+    muteFor(app, demoSequence(targets).length * (60000 / tempo) + 450 + 1200);
     const tasks = [view.demo({ tempo, pluck: (m, w) => app.audio.synth.pluck(m, w), ctx: app.audio.ctx })];
     if (speak) tasks.push(sayHowTo());
     await Promise.all(tasks);
-    muted.off();
     demoing = false;
-    if (ui.alive() && phase === 'demo') phase = prev === 'demo' ? 'solo' : prev;
+    if (!ui.alive()) return;
+    if (phase === 'demo') phase = prev === 'init' || prev === 'demo' ? 'solo' : prev;
+    if (phase === 'solo') { logic.reset(performance.now()); view.expect(logic.expected()); } // подсветка ожидаемой струны на месте, «подсказка о бездействии» не сразу
   }
   async function showAgain() {
-    if (demoing || phase === 'done' || phase === 'together') return;
+    if (demoing || phase === 'done' || phase === 'init') return;
+    const inTogether = phase === 'together';
+    if (inTogether) tToken++; // круг «Вместе» остановится и начнётся заново после показа
     ui.say(common.play.again, 'guitar');
-    await runDemo(50, false);
+    againP = runDemo(startTempo(50, settings), false);
+    await againP;
   }
 
   // ---------- микрофон ----------
   listen(app, ui, 'onset', (ev) => {
-    if (demoing || voiceTalking(app)) return;
+    if (demoing) return;
     const string = stringFromOnset(ev);
+    // во время реплики Аккордия ловим только ожидаемую струну: звук его голоса не должен засчитываться, а настоящая нота не должна теряться
+    if (voiceTalking(app) && !(phase === 'solo' ? string === logic.expected() : string === togetherCur)) return;
     if (phase === 'together') {
       if (string != null && string === togetherCur) { view.feedback('hit', string); togetherHits++; }
       return;
@@ -116,7 +129,6 @@ export async function run(stage, step, app, ui) {
     if (phase !== 'solo') return;
     const r = logic.feed({ string, tMs: ev.tMs ?? performance.now() });
     if (r.kind === 'ignored') return;
-    micWorks = true;
     if (r.kind === 'hit') {
       hits++;
       view.feedback('hit', string);
@@ -146,11 +158,11 @@ export async function run(stage, step, app, ui) {
   }
 
   // ---------- Смотри ----------
-  let togetherCur = null, togetherHits = 0;
+  let togetherCur = null, togetherHits = 0, tToken = 0;
   if (first) {
     await ui.say(step.prompt, 'explain');
     if (!ui.alive()) return { score: null };
-    await runDemo(60, true);
+    await runDemo(startTempo(60, settings), true);
     if (!ui.alive()) return { score: null };
 
     // ---------- Вместе ----------
@@ -158,19 +170,30 @@ export async function run(stage, step, app, ui) {
     replace();
     ui.pose('guitar');
     view.together(true);
-    tempoCtl.el.hidden = false; drum.hidden = false; again.hidden = true;
+    tempoCtl.el.hidden = false; drum.hidden = false; again.hidden = false;
     await ui.say(common.play.together);
     if (!ui.alive()) return { score: null };
-    for (const [st] of demoSequence(targets)) {
-      togetherCur = st;
-      view.expect(st);
-      if (drumOn) app.audio.synth.click(app.audio.ctx.currentTime, false);
-      await new Promise((r) => ui.later(60000 / togetherTempo, r));
+    for (;;) {
+      const my = ++tToken;
+      let finishedRound = true;
+      for (const [st] of demoSequence(targets)) {
+        if (my !== tToken || !ui.alive()) { finishedRound = false; break; }
+        togetherCur = st;
+        view.expect(st);
+        if (drumOn) app.audio.synth.click(app.audio.ctx.currentTime, false);
+        await new Promise((r) => ui.later(60000 / togetherTempo, r));
+      }
+      if (finishedRound && my === tToken) break;
+      if (!ui.alive()) return { score: null };
+      togetherCur = null;
+      await againP; // «Покажи ещё» прервал круг: ждём показ и идём по кругу заново
+      phase = 'together';
+      view.together(true);
     }
     togetherCur = null;
     view.expect(null);
     view.together(false);
-    tempoCtl.el.hidden = true; drum.hidden = true; again.hidden = false;
+    tempoCtl.el.hidden = true; drum.hidden = true;
     if (togetherHits > 0) ui.say(pick(common.praise), 'celebrate');
 
     // ---------- Сам ----------

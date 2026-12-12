@@ -3,7 +3,7 @@ import { h } from '../ui/screens.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS } from '../ui/visuals/geometry.js';
 import { makeEarRounds } from './ear-logic.js';
-import { stringFromOnset, listen, mutedDuring } from './mic-util.js';
+import { stringFromOnset, listen, muteFor, voiceTalking } from './mic-util.js';
 
 const OPT = {
   high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
@@ -21,15 +21,13 @@ export async function run(stage, step, app, ui) {
   const replay = h('button', { class: 'btn btn-teal ear-replay' }, '🔊 Ещё раз');
   const opts = h('div', { class: 'ear-opts' });
   stage.append(h('div', { class: 'ear-wrap' }, info, replay, opts));
-  const muted = mutedDuring(app, ui);
 
   let label = '', cur = null, locked = false, firstTry = true, correct = 0, resolveRound;
 
   function playRound(r) {
     const base = app.audio.ctx.currentTime + 0.15;
-    muted.on();
+    muteFor(app, 150 + r.play.length * 1000 + 1400); // один общий таймер: повторное нажатие «Ещё раз» продлевает глушение
     r.play.forEach((st, i) => app.audio.synth.pluck(OPEN_STRINGS[st - 1].midi, base + i * 1.0, { dur: 1.2 }));
-    ui.later(250 + r.play.length * 1000 + 600, () => muted.off());
     info.classList.remove('beat'); void info.offsetWidth; info.classList.add('beat');
     info.textContent = `${label} ${r.play.length === 2 ? '🎵 … 🎵' : '🎵'}`;
   }
@@ -54,13 +52,16 @@ export async function run(stage, step, app, ui) {
     }
   }
   listen(app, ui, 'onset', (ev) => {
-    if (step.game !== 'which-string' || !cur) return;
+    if (step.game !== 'which-string' || !cur || voiceTalking(app)) return;
     const st = stringFromOnset(ev);
     if (st != null) answer(String(st));
   });
   replay.addEventListener('click', () => { if (cur) playRound(cur); });
 
   await ui.say(step.prompt);
+  if (!ui.alive()) return { score: null };
+  await ui.say(common.earLines.listen);
+  if (step.game === 'which-string') { await ui.say(common.earLines.touch); }
   for (let i = 0; i < rounds.length; i++) {
     if (!ui.alive()) return { score: null };
     cur = rounds[i]; locked = false; firstTry = true;

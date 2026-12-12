@@ -2,9 +2,11 @@
 import { h } from '../ui/screens.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { judgePulse } from './echo-logic.js';
-import { ensureMic, listen, voiceTalking, mutedDuring } from './mic-util.js';
+import { startTempo } from '../core/tempo.js';
+import { ensureMic, listen, voiceTalking, muteFor, micTime } from './mic-util.js';
 
 const COUNT_IN = 4;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
@@ -16,9 +18,8 @@ export async function run(stage, step, app, ui) {
     ? 'Пульс: Фёдор шагает на месте в такт сердцу. Здесь важно чувство ровной доли, оценки нет.'
     : 'Пульс: хлопать или нажимать в такт сердцу. Если не получается ровно, сделайте темп медленнее кнопкой с черепашкой.');
   ensureMic(app);
-  const muted = mutedDuring(app, ui);
 
-  let tempo = step.tempo;
+  let tempo = startTempo(step.tempo, app.progress.get().settings);
   const tempoCtl = createTempoControl({ tempo, onChange: (t) => { tempo = t; } });
   const heart = h('button', { class: 'pulse-heart', 'aria-label': 'Сердце корабля' }, h('span', { class: 'pulse-heart-ico' }, '❤️'));
   const count = h('div', { class: 'pulse-count' });
@@ -34,7 +35,7 @@ export async function run(stage, step, app, ui) {
     if (recording) taps.push(t);
   };
   heart.addEventListener('pointerdown', (e) => { e.preventDefault(); addTap(performance.now()); });
-  listen(app, ui, 'onset', (ev) => { if (action === 'clap' && !voiceTalking(app)) addTap(ev.tMs ?? performance.now()); });
+  listen(app, ui, 'onset', (ev) => { if (action === 'clap' && !voiceTalking(app)) addTap(micTime(app, ev)); });
 
   const beat = (i, audible) => {
     heart.classList.remove('beat'); void heart.offsetWidth; heart.classList.add('beat');
@@ -46,14 +47,13 @@ export async function run(stage, step, app, ui) {
     // «хлопай» — щелчки только на вступлении: иначе микрофон услышит их как хлопки
     const clickAlways = action !== 'clap';
     sub.textContent = 'Приготовься…';
+    muteFor(app, COUNT_IN * mpb() + 300); // щелчки вступления не должны читаться как хлопки
     for (let i = COUNT_IN; i >= 1; i--) {
       count.textContent = String(i);
-      muted.on();
       beat(0, true);
       await new Promise((r) => ui.later(mpb(), r));
       if (!ui.alive()) return null;
     }
-    muted.off();
     sub.textContent = hintTxt;
     recording = true;
     for (let i = 0; i < beats; i++) {
@@ -81,8 +81,8 @@ export async function run(stage, step, app, ui) {
       score = res ? (res.steady ? 1 : 0.6) : null;
     }
   }
-  app.audio.synth.chime('success');
-  await ui.say(L.steady, 'celebrate');
+  if (score === 1) { app.audio.synth.chime('success'); await ui.say(L.steady, 'celebrate'); }
+  else await ui.say(pick(common[score == null ? 'praise' : 'almost']), 'celebrate');
   await ui.setNext();
   return { score };
 }

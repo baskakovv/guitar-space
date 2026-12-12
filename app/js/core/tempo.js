@@ -31,3 +31,6 @@ export function suggest(accuracy, tempo, base = tempo) {
   if (accuracy >= 0.85 && tempo < base) return 'back';
   return null;
 }
+
+/** Стартовый темп шага (Смотри, Вместе, эхо, пульс) с папиной настройкой `settings.tempoFactor`. Выбор ребёнка 🐢/🐇 потом не ограничивается. */
+export function startTempo(base, settings) { return effectiveTempo(base, settings); }

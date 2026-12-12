@@ -24,13 +24,22 @@ export function listen(app, ui, type, fn) {
 /** Не ловим собственный голос Аккордия как «игру» (в dev с клавишами 1–6 это не нужно). */
 export const voiceTalking = (app) => !app.dev && Boolean(app.akkordiy?.talking);
 
-export function mutedDuring(app, ui) {
-  ui.onCancel(() => app.mic.unmute?.());
-  return {
-    on() { app.mic.mute?.(); },
-    off() { if (ui.alive()) app.mic.unmute?.(); },
-  };
+/**
+ * Глушит микрофон на `ms` (звук приложения: демо, образец, щелчки). Один общий таймер на всё приложение: новый вызов
+ * продлевает глушение, а уход из шага НЕ размыкает раньше времени, поэтому хвост звука не попадёт в микрофон следующего шага.
+ */
+export function muteFor(app, ms) {
+  const st = (app.muteState ??= { until: 0, timer: 0 });
+  const until = performance.now() + ms;
+  app.mic.mute?.();
+  if (until <= st.until) return;
+  st.until = until;
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => { st.until = 0; app.mic.unmute?.(); }, ms);
 }
+
+/** Поправка на задержку микрофона (папина настройка): время события минус latencyMs. */
+export const micTime = (app, ev) => (ev.tMs ?? performance.now()) - (app.progress?.get().settings.latencyMs ?? 0);
 
 /** Кнопка «Получилось ✓» и подпись про микрофон. Возвращает {el, show(), hide(), note(on)}. */
 export function createManual({ label = 'Получилось ✓', onClick }) {

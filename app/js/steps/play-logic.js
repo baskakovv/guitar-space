@@ -34,9 +34,3 @@ export function createPlayLogic({ targets, count, idleMs = 20000, startMs = 0 })
     },
   };
 }
-
-/** Палец правой руки по струне (R3): p — 6–4, i — 3, m — 2, a — 1. Для 'im'/'ima' — по струне, в любом порядке targets; один палец — он сам. */
-export function fingerForTarget(finger, string) {
-  if (finger.length === 1) return finger;
-  return string >= 4 ? 'p' : string === 3 ? 'i' : string === 2 ? 'm' : 'a';
-}

@@ -83,8 +83,8 @@ function panelScreen(el, app, note = '') {
   sw.addEventListener('click', () => { setSetting({ unlockAll: !get().settings.unlockAll }); paintSwitch(); });
   paintSwitch();
 
-  // «Песни помедленнее»: все темпы ×0,8 (к ближайшей ступени)
-  const slowSw = h('button', { class: 'switch', role: 'switch', 'aria-checked': 'false', 'aria-label': 'Песни помедленнее' });
+  // «Всё помедленнее»: стартовые темпы песен, «Вместе», эха и пульса ×0,8 (к ближайшей ступени)
+  const slowSw = h('button', { class: 'switch', role: 'switch', 'aria-checked': 'false', 'aria-label': 'Всё помедленнее' });
   const paintSlow = () => {
     const on = get().settings.tempoFactor === 0.8;
     slowSw.setAttribute('aria-checked', String(on));
@@ -152,8 +152,8 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'panel-title' }, 'Звук'),
         vol, lat,
         h('div', { class: 'panel-title' }, 'Темп'),
-        h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Песни помедленнее')),
-        h('p', { class: 'hint' }, 'Все темпы песен станут примерно на пятую часть медленнее.'))),
+        h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Всё помедленнее')),
+        h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'))),
   );
 }
 

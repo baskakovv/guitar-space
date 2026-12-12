@@ -4,6 +4,7 @@ import { s, inkOn } from './visuals/svg.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS, STRING_NAMES } from './visuals/geometry.js';
 import { createTuneLogic } from '../steps/tune-logic.js';
+import { voiceTalking } from '../steps/mic-util.js';
 
 const ORD = { 1: 'Первая', 2: 'Вторая', 3: 'Третья', 4: 'Четвёртая', 5: 'Пятая', 6: 'Шестая' };
 const CX = 300, CY = 285, R = 235, MAX_DEG = 70, SPAN = 50;
@@ -16,8 +17,9 @@ const colorOf = (a) => (a <= 10 ? COL.ok : a <= 30 ? COL.mid : COL.bad);
  * createTuner(el, {strings, mic, onEvent, dadButton, onDone}) → {destroy(), logic, select(string), skip()}
  * mic — объект с on('note', fn). onEvent({kind:'low'|'high'|'ok'|'other'|'advance'|'done', string}) — для реплик Аккордия.
  * dadButton — показать «Папа настроил ✓» (skip). onDone — все струны пройдены (или skip).
+ * isTalking() — true, пока говорит Аккордий: его голос не должен читаться как звук струны (микрофон без эхоподавления).
  */
-export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 1000 }) {
+export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 1000, isTalking }) {
   const logic = createTuneLogic({ strings, holdMs });
   const root = h('div', { class: 'tn' });
   const label = h('div', { class: 'tn-label' });
@@ -37,8 +39,8 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
     s('circle', { cx: CX, cy: CY, r: 24, fill: '#fff' }));
   const gauge = s('svg', { viewBox: '0 20 600 300', class: 'tn-gauge', role: 'img', 'aria-label': 'Стрелка настройки' },
     ...zones, ...ticks,
-    s('text', { x: pt(-60, R + 62)[0], y: pt(-60, R + 62)[1] + 10, 'text-anchor': 'middle', 'font-size': 44, fill: '#fff', text: '↓' }),
-    s('text', { x: pt(60, R + 62)[0], y: pt(60, R + 62)[1] + 10, 'text-anchor': 'middle', 'font-size': 44, fill: '#fff', text: '↑' }),
+    s('text', { x: 92, y: 306, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 800, fill: '#fff', text: 'Подтяни ↑' }),
+    s('text', { x: 508, y: 306, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 800, fill: '#fff', text: 'Ослабь ↓' }),
     needle);
 
   // значки струн
@@ -63,7 +65,7 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
       c.classList.toggle('done', doneSet.has(strings[i]));
     });
     if (cur == null) { label.textContent = 'Все струны настроены!'; label.style.setProperty('--c', COL.ok); return; }
-    label.replaceChildren(`${ORD[cur]} струна `, h('br'), h('span', { class: 'tn-label-sub' }, `${STRING_NAMES[cur]} ${ANIMALS[cur].emoji}`));
+    label.replaceChildren(`${ORD[cur]} струна`, h('span', { class: 'tn-label-sub' }, `${STRING_NAMES[cur]} ${ANIMALS[cur].emoji}`));
     label.style.setProperty('--c', stringColor(cur));
   }
   function setNeedle(c, state) {
@@ -94,6 +96,7 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
 
   const off = mic.on('note', (ev) => {
     if (dead || !(ev.freq > 0)) return;
+    if (isTalking?.()) { logic.resetHold(); return; }
     const wasCur = logic.current();
     if (wasCur == null) return;
     const r = logic.feed({ freq: ev.freq, tMs: ev.tMs ?? performance.now() });
@@ -137,9 +140,9 @@ function tunerScreen(el, params, app) {
   el.append(box);
   if (app.dev) app.mic.start?.();
   let lastSay = -1e9;
-  const say = (l) => { const now = performance.now(); if (now - lastSay > 4000) { lastSay = now; app.akkordiy.say(l); } };
+  const say = (l) => { const now = performance.now(); if (now - lastSay > 8000) { lastSay = now; app.akkordiy.say(l); } };
   current = createTuner(box, {
-    strings: [6, 5, 4, 3, 2, 1], mic: app.mic,
+    strings: [6, 5, 4, 3, 2, 1], mic: app.mic, isTalking: () => voiceTalking(app),
     onEvent: ({ kind }) => {
       if (kind === 'low') say(common.tuneUp);
       else if (kind === 'high') say(common.tuneDown);

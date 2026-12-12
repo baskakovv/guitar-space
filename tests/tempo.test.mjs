@@ -25,3 +25,8 @@ test('suggest', () => {
   assert.equal(suggest(0.9, 50, 60), 'back'); assert.equal(suggest(0.9, 60, 60), null);
   assert.equal(suggest(0.7, 50, 60), null);
 });
+test('startTempo: папин коэффициент действует на стартовый темп', async () => {
+  const { startTempo } = await import('../app/js/core/tempo.js');
+  assert.equal(startTempo(60, { tempoFactor: 0.8 }), 50); assert.equal(startTempo(50, { tempoFactor: 0.8 }), 40);
+  assert.equal(startTempo(60, { tempoFactor: 1 }), 60); assert.equal(startTempo(60, undefined), 60);
+});

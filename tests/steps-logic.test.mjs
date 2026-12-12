@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayLogic, fingerForTarget } from '../app/js/steps/play-logic.js';
+import { createPlayLogic } from '../app/js/steps/play-logic.js';
 import { createTuneLogic } from '../app/js/steps/tune-logic.js';
 import { makeEarRounds } from '../app/js/steps/ear-logic.js';
 import { patternToBeats, judgeEcho, judgePulse } from '../app/js/steps/echo-logic.js';
+import { stringFromOnset } from '../app/js/steps/mic-util.js';
+
+// непрерывный звук: событие каждые 100 мс (как note у настоящего микрофона)
+const hold = (t, freq, from, to, step = 100) => { for (let ms = from; ms <= to; ms += step) t.feed({ freq, tMs: ms }); };
 
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -25,19 +29,14 @@ test('play: оценка не ниже 0.5', () => {
   for (let i = 0; i < 9; i++) p.feed({ string: 5, tMs: i }); p.feed({ string: 6, tMs: 10 });
   assert.equal(p.score(), 0.5); });
 test('play: string null игнорируется', () => { const p = createPlayLogic({ targets: [6], count: 1 }); assert.equal(p.feed({ string: null, tMs: 0 }).kind, 'ignored'); });
-test('play: пальцы по струнам (R3)', () => {
-  assert.deepEqual([6, 5, 4, 3, 2, 1].map(s => fingerForTarget('ima', s)), ['p', 'p', 'p', 'i', 'm', 'a']);
-  assert.equal(fingerForTarget('im', 3), 'i'); assert.equal(fingerForTarget('im', 2), 'm');
-  assert.equal(fingerForTarget('i', 3), 'i'); assert.equal(fingerForTarget('p', 6), 'p'); });
 test('tune: держим 1 с в зелёной зоне → следующая струна', () => { const t = createTuneLogic({ strings: [6, 5] });
-  t.feed({ freq: 82.41, tMs: 0 }); t.feed({ freq: 82.5, tMs: 1100 }); assert.equal(t.current(), 5);
+  hold(t, 82.5, 0, 1100); assert.equal(t.current(), 5);
   assert.equal(t.feed({ freq: 104, tMs: 1200 }).state, 'low'); });
 test('tune: сорвали зелёную зону — отсчёт заново; чужая струна = other; skip', () => {
   const t = createTuneLogic({ strings: [6, 5] });
-  t.feed({ freq: 82.41, tMs: 0 }); t.feed({ freq: 90, tMs: 500 }); t.feed({ freq: 82.41, tMs: 600 });
-  t.feed({ freq: 82.41, tMs: 1300 }); assert.equal(t.current(), 6);
+  hold(t, 82.41, 0, 400); t.feed({ freq: 90, tMs: 500 }); hold(t, 82.41, 600, 1300); assert.equal(t.current(), 6);
   assert.equal(t.feed({ freq: 146.8, tMs: 1400 }).state, 'other');
-  t.feed({ freq: 82.41, tMs: 1700 }); t.feed({ freq: 82.41, tMs: 2800 }); assert.equal(t.current(), 5);
+  hold(t, 82.41, 1500, 2600); assert.equal(t.current(), 5);
   t.skip(); assert.ok(t.isDone()); });
 test('ear: детерминированно и без повторов подряд', () => { const r = makeEarRounds('high-low', [6, 1], 6, seeded(1));
   assert.equal(r.length, 6); assert.ok(r.every(x => (x.play[0] <= 3) === (x.answer === 'high')));
@@ -58,3 +57,36 @@ test('pulse', () => { assert.equal(judgePulse([0, 1010, 1990, 3020], 1000).stead
   assert.equal(judgePulse([0, 500, 1400, 2500], 1000).steady, false); });
 test('play: reset заново запускает отсчёт бездействия', () => { const p = createPlayLogic({ targets: [1], count: 4 });
   p.reset(30000); assert.equal(p.tick(45000), null); assert.equal(p.tick(50001), 'idle'); });
+test('tune: пауза между звуками сбрасывает удержание зелёной зоны', () => {
+  const t = createTuneLogic({ strings: [6, 5] });
+  t.feed({ freq: 82.41, tMs: 0 });
+  t.feed({ freq: 82.41, tMs: 10000 }); // тот же щипок «спустя 10 с» не должен засчитаться
+  assert.equal(t.current(), 6);
+  t.feed({ freq: 82.41, tMs: 11100 }); // пауза 1,1 с > gapMs
+  assert.equal(t.current(), 6);
+  hold(t, 82.41, 12000, 13000); assert.equal(t.current(), 5);
+});
+test('tune: resetHold обнуляет отсчёт', () => {
+  const t = createTuneLogic({ strings: [6, 5] });
+  hold(t, 82.41, 0, 800); t.resetHold(); hold(t, 82.41, 900, 1500); assert.equal(t.current(), 6);
+});
+test('tune: граница «другой струны» — 249 и 251 цент', () => {
+  const f0 = 82.4069;
+  const at = (c) => createTuneLogic({ strings: [6] }).feed({ freq: f0 * 2 ** (c / 1200), tMs: 0 }).state;
+  assert.equal(at(249), 'high'); assert.equal(at(251), 'other'); assert.equal(at(-249), 'low'); assert.equal(at(-251), 'other');
+  assert.equal(at(9.9), 'ok'); assert.equal(at(10.5), 'high');
+});
+test('echo: граница допуска 0,35 доли', () => {
+  assert.equal(judgeEcho([0, 1], [0, 1349], 1000).timingOk, true);
+  assert.equal(judgeEcho([0, 1], [0, 1351], 1000).timingOk, false);
+  assert.equal(judgeEcho([0, 1], [0, 651], 1000).timingOk, true);
+  assert.equal(judgeEcho([0, 1], [0, 649], 1000).timingOk, false);
+});
+test('echo: пауза в конце образца', () => {
+  assert.deepEqual(patternToBeats('ta sh'), { onsets: [0], totalBeats: 2 });
+  assert.deepEqual(patternToBeats('ta-a sh sh'), { onsets: [0], totalBeats: 4 });
+});
+test('mic-util: stringFromOnset', () => {
+  assert.equal(stringFromOnset(null), null); assert.equal(stringFromOnset({ freq: null }), null);
+  assert.equal(stringFromOnset({ freq: 82.41 }), 6); assert.equal(stringFromOnset({ freq: 1000 }), null);
+});
