@@ -183,3 +183,11 @@ test('tune: сильно расстроенная струна (−2,5 тона)
   assert.equal(at(1000).state, 'other', 'ре вместо ми (не октава) — другая струна');
   assert.equal(at(2400).state, 'other', 'первая струна (две октавы выше шестой) — не шестая');
 });
+test('tune: настроенная шестая ещё звенит после перехода на пятую — «уже настроена», а не «другая струна»', () => {
+  const t = createTuneLogic({ strings: [6, 5] });
+  hold(t, 82.41, 0, 1100); assert.equal(t.current(), 5);
+  const r = t.feed({ freq: 82.5, tMs: 1150 }); assert.equal(r.state, 'prev'); assert.equal(r.prev, 6);
+  assert.equal(t.feed({ freq: 165, tMs: 1200 }).state, 'prev', 'и её обертон на октаву');
+  assert.equal(t.feed({ freq: 146.8, tMs: 1300 }).state, 'other', 'ре — по-прежнему другая струна');
+  hold(t, 110, 1800, 2900); assert.ok(t.isDone());
+});
