@@ -6,12 +6,10 @@
 // что прозвучало бы, и считает по фальшивому микрофону (клавиши разработчика).
 // Реплики лежат в common.json (раздел soundcheck, id C-sc-*): их озвучивает контролёр.
 import { h, registerScreen, showScreen } from './screens.js';
-import { TARGET_NOTES as TARGET, GOOD_ERLE_DB, verdictOf, createStatTracker } from './soundcheck-logic.js';
+import { TARGET_NOTES as TARGET, GOOD_ERLE_DB, LISTEN_SEC, PLAY_SEC, verdictOf, showPhones, readAec, runSoundcheck } from './soundcheck-logic.js';
 
 const SAY_MAX_MS = 15000; // реплика не закончилась (нет озвучки, молчит браузер) — идём дальше
 
-const LISTEN_SEC = 8;
-const PLAY_SEC = 14;
 const KID_RANGE = [40, 64]; // открытые струны E2…E4: мелодия приложения звучит выше
 
 // Кусочек «оркестра» (в долях от начала, секунды): бас, аккорды, мелодия колокольчиком, метроном.
@@ -83,8 +81,11 @@ function soundcheckScreen(el, params, app) {
   const headphones = () => store.get().settings.headphones === true;
   const setSetting = (k, v) => store.update((s) => ({ ...s, settings: { ...s.settings, [k]: v } }));
   const setHeadphones = (v) => setSetting('headphones', v);
-  // Аккордий договорил (или мы в тихом режиме / нет озвучки: тогда не ждём дольше SAY_MAX_MS)
-  const sayDone = (line) => Promise.race([Promise.resolve(app.akkordiy.say(line)).catch(() => {}), sleep(SAY_MAX_MS)]);
+  // Аккордий договорил (или мы в тихом режиме / нет озвучки: тогда не ждём дольше SAY_MAX_MS); таймер снимаем
+  const sayDone = (key) => new Promise((resolve) => {
+    const t = setTimeout(resolve, SAY_MAX_MS);
+    Promise.resolve(app.akkordiy.say(L[key])).catch(() => {}).then(() => { clearTimeout(t); resolve(); });
+  });
   const talking = () => app.voice.source != null;
 
   function phonesRow() {
@@ -110,124 +111,92 @@ function soundcheckScreen(el, params, app) {
   }
 
   // ---- ход проверки ----
-  const tracker = createStatTracker({ isSpeaking: talking });
-  const stat = tracker.stat;
+  const live = h('div', { class: 'sc-live' });
   const status = h('div', { class: 'sc-status' });
   const bar = h('div', { class: 'sc-bar' }, h('div', { class: 'sc-fill' }));
   const plan = h('ul', { class: 'sc-plan' });
-  const live = h('div', { class: 'sc-live' });
+  let lastStat = { falseEvents: 0, heard: 0, erleDb: null, delayMs: null };
 
   function filterWords() {
-    const st = app.mic.aecState?.();
-    if (st == null) return null;
-    const v = typeof st === 'string' ? st : st.state ?? (st.converged === true ? 'ready' : st.converged === false ? 'learning' : null);
-    if (v === 'ready' || v === 'converged') return 'Фильтр эха: настроился';
-    if (v === 'learning' || v === 'adapting') return 'Фильтр эха: настраивается';
-    return null;
+    const st = readAec(app.mic);
+    if (st == null || st.converged == null) return null;
+    return st.converged ? 'Фильтр эха: настроился' : 'Фильтр эха: настраивается';
   }
-  function paintLive() {
-    if (tracker.phase === 'listen') tracker.measure(app.mic.aec);
+  function paint(tracker) {
+    if (tracker) lastStat = tracker.stat;
     const fw = filterWords();
-    live.replaceChildren(...[h('span', {}, `Твои ноты: ${stat.heard} из ${TARGET}`), fw ? h('span', {}, fw) : null].filter(Boolean));
+    live.replaceChildren(...[h('span', {}, `Твои ноты: ${lastStat.heard} из ${TARGET}`), fw ? h('span', {}, fw) : null].filter(Boolean));
   }
-  function progress(frac) { bar.firstChild.style.width = `${Math.round(Math.min(1, frac) * 100)}%`; }
+  const progress = (frac) => { bar.firstChild.style.width = `${Math.round(Math.min(1, frac) * 100)}%`; };
 
   async function run() {
     const my = ++runId;
     const alive = () => !dead && my === runId;
-    tracker.reset();
-    tracker.onDone = () => later(finish, 600);
     stopListening();
     plan.replaceChildren(...(silent
       ? ['фраза Аккордия', '«вжух» — шорох на секунду', 'оркестр восемь тактов: бас, аккорды, колокольчик, метроном', 'мелодия колокольчиком на октаву выше']
         .map((t) => h('li', {}, `Прозвучало бы: ${t}`))
       : []));
+    lastStat = { falseEvents: 0, heard: 0, erleDb: null, delayMs: null };
     fill(body, status, bar, live, plan);
-    status.textContent = 'Слушаю эхо… Не трогайте струны';
+    paint();
     try { await app.mic.start?.(); } catch { /* проверим, что есть */ }
     if (!alive()) return;
     const ctx = app.audio.ctx;
     const synth = app.audio.synth;
-    offs.push(app.mic.on('onset', (e) => { tracker.onset(e); paintLive(); }));
-    const tick = setInterval(paintLive, 250);
+    const tick = setInterval(() => paint(), 250);
     offs.push(() => clearInterval(tick));
-    paintLive();
-
-    // 1) приложение говорит (ждём конца), потом «вжух» и оркестр; ребёнок молчит, фильтр учится
-    app.mic.listening?.(false);
-    if (!silent) await sayDone(L.listen);
-    if (!alive()) return;
-    tracker.setPhase('listen');
-    const t0 = (ctx?.currentTime ?? 0) + 0.2;
-    if (!silent) {
-      synth.whoosh(t0 + 0.2);
-      play(synth, orchestra(t0 + 1.4));
-    }
-    const start = performance.now();
-    const step = () => {
-      if (!alive()) return;
-      const s = (performance.now() - start) / 1000;
-      progress((s * 1) / (LISTEN_SEC + PLAY_SEC));
-      if (s < LISTEN_SEC) later(step, 200);
-    };
-    step();
-    await new Promise((r) => later(r, LISTEN_SEC * 1000));
-    if (!alive()) return;
-    paintLive(); // последний замер эха — и замораживаем
-    tracker.setPhase('talk');
-
-    // 2) ребёнок играет вместе с приложением; пока Аккордий говорит, ноты не считаются
-    app.mic.listening?.(true);
-    status.textContent = 'Сыграйте первую струну пять раз!';
-    if (!silent) await sayDone(L.play);
-    if (!alive()) return;
-    tracker.setPhase('play');
-    if (!silent) play(synth, accompaniment((ctx?.currentTime ?? 0) + 0.8, PLAY_SEC - 1));
-    const s0 = performance.now();
-    const step2 = () => {
-      if (!alive() || tracker.phase !== 'play') return;
-      const s = (performance.now() - s0) / 1000;
-      progress((LISTEN_SEC + s) / (LISTEN_SEC + PLAY_SEC));
-      if (s < PLAY_SEC) later(step2, 200); else { tracker.setPhase('done'); finish(); }
-    };
-    step2();
+    const r = await runSoundcheck({
+      mic: app.mic, silent, alive, isSpeaking: talking,
+      say: sayDone,
+      whoosh: () => synth.whoosh((ctx?.currentTime ?? 0) + 0.4),
+      playOrchestra: () => play(synth, orchestra((ctx?.currentTime ?? 0) + 1.6)),
+      playAccompaniment: () => play(synth, accompaniment((ctx?.currentTime ?? 0) + 0.8, PLAY_SEC - 1)),
+      wait: (ms) => new Promise((res) => later(res, ms)),
+      now: () => performance.now() / 1000,
+      ui: { status: (t) => { status.textContent = t; }, progress, paint },
+    });
+    stopListening();
+    if (!r.aborted && alive()) finish(r.stat);
   }
 
-  function finish() {
+  function finish(stat) {
     if (dead) return;
-    stopListening();
-    app.mic.listening?.(true);
     const v = verdictOf(stat);
+    const prev = store.get().settings.aec;
     const res = {
-      delayMs: stat.delayMs, erleDb: stat.erleDb, falseEvents: stat.falseEvents, heard: stat.heard,
+      // хорошо измеренную раньше задержку не затираем пустой или неудачной
+      delayMs: stat.delayMs ?? prev?.delayMs ?? null, erleDb: stat.erleDb, falseEvents: stat.falseEvents, heard: stat.heard,
       ok: v.ok, at: new Date().toISOString(),
     };
     setSetting('aec', res);
-    showResult(res);
-    if (!silent) app.akkordiy.say(v.kind === 'great' ? L.good : v.kind === 'phones' ? L.bad : L.retry);
+    showResult(stat);
+    if (!silent) app.akkordiy.say(L[v.line]);
   }
 
   function showResult(res) {
     const v = verdictOf(res);
     fill(body,
       h('div', { class: `sc-verdict ${v.ok ? 'ok' : 'bad'}` },
-        h('span', { class: 'sc-mark' }, v.ok ? '✓' : v.kind === 'phones' ? '🎧' : '!'),
+        h('span', { class: 'sc-mark' }, v.ok ? '✓' : v.kind === 'phones' || v.kind === 'nomeasure' ? '🎧' : '!'),
         h('span', { class: 'sc-headline' }, v.headline)),
       h('p', { class: 'sc-advice' }, v.advice),
       res.erleDb != null ? h('p', { class: 'sc-note' }, `Подробности: эхо подавлено на ${fmt(res.erleDb)} дБ (хорошо — от ${GOOD_ERLE_DB}), нот услышано ${res.heard} из ${TARGET}, ложных ${res.falseEvents}.`) : null,
       h('div', { class: 'sc-actions' },
         h('button', { class: 'btn btn-gold', onclick: run }, '↻ Ещё раз'),
         h('button', { class: 'btn btn-teal', onclick: back }, '✓ Готово'),
-        v.kind === 'phones' ? phonesRow() : null),
+        showPhones(v) ? phonesRow() : null),
     );
   }
 
-  // dev: ?dev=1&silent=1&screen=soundcheck&demo=good|bad|retry — сразу экран итога (для снимков)
+  // dev: ?dev=1&silent=1&screen=soundcheck&demo=good|bad|retry|partly|nomeasure — сразу экран итога (для снимков)
   if (app.dev && params.demo) {
     const d = {
       good: { delayMs: 142, erleDb: 27, falseEvents: 0, heard: 5 },
       bad: { delayMs: 238, erleDb: 6, falseEvents: 4, heard: 2 },
       retry: { delayMs: 150, erleDb: 20, falseEvents: 0, heard: 4 },
+      partly: { delayMs: 150, erleDb: 12, falseEvents: 1, heard: 5 },
+      nomeasure: { delayMs: null, erleDb: null, falseEvents: 0, heard: 5 },
     }[params.demo] ?? { delayMs: 142, erleDb: 27, falseEvents: 0, heard: 5 };
     showResult(d);
     return;

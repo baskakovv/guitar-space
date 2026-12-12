@@ -47,7 +47,7 @@ async function boot() {
   const synth = createSynth(ctx, { output: master, playlog });
   const voice = createVoice({ ctx, output: master });
   const mic = dev ? createFakeMic() : createMic(ctx, {
-    reference: master, playlog, headphones: () => store.get().settings.headphones === true,
+    reference: master.ref, playlog, headphones: () => store.get().settings.headphones === true,
   });
   if (dev) bindDevKeys(mic, window);
 
@@ -73,7 +73,7 @@ async function boot() {
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
-    audio: { ctx, synth, master, playlog },
+    audio: { ctx, synth, master, ref: master.ref, playlog },
     voice,
     mic,
     akkordiy: null,

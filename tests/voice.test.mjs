@@ -160,3 +160,25 @@ test('расшифрованная фраза кешируется: второй
   }
   assert.equal(fetched.filter((u) => u.endsWith('a.mp3')).length, 1);
 });
+
+test('кэш расшифрованных фраз: не больше 8 (LRU)', async () => {
+  const texts = Array.from({ length: 10 }, (_, i) => `Фраза ${i}`);
+  const manifest = {};
+  for (let i = 0; i < texts.length; i++) manifest[`p${i}`] = await textHash(texts[i]);
+  const { audios, fetched, make } = install({ manifest });
+  const v = make();
+  await v.load();
+  const mp3 = () => fetched.filter((u) => /\.mp3/.test(u)).length;
+  const sayAt = async (i) => {
+    const before = audios.length;
+    v.say({ id: `p${i}`, text: texts[i] });
+    await until(() => audios.length === before + 1);
+  };
+  for (let i = 0; i < 10; i++) await sayAt(i); // в кэше остались 2…9
+  assert.equal(mp3(), 10);
+  await sayAt(9); await sayAt(2); // недавние: из кэша
+  assert.equal(mp3(), 10, 'недавние фразы не качаются заново');
+  await sayAt(0); // вытеснена
+  assert.equal(mp3(), 11, 'вытесненная фраза качается заново');
+  v.stop();
+});
