@@ -24,12 +24,17 @@
 <button id="elochka">Ёлочка (green)</button>
 <h2>Голос</h2>
 <button id="voice">Сказать</button>
+<h2>🎤 Слушать</h2>
+<button id="listen">🎤 Слушать</button>
+<div id="micState">Состояние: off</div>
+<div id="micEvents"></div>
 <div id="log"></div>
 <script type="module">
 import { getAudioContext, unlockAudio } from '../js/audio/context.js';
 import { createSynth } from '../js/audio/synth.js';
 import { createTransport } from '../js/audio/scheduler.js';
 import { createVoice } from '../js/audio/voice.js';
+import { createMic } from '../js/audio/mic.js';
 import { loadSong, timeline, orchestra } from '../js/core/song.js';
 
 const logEl = document.getElementById('log');
@@ -100,6 +105,26 @@ on('voice', async () => {
     await voice.load();
   }
   await voice.say({ id: 'test', text: 'Привет, Фёдор! Я Аккордий.' });
+});
+
+let mic = null;
+const micEvents = [];
+function pushMicEvent(type, e) {
+  micEvents.unshift(type + ' ' + JSON.stringify(e, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)));
+  micEvents.length = Math.min(micEvents.length, 10);
+  document.getElementById('micEvents').textContent = micEvents.join('\n');
+}
+document.getElementById('micEvents').style.whiteSpace = 'pre-wrap';
+document.getElementById('listen').addEventListener('click', async () => {
+  try {
+    await unlockAudio();
+    if (!mic) {
+      mic = createMic(getAudioContext());
+      for (const t of ['onset', 'note']) mic.on(t, (e) => pushMicEvent(t, e));
+    }
+    const st = await mic.start();
+    document.getElementById('micState').textContent = 'Состояние: ' + st;
+  } catch (e) { console.error(e); log('Ошибка: ' + e.message); }
 });
 </script>
 </body>
