@@ -30,7 +30,7 @@ async function harness({ seconds = 1, stream = {}, addImpl } = {}) {
   const said = [], adds = [];
   let cancelFns = [], hooks = null, nextResolve = null, nextCalls = 0;
   const app = {
-    content: { common: { record: L } }, mic: { stream, state: 'ok', mute() {}, unmute() {} }, audio: {}, silent: true, dev: false,
+    content: { common: { record: L } }, mic: { stream, state: 'ok', muted: false, mute() { this.muted = true; }, unmute() { this.muted = false; } }, audio: {}, silent: true, dev: false,
     today: () => '2026-12-12', akkordiy: { clear() {}, pose() {} }, voice: { stop() {} },
     album: { add: async (m) => { adds.push(m); if (addImpl) return addImpl(m); return 1; } },
   };
@@ -163,4 +163,64 @@ test('record: карточка объяснения ставит запись н
   rec.throwOnPause = true;
   assert.doesNotThrow(() => t.hooks().pause());
   t.cancel();
+});
+
+// ---------- микрофон не остаётся глухим после прослушивания ----------
+async function reviewPlaying(opts = {}) {
+  const t = await harness({ seconds: 1, ...opts });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('Сохранить в альбом'), 4000);
+  t.btn('▶ Послушать').click();
+  await until(() => t.app.mic.muted === true);
+  return t;
+}
+const unmutedAfterTail = async (t) => { await sleep(750); assert.equal(t.app.mic.muted, false, 'микрофон снова слышит'); };
+
+test('record: «Пропустить» во время прослушивания — микрофон размыкается после хвоста', async () => {
+  const t = await reviewPlaying();
+  t.btn('Пропустить').click();
+  assert.deepEqual(await t.result, { score: null });
+  await unmutedAfterTail(t);
+});
+test('record: «Ещё раз» во время прослушивания — микрофон размыкается', async () => {
+  const t = await reviewPlaying();
+  t.btn('Ещё раз').click();
+  await until(() => t.has('⏺ Запись'));
+  await unmutedAfterTail(t);
+  t.cancel();
+});
+test('record: «Сохранить» во время прослушивания — микрофон размыкается', async () => {
+  const t = await reviewPlaying();
+  t.btn('Сохранить в альбом').click();
+  await until(() => t.next());
+  await unmutedAfterTail(t);
+  t.next()();
+});
+test('record: отмена шага во время прослушивания — микрофон размыкается (и повторная отмена безвредна)', async () => {
+  const t = await reviewPlaying();
+  t.cancel();
+  t.cancel();
+  await unmutedAfterTail(t);
+});
+test('record: пауза и конец прослушивания тоже размыкают микрофон', async () => {
+  const t = await reviewPlaying();
+  t.btn('⏸ Пауза').click();
+  await unmutedAfterTail(t);
+  t.cancel();
+});
+
+test('record: двойной тап «Сохранить в альбом» сохраняет один раз', async () => {
+  let release; const gate = new Promise((r) => { release = r; });
+  const t = await harness({ seconds: 1, addImpl: async () => { await gate; return 1; } });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('Сохранить в альбом'), 4000);
+  const b = t.btn('Сохранить в альбом');
+  b.click(); b.click();
+  assert.equal(t.has('Сохранить в альбом'), false, 'кнопки убраны, пока идёт сохранение');
+  release();
+  await until(() => t.next());
+  assert.equal(t.adds.length, 1);
+  t.next()();
 });

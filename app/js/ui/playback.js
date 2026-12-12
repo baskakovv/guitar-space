@@ -1,6 +1,7 @@
 // Проигрывание записи альбома. Звук идёт через мастер-шину приложения (она же опора подавителя эха): так он попадает в AEC-опору,
 // а `?silent=1` соблюдается централизованно (усиление 0). Без Web Audio (тесты, старые браузеры) — обычный <audio> с muted.
-export function createPlayback(app, { onplay, onpause, onend } = {}) {
+/** onstop вызывается всегда, когда загруженную запись останавливают через stop() (после onpause/onended обработчики сняты, поэтому ему доверяем освобождение ресурсов). */
+export function createPlayback(app, { onplay, onpause, onend, onstop } = {}) {
   let el = null, url = null, nodes = null;
   const ctx = app?.audio?.ctx;
   const api = {
@@ -27,9 +28,11 @@ export function createPlayback(app, { onplay, onpause, onend } = {}) {
     get paused() { return !el || el.paused; },
     get currentSec() { return el?.currentTime ?? 0; },
     stop() {
+      const had = Boolean(el);
       if (el) { el.onplay = el.onpause = el.onended = null; el.pause(); el.src = ''; el = null; }
       nodes?.forEach((n) => { try { n.disconnect(); } catch { /* ignore */ } }); nodes = null;
       if (url) { URL.revokeObjectURL(url); url = null; }
+      if (had) onstop?.();
     },
   };
   return api;

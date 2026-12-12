@@ -59,10 +59,16 @@ export async function run(stage, step, app, ui) {
   let saved = false, skipped = false, finishRun = () => {};
   const lessonId = ui.lesson?.id ?? '';
   const finished = new Promise((r) => { finishRun = r; });
+  // Микрофон глух, пока звучит прослушивание. Удержание одно, идемпотентное: снимаем при паузе, конце, stop() проигрывателя и в cleanup,
+  // иначе после «Пропустить» посреди прослушивания микрофон остался бы глухим для всех следующих шагов.
+  let held = false;
+  const hold = () => { if (!held) { held = true; holdMute(app); } };
+  const release = () => { if (held) { held = false; releaseMute(app, 600); } };
   const player = createPlayback(app, {
-    onplay: () => { holdMute(app); paintPlay(); },
-    onpause: () => { releaseMute(app, 600); paintPlay(); },
-    onend: () => { releaseMute(app, 600); paintPlay(); },
+    onplay: () => { hold(); paintPlay(); },
+    onpause: () => { release(); paintPlay(); },
+    onend: () => { release(); paintPlay(); },
+    onstop: release,
   });
   let paintPlay = () => {};
 
@@ -71,7 +77,7 @@ export async function run(stage, step, app, ui) {
   const stopRecorder = () => { discard = true; if (recorder && recorder.state !== 'inactive') safe(() => recorder.stop()); };
   function cleanup() {
     dead = true; clearInterval(tickIv); clearTimeout(resumeTimer);
-    player.stop(); stopRecorder(); src.release();
+    player.stop(); release(); stopRecorder(); src.release();
   }
   ui.onCancel(cleanup);
   // карточка объяснения: запись, таймер и проигрыватель встают на паузу; возобновление чуть позже, чтобы хвост голоса не записался
@@ -152,11 +158,16 @@ export async function run(stage, step, app, ui) {
     ui.say(L.fail, 'think');
   }
 
+  let saving = false;
   async function save() {
+    if (saving) return; // двойной тап не сохраняет дважды
+    saving = true;
+    render(h('div', { class: 'rec-msg' }, 'Сохраняю…'));
     const meta = { blob, title: step.title, lessonId, dateISO: app.today(), seconds: Math.max(1, timer.elapsedSec()) };
     try {
       await album.add(meta);
     } catch (e) {
+      saving = false;
       if (dead) return;
       const quota = isQuotaError(e);
       render(h('div', { class: 'rec-msg' }, quota ? 'В альбоме не хватает места' : 'Не удалось сохранить'),

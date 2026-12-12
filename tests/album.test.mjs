@@ -103,3 +103,13 @@ test('lessonLabel и durationWords', () => {
   assert.equal(durationWords(75), '1 минута 15 секунд');
   assert.equal(durationWords(120), '2 минуты');
 });
+
+test('album: onblocked — запрос отклонён, а позже удавшееся соединение закрывается; следующий вызов открывает заново', async () => {
+  const idb = fakeIndexedDB({ blockFirst: true });
+  const a = createAlbum(idb);
+  await assert.rejects(() => a.list(), /занят/);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(idb.lastDb.closed, 1, 'запоздавшее соединение закрыто');
+  assert.deepEqual(await a.list(), []);
+  assert.equal(idb.opened.length, 2);
+});

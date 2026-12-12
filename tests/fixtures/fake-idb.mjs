@@ -1,7 +1,8 @@
 // Крошечная подделка IndexedDB для тестов альбома: open/upgrade, один keyPath-автоинкремент стор, add/getAll/get/delete.
 // Транзакции фиксируются отдельным шагом: tx.oncomplete после успеха, tx.onabort при ошибке фиксации (как в настоящей IDB).
 // opts.failAdd — запрос add падает сразу; opts.commitFail — запросы успешны, а фиксация транзакции прерывается (QuotaExceededError).
-export function fakeIndexedDB({ failAdd = null, commitFail = null } = {}) {
+export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = false } = {}) {
+  let blockNext = blockFirst;
   const dbs = new Map(); // name -> {version, stores: Map(name -> {rows: Map, next})}
   const later = (fn) => setTimeout(fn, 0);
   const req = (tx, run) => {
@@ -16,14 +17,16 @@ export function fakeIndexedDB({ failAdd = null, commitFail = null } = {}) {
     open(name, version = 1) {
       this.opened.push([name, version]);
       const r = { onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null, result: null, error: null };
-      later(() => {
+      const blocked = blockNext; blockNext = false;
+      if (blocked) later(() => r.onblocked?.({ target: r }));
+      later(() => { if (blocked) { /* успех приходит позже блокировки */ }
         let rec = dbs.get(name);
         const upgrade = !rec || rec.version < version;
         if (!rec) { rec = { version, stores: new Map() }; dbs.set(name, rec); }
         const db = {
           objectStoreNames: { contains: (n) => rec.stores.has(n) },
           createObjectStore(n) { rec.stores.set(n, { rows: new Map(), next: 1 }); return {}; },
-          close() {}, onversionchange: null, onclose: null,
+          closed: 0, close() { db.closed++; }, onversionchange: null, onclose: null,
           transaction(n) {
             const st = rec.stores.get(n);
             const tx = { oncomplete: null, onerror: null, onabort: null, error: null, aborted: false, pending: 0 };

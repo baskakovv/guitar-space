@@ -17,15 +17,17 @@ export function createAlbum(idb = globalThis.indexedDB) {
     if (!idb) return Promise.reject(new AlbumError('Космический альбом недоступен в этом браузере'));
     return (dbP ??= new Promise((resolve, reject) => {
       const r = idb.open(DB, VERSION);
+      let stale = false; // после onblocked запрос может всё же удаться позже: такое соединение закрываем, оно никому не нужно
       r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true }); };
       r.onsuccess = () => {
         const db = r.result;
+        if (stale) { try { db.close(); } catch { /* ignore */ } return; }
         // другая вкладка меняет версию или браузер закрыл базу: забываем соединение, следующий вызов откроет заново
         db.onversionchange = () => { try { db.close(); } catch { /* ignore */ } dbP = null; };
         db.onclose = () => { dbP = null; };
         resolve(db);
       };
-      r.onblocked = () => { dbP = null; reject(new AlbumError('Альбом занят другой вкладкой: закрой её и попробуй ещё раз')); };
+      r.onblocked = () => { stale = true; dbP = null; reject(new AlbumError('Альбом занят другой вкладкой: закрой её и попробуй ещё раз')); };
       r.onerror = () => { dbP = null; reject(r.error ?? new Error('IndexedDB')); };
     }));
   };

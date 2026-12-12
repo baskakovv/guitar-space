@@ -7,7 +7,7 @@ import { createPlayback } from './playback.js';
 
 let cleanup = [];
 
-function albumScreen(el, params, app) {
+export function albumScreen(el, params, app) {
   const album = app.album ?? sharedAlbum;
   const L = app.content.common.album;
   app.akkordiy.pose('explain');
@@ -110,6 +110,8 @@ function albumScreen(el, params, app) {
   cleanup.push(() => { alive = false; stopAudio(); });
 }
 
+export function unmountAlbum() { cleanup.forEach((f) => f()); cleanup = []; }
+
 export function registerAlbum() {
-  registerScreen('album', { mount: albumScreen, unmount() { cleanup.forEach((f) => f()); cleanup = []; } });
+  registerScreen('album', { mount: albumScreen, unmount: unmountAlbum });
 }
