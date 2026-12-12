@@ -49,9 +49,8 @@ async function boot() {
   const playlog = createPlaylog(); // ноты приложения: их высота в микрофоне — не игра ребёнка
   const synth = createSynth(ctx, { output: master, playlog });
   const voice = createVoice({ ctx, output: master });
-  // Подавление эха временно выключено (первая выкладка 12.12): микрофон идёт по пути «наушники» — без фильтра и его гейтов,
-  // остаются простые защиты (глушение на время показа, «пока Аккордий говорит», отсев нот оркестра). Включим обновлением.
-  const AEC_ON = false;
+  // Подавление эха включено (обновление 13.12, раунд 2 проверен). false — путь «наушники»: сырой микрофон без фильтра и его гейтов.
+  const AEC_ON = true;
   const mic = dev ? createFakeMic() : createMic(ctx, {
     reference: master.ref, playlog, headphones: () => !AEC_ON || store.get().settings.headphones === true,
     // фильтр эха между запусками (IndexedDB) и стартовая задержка из последней проверки звука
