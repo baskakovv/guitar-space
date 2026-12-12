@@ -218,12 +218,12 @@ test('estimateSeconds: checkStrings — 40 с', () => {
 });
 
 // ---- реальные тренировки и этюды (Task 6) ----
-test('trainings.json: 15 тренировок по аудиту, схема валидна, песни и уроки существуют', () => {
+test('trainings.json: 16 тренировок, схема валидна, песни и уроки существуют', () => {
   const t = read('app/content/trainings.json');
   const lessonIds = new Set(lessons.map(l => l.data.id));
   assert.deepEqual(validateTrainings(t, { ...ctx, lessons: lessonIds }), []);
-  assert.deepEqual(t.trainings.map(x => x.id), Array.from({ length: 15 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`));
-  const unlock = ['K3', 'K3', 'K3', 'K3', 'K3', 'K3', 'K4', 'K4', 'K5', 'K6', 'Z1', 'Z7', 'Z2', 'Z3', 'Z6'];
+  assert.deepEqual(t.trainings.map(x => x.id), Array.from({ length: 16 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`));
+  const unlock = ['K3', 'K3', 'K3', 'K3', 'K3', 'K3', 'K4', 'K4', 'K5', 'K6', 'Z1', 'Z7', 'Z2', 'Z3', 'Z6', 'K4'];
   assert.deepEqual(t.trainings.map(x => x.unlockAfter), unlock);
   for (const x of t.trainings) for (const s of x.steps.filter(s => s.type === 'song')) {
     assert.ok(songs.has(s.song), `${x.id}: нет песни ${s.song}`);
