@@ -58,9 +58,20 @@ test('общие реплики: id с C-, ≤140 символов, нужное
   }
 });
 test('wrongString и stringNames: по одной на струну', () => {
-  common.wrongString.forEach((l, i) => assert.ok(l.text.includes(`${i + 1}-я`), l.id));
+  const wo = ['первая', 'вторая', 'третья', 'четвёртая', 'пятая', 'шестая'];
+  common.wrongString.forEach((l, i) => assert.ok(l.text.toLowerCase().includes(`${wo[i]} струна`), l.id));
   const ord = ['Первая', 'Вторая', 'Третья', 'Четвёртая', 'Пятая', 'Шестая'];
-  common.stringNames.forEach((l, i) => assert.ok(l.text.startsWith(ord[i]), l.id));
+  const animals = ['комарик', 'птичка', 'зайка', 'лисичка', 'волк', 'медведь'];
+  common.stringNames.forEach((l, i) => {
+    assert.ok(l.text.startsWith(ord[i]), l.id);
+    assert.ok(l.text.includes(animals[i]), `${l.id}: нет «${animals[i]}»`);
+  });
+});
+test('озвучка: порядковые числительные словами, не цифрами', () => {
+  // \b в JS не работает с кириллицей, поэтому lookahead
+  const re = /\d-[яйе](?![а-яё])/i;
+  const all = [...voiceLines(common), ...lessons.flatMap(l => voiceLines(l.data))];
+  for (const l of all) assert.ok(!re.test(l.text), `${l.id}: «${l.text}»`);
 });
 test('guitarParts: все 8 частей', () => {
   const ids = common.guitarParts.map(l => l.id.replace('C-guitarParts-', ''));
