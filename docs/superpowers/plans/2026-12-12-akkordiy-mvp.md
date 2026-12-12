@@ -17,7 +17,7 @@
 - Без сборщиков и npm-зависимостей в рантайме: только файлы из `app/`, загружаемые браузером как есть. В корне `package.json` только `{"type":"module","scripts":{"test":"node --test tests/"}}`.
 - Все пути в приложении относительные (сайт живёт в подкаталоге `/guitar-space/`).
 - URL страницы не меняется после загрузки (ни hash, ни pushState): так разрешение на микрофон не сбрасывается.
-- `getUserMedia` вызывается один раз за сессию, по жесту пользователя, с `{audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1}}`.
+- `getUserMedia` вызывается один раз за сессию, по жесту пользователя, с `{audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1}}`. Эхо гасит собственный AEC (Task 7b): весь звук приложения идёт через `app.audio.master`, это опорный сигнал AEC; ничего не подключается к `destination` в обход шины.
 - Микрофон никогда не блокирует урок: у каждого шага с прослушиванием есть кнопка «Получилось ✓»; при `state !== 'ok'` шаг сразу показывает её и подпись «Микрофон выключен — нажми, когда сыграешь».
 - Цвета нот: `C #ff4d4d, D #ff9f1c, E #ffd60a, F #3ddc84, G #4cc9f0, A #3a6df0, B #9b5de5`; сольфеджио `до ре ми фа соль ля си`.
 - Открытые струны: 1 = E4 (MIDI 64), 2 = B3 (59), 3 = G3 (55), 4 = D3 (50), 5 = A2 (45), 6 = E2 (40). Струны рисуются 1-я сверху, 6-я снизу.
@@ -397,6 +397,58 @@ test('хеш совпадает с Python', async () => assert.equal(await textH
 - [ ] **Step 3: Implement** `mic.js`, `fake-mic.js`.
 - [ ] **Step 4: Run** `npm test` → PASS. Вручную: временная кнопка в `dev/sound.html` «Слушать» выводит последние события; открытые струны гитары распознаются; при отказе в разрешении `start()` возвращает `'denied'` без исключения.
 - [ ] **Step 5: Commit** `"Микрофон: события нот и атак, приглушение, фальшивый микрофон"`
+
+---
+
+### Task 7b: Подавление эха — микрофон слышит только гитару (добавлено 12.12)
+
+Решение папы: обратную связь решить сразу и качественно. Микрофон не должен слышать Аккордия, оркестр и мелодию, которую ведёт приложение. Нужно, чтобы можно было играть **вместе** с приложением (оно ведёт мелодию, Фёдор играет) и **сам** (Фёдор ведёт мелодию, приложение аккомпанирует). Браузерный AEC не используем: на Android он переключает режим «звонок» и портит гитару. Микрофон остаётся сырым (`echoCancellation:false`), эхо гасим сами, потому что знаем каждый звук, который выводим.
+
+**Files:**
+- Create: `app/js/core/aec.js` (чистое ядро, без Web Audio), `app/js/core/delay-est.js`, `app/js/audio/playlog.js`, `app/worklets/aec-processor.js`, `app/js/ui/soundcheck.js` (экран `soundcheck`), `app/dev/aec.html`, `tests/aec.test.mjs`, `tests/playlog.test.mjs`, `tests/fixtures/aec-signals.mjs` (синтетика)
+- Modify: `app/js/audio/context.js` (мастер-шина), `app/js/audio/synth.js` (в шину, не в `destination`; запись в playlog), `app/js/audio/voice.js` (mp3 через Web Audio в шину), `app/js/audio/mic.js` (анализ остатка + гейт эха), `app/js/core/onset.js` при необходимости, `app/js/main.js` (регистрация экрана), `app/js/store/progress.js` (`settings.aec`, `settings.headphones`)
+
+**Interfaces:**
+- Produces:
+  - `app.audio.master`: GainNode, через который идёт **весь** звук приложения. Он подключён к `destination` и ко входу 1 AEC.
+  - `app.audio.playlog`: `note(freq, tStartSec, durSec)`, `activeAt(tSec, delaySec) → [{freq}]`. Пишет туда synth.
+  - `createAec({sampleRate, blockSize=512, partitions, maxDelayMs=400}) → {process(mic, ref) → {out, echo}, state:{delayMs, erleDb, doubleTalk}}`, где `out`, `echo` и входы — Float32Array одной длины.
+  - `estimateDelay(ref, mic, sampleRate, maxDelayMs) → {delayMs, confidence}` (GCC-PHAT).
+  - `createMic(ctx, deps)`. Если передан `deps.reference` (AudioNode), микрофон идёт через `AudioWorkletNode('aec')` (вход 0 — микрофон, вход 1 — опора). Выход 0 — остаток, его анализирует прежний конвейер YIN и атак. Выход 1 — оценка эха, по ней работает гейт. События (`onset`, `note`, `level`) не меняются.
+  - Экран `soundcheck`. Результат сохраняется в `settings.aec = {delayMs, erleDb, falseEvents, heard, ok, at}`.
+- Consumes: `renderPluck` и `synth`, `scheduler`, `mic.js`/`onset.js`/`pitch.js` (Task 1, 6, 7).
+
+**Алгоритм (требования, детали на усмотрение исполнителя):**
+1. **Задержка.** Оценивается GCC-PHAT по опоре и микрофону в диапазоне 0–400 мс. Оценка повторяется, пока опора активна, и сглаживается. Опора задерживается на найденную задержку минус небольшой запас. Тяжёлая работа распределяется по квантам или считается на прореженном сигнале, чтобы `process()` не вызывал щелчков.
+2. **Адаптивный фильтр.** Блочный частотный NLMS с разбиением (PBFDAF/MDF, overlap-save, градиент с ограничением). Хвост не меньше 120 мс. Шаг нормируется по сглаженной мощности опоры в каждом бине. Адаптация замирает при «двойном разговоре», когда ребёнок играет одновременно с эхом: фильтр не должен разучиваться на гитаре.
+3. **Гейт.** Атака или нота принимается, только если энергия остатка в окне атаки выше оценки остаточного эха минимум на 9 дБ. Отдельно отбрасывается событие, высота которого (±40 центов) совпадает с нотой из `playlog`, звучащей в этот момент с учётом задержки, если остаток не выше оценки эха на 12 дБ и больше.
+4. **Резервный голос.** У speechSynthesis (резерв, когда нет mp3) нет опоры, поэтому для него остаётся прежний гейт «пока говорит Аккордий».
+5. **«Наушники».** `settings.headphones = true` отключает AEC и гейты: звук не попадает в микрофон.
+
+**Правило звучания «вместе»:** если приложение ведёт мелодию в регистре ребёнка, оно играет её на октаву выше и колокольчиком. Правило оркестра «не в регистре ребёнка» для 🟢 сохраняется. Это третий слой защиты поверх AEC и playlog.
+
+- [ ] **Step 1: Write failing tests.** Используются синтетические сигналы из `tests/fixtures/aec-signals.mjs`:
+  - речеподобный сигнал: импульсы 120–220 Гц с плавающей высотой через формантный фильтр, паузы;
+  - оркестр: `renderPluck` и колокольчик;
+  - «комната»: задержка плюс затухающий шумовой хвост 60–150 мс, усиление 0,5–1;
+  - шум −60 дБ.
+
+  Тесты:
+  - `delay: estimates 0/37/120/250 ms within ±2 ms`;
+  - `aec: ERLE ≥ 20 dB after 2 s on speech+orchestra echo`;
+  - `aec: double-talk — pluck E4 (330 Hz) at −6 dB under echo is detected (onset+pitch ±30 c), ERLE stays ≥ 15 dB 0.5 s after`;
+  - `aec: echo only 10 s (voice + orchestra incl. E4, G3) → 0 accepted onsets`;
+  - `aec: unison — app bell E5 + child E4 → only E4 accepted`;
+  - `aec: delay jump 120→160 ms re-converges (ERLE ≥ 15 dB) within 2 s`;
+  - `aec: speed — 10 s of 48 kHz processed in < 1.5 s in Node`;
+  - `playlog: activeAt respects delay and duration`.
+- [ ] **Step 2: Run** `npm test` → FAIL.
+- [ ] **Step 3: Implement** ядро, ворклет, шину, голос через Web Audio, `mic.js`, playlog, экран проверки звука.
+  - Экран проверки длится около 8 с: Аккордий говорит фразу, звучит отрывок оркестра, измеряются задержка, ERLE и ложные события.
+  - Затем «Сыграй первую струну пять раз, пока я играю» (цель 5/5).
+  - Итог показывается крупно: «Эхо подавлено на N дБ ✓ / ложных: 0 ✓ / твои ноты: 5 из 5 ✓». При плохом итоге — советы: тише, динамиком от гитары, наушники.
+- [ ] **Step 4: Run** `npm test` → PASS. Ручная проверка — `dev/aec.html`: офлайн-сценарии и графики ERLE без вывода звука. На настоящем планшете проверку звука запускает папа.
+- [ ] **Step 5: Commit** `"Подавление эха: свой AEC в AudioWorklet, мастер-шина, журнал нот, проверка звука"`
 
 ---
 
