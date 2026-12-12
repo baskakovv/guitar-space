@@ -13,6 +13,13 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
   const text = h('div', { class: 'bubble-text' });
   const bubble = h('div', { class: 'bubble', hidden: true, onclick: () => clear() }, text);
   el.append(img, bubble);
+  // простой сервер (python -m http.server) иногда рвёт соединение при пачке запросов: пробуем загрузить позу ещё раз
+  let retries = 0;
+  img.addEventListener('error', () => {
+    if (retries++ >= 3) return;
+    const url = img.getAttribute('src').split('?')[0];
+    setTimeout(() => { img.src = `${url}?r=${retries}`; }, 400 * retries);
+  });
   POSES.forEach((p) => { new Image().src = `${base}${p}.webp`; }); // прогрев кэша
 
   let sayToken = 0;

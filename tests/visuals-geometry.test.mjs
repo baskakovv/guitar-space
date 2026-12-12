@@ -162,3 +162,17 @@ test('validateLesson: finger-карта по струнам', () => {
   assert.match(validateLesson(ex({ 3: 'p' })).join('\n'), /струн/);
   assert.match(validateLesson(ex({ 3: 'ima', 1: 'p' })).join('\n'), /finger/);
 });
+
+import { handLayout } from '../app/js/ui/visuals/hand.js';
+test('рука: большой палец рядом с указательным, между ними нет других пальцев', () => {
+  for (const hand of ['left', 'right']) {
+    const { fingers, thumbY } = handLayout(hand);
+    const all = [...Object.entries(fingers).map(([k, y]) => [k, y]), ['thumb', thumbY]].sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const idx = all.indexOf(String(hand === 'left' ? 1 : 'i'));
+    assert.ok(Math.abs(all.indexOf('thumb') - idx) === 1, `${hand}: ${all}`);
+    // большой с края: у левой сверху, у правой снизу
+    assert.equal(all.indexOf('thumb'), hand === 'left' ? 0 : all.length - 1);
+  }
+  assert.deepEqual(Object.keys(handLayout('left').fingers), ['1', '2', '3', '4']);
+  assert.deepEqual(Object.keys(handLayout('right').fingers), ['k', 'a', 'm', 'i']);
+});
