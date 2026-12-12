@@ -349,7 +349,7 @@ export async function run(stage, step, app, ui) {
     return Promise.race([new Promise((r) => { playResolve = r; }), finished]).then((v) => { playResolve = null; return v === 'next' ? 'finish' : v; });
   };
   const afterAbort = async () => { if (gate) await gate; return waitAction(); }; // после объяснения ждём «Играть», сами не стартуем
-  let best = null, runs = 0;
+  let best = null, runs = 0, passNo = 0;
   showStatic();
   await ui.say(step.prompt, 'explain');
   if (!ui.alive()) return { score: null };
@@ -383,7 +383,8 @@ export async function run(stage, step, app, ui) {
         const lines = [pick(v.accuracy >= 0.6 ? common.praise : common.almost)];
         if (adv.line) lines.push(common[adv.line]);
         if (adv.action) { tempo = adv.tempo; tempoCtl.set(tempo); tempoCtl.hint(adv.action === 'slower'); }
-        (async () => { for (const l of lines) await ui.say(l, v.accuracy >= 0.6 ? 'celebrate' : 'oops'); })();
+        const my = ++passNo; // устаревший прогон (нажали «Ещё раз») не договаривает свои реплики поверх нового
+        (async () => { for (const l of lines) { if (my !== passNo) break; await ui.say(l, v.accuracy >= 0.6 ? 'celebrate' : 'oops'); } })();
         if (fin) showNext();
         choice = await Promise.race([done, finished]);
       } else if (!listenOnly) { // без микрофона оценки нет: честно говорим, что звёзды ждут микрофон
@@ -399,6 +400,8 @@ export async function run(stage, step, app, ui) {
     } else if (practice === 'wait') {
       const out = await waitPass({ bars: step.bars, countInBars: 1 });
       setRunning(false);
+      // Асимметрия намеренная: полный проход «Жду» — настоящая практика (ребёнок сам играл каждую ноту), он может открыть «Дальше».
+      // Проход «Вместе» в счёт не идёт: оркестр играет за ребёнка, поэтому там runs не растёт.
       const aw = afterWaitPass(out, runs, repeats);
       if (aw.leaveWait) { runs = aw.runs; setPractice('song'); if (aw.showNext) showNext(); await ui.say(common.song.waitDone, 'celebrate'); }
       action = await waitAction();

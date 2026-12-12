@@ -57,8 +57,10 @@ export function muteFor(app, ms) {
  */
 export function shortenMute(app, tailMs = 1000) {
   const st = app.muteState;
-  if (!st || st.until === Infinity) return;
+  if (!st) return;
   const until = performance.now() + tailMs;
+  // карточка объяснения открыта: удержание не снимаем, но звук, начатый до неё, уже оборван — после закрытия не ждём его остаток
+  if (st.until === Infinity) { if (st.held > until) st.held = until; return; }
   if (!(st.until > until)) return;
   st.until = until;
   clearTimeout(st.timer);

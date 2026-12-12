@@ -190,7 +190,8 @@
 .lane-note[data-state="hit"] .chips { opacity: .9; }
 
 /* строки «Что делать» нажимаются (объяснение): невидимая зона нажатия ≥44 px, вёрстку не растит */
-.ex-step::before { content: ""; position: absolute; inset: -6px 0; }
+.ex-step { min-height: 44px; }
+.ex-step::before { content: ""; position: absolute; inset: -3px 0; }
 .tn-nomic { text-align: center; font-size: 22px; line-height: 1.15; font-weight: 800; color: #ffd66b; padding: 0 8px; }
 .tn-nomic-bar { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .tn-nomic-cap { font-size: 24px; font-weight: 800; color: #ffd66b; }

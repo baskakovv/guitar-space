@@ -115,6 +115,15 @@ test('shortenMute: сокращает глушение, не удлиняет и
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(app.muteState.until, Infinity);
   assert.ok(!calls.includes('unmute'));
+  // удержание объяснения: остаток глушения «Послушать» урезается, после закрытия карточки микрофон не глух 25 с
+  app = mk(); muteFor(app, 25000); holdMute(app);
+  shortenMute(app, 50);
+  assert.equal(app.muteState.until, Infinity);
+  assert.ok(app.muteState.held - performance.now() <= 51, 'held урезан до хвоста');
+  const { releaseMute } = await import('../app/js/steps/mic-util.js');
+  releaseMute(app, 20);
+  assert.ok(app.muteState.until - performance.now() <= 60, 'после закрытия глушение короткое');
+  clearTimeout(app.muteState.timer);
   // без глушения — ничего
   app = mk(); shortenMute(app, 10); assert.equal(app.muteState, undefined);
   clearTimeout(app.muteState?.timer);
@@ -126,19 +135,29 @@ test('ear: ответ микрофона вне вариантов игнори�
   const mk = fakeDom();
   const { run } = await import('../app/js/steps/ear.js');
   const subs = new Set();
-  const said = [];
+  const said = [], played = [];
   const ui = { alive: () => true, layout() {}, pose() {}, showDadTip() {}, onCancel() {}, later: (ms, fn) => setTimeout(fn, ms), say: async (l) => { said.push(l); }, setNext: async () => {} };
   const app = {
     dev: true, silent: true, mic: { state: 'ok', on: (t, f) => { subs.add(f); return () => subs.delete(f); }, mute() {}, unmute() {}, listening() {} },
-    audio: { ctx: { currentTime: 0 }, synth: { pluck() {}, chime() {}, bell() {} } }, akkordiy: { talking: false },
-    content: { common: { ear: {}, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
+    audio: { ctx: { currentTime: 0 }, synth: { pluck: (m) => played.push(m), chime() {}, bell() {} } }, akkordiy: { talking: false },
+    content: { common: { ear: {}, earLines: { listen: { id: 'l', text: 'l' }, touch: { id: 't', text: 't' } }, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
   };
-  const step = { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, options: [1, 2, 3] };
-  const p = run(mk('div'), step, app, ui).catch(() => {});
-  await new Promise((r) => setTimeout(r, 30));
+  const step = { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, strings: [1, 2, 3] };
+  const stage = mk('div');
+  const p = run(stage, step, app, ui);
+  for (let i = 0; i < 100 && !played.length; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(played.length, 'раунд сыгран');
+  findAll(stage, (e) => e.attrs?.['data-v'] != null).forEach((e) => { e.dataset.v = e.attrs['data-v']; }); // fake-dom не зеркалит data-* в dataset
   const errs = [];
   for (const f of subs) { try { f({ freq: 110, tMs: 0 }); } catch (e) { errs.push(e); } } // A2 = 5-я струна, вне 1..3
   assert.deepEqual(errs, []);
   assert.ok(!said.some((l) => l.id === 'r'), 'реплика «попробуй ещё» не звучит');
-  void p;
+  // раунд заканчивается верным ответом с первой попытки: ответ вне вариантов не снял балл
+  const { OPEN_STRINGS } = await import('../app/js/core/notes.js');
+  const right = String(OPEN_STRINGS.findIndex((x) => x.midi === played[0]) + 1);
+  const card = findAll(stage, (e) => e.attrs?.['data-v'] === right)[0];
+  assert.ok(card, 'карточка верной струны есть');
+  card.click();
+  const res = await p;
+  assert.equal(res.score, 1);
 });

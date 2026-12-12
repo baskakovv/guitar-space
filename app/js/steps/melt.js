@@ -84,8 +84,16 @@ export async function run(stage, step, app, ui) {
   const setIce = () => { glow.style.opacity = String((melt.done() / rounds) * 0.85); };
 
   // микрофон «ок», но нота не опознаётся (залепленная нота с ладом, расстройка): через ~20 с и после трёх промахов на одной льдинке — «Получилось ✓»
-  let idleT = 0, wrongs = 0;
-  const armIdle = () => { clearTimeout(idleT); idleT = ui.later(IDLE_MS, () => { manual.show(); ui.idleHint(); }); };
+  // gen — «поколение» таймера: просроченный вызов (карточка объяснения держала его, льдинка уже растаяла) ничего не делает
+  let idleT = 0, wrongs = 0, gen = 0;
+  const armIdle = () => {
+    clearTimeout(idleT);
+    const g = ++gen;
+    idleT = ui.later(IDLE_MS, () => { if (g === gen) { manual.show(); ui.idleHint(); } });
+  };
+  const stopIdle = () => { clearTimeout(idleT); gen++; };
+  // пока открыта карточка «нажми — объясню», отсчёт стоит; после «Понятно» — заново 20 с
+  ui.onExplain?.({ pause: stopIdle, resume: () => { if (!busy && !melt.isDone()) armIdle(); } });
   let saidFretted = false;
   function showTarget() {
     wrongs = 0; armIdle();
@@ -134,7 +142,7 @@ export async function run(stage, step, app, ui) {
       if (++wrongs >= 3) manual.show();
     } else if (r === 'melt') {
       busy = true;
-      clearTimeout(idleT);
+      stopIdle();
       app.audio.synth.chime('melt');
       floeHost.className = 'mt-floe melting';
       drops(floeHost); iceDrops();
