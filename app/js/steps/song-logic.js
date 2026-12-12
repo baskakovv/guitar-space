@@ -44,6 +44,12 @@ export function createWaitLogic(events) {
       wrong++;
       return { kind: 'wrong', idx: i };
     },
+    /** Ручное «Получилось ✓»: засчитать текущую ноту как верную и пойти дальше (без микрофона). */
+    confirm() {
+      if (i >= events.length) return { kind: 'ignored', idx: i };
+      hits++;
+      return { kind: 'hit', idx: i++ };
+    },
     isHit: (k) => k < i,
     isDone: () => i >= events.length,
     stats: () => ({ hits, wrong }),
@@ -245,9 +251,17 @@ export function judgeTiming({ settings = {}, aec = null } = {}) {
 export function judgePass(events, onsets, { strict = false, countInBeats = 0, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS, known = true }) {
   const est = known ? null : estimateLatency(events, onsets, { startMs, msPerBeat });
   const lat = est?.ok ? est.ms : latencyMs;
-  const o = { msPerBeat, startMs, windowMs, latencyMs: lat };
-  const verdict = strict ? judgePerform(events, onsets, { ...o, countInBeats }) : judgeSong(events, onsets, o);
-  return { verdict, latencyMs: lat, est };
+  const judgeWith = (l) => {
+    const o = { msPerBeat, startMs, windowMs, latencyMs: l };
+    return strict ? judgePerform(events, onsets, { ...o, countInBeats }) : judgeSong(events, onsets, o);
+  };
+  let verdict = judgeWith(lat), used = lat;
+  // задержка неизвестна и взят замер: поторопившийся ребёнок мог «захлопнуть» замер на соседней ноте — судим ещё и с нулём, берём лучшее
+  if (!known && lat !== 0) {
+    const v0 = judgeWith(0);
+    if (v0.accuracy > verdict.accuracy) { verdict = v0; used = 0; }
+  }
+  return { verdict, latencyMs: used, est };
 }
 /** Замеру можно верить и дальше в этом шаге (живые метки следующих прогонов): ≥ 8 нот и разброс (IQR) < 60 мс. */
 export function trustLatency(est) { return Boolean(est?.ok) && est.n >= 8 && est.iqr < 60; }

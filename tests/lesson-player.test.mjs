@@ -84,7 +84,7 @@ test('выход раньше конца: completeLesson не вызываетс
   const res = await p;
   assert.equal(res.left, true);
   assert.deepEqual(app.progress.get().done, {});
-  assert.deepEqual(app.progress.get().current, { lessonId: 'X1', step: 1, scores: [1] });
+  assert.deepEqual(app.progress.get().current, { lessonId: 'X1', step: 1, scores: [1], fp: '3:hang' });
 });
 
 test('отмена через AbortSignal завершает playLesson', async () => {
@@ -100,7 +100,7 @@ test('отмена через AbortSignal завершает playLesson', async 
 
 test('продолжение: оценки пройденных шагов берутся из current', async () => {
   const app = makeApp(lesson(['a', 'b', 'finish']));
-  app.progress.update((s) => ({ ...s, current: { lessonId: 'X1', step: 1, scores: [0.2] } }));
+  app.progress.update((s) => ({ ...s, current: { lessonId: 'X1', step: 1, scores: [0.2], fp: '3:b' } }));
   const loadStep = () => ({ run: async () => ({ score: 1 }) });
   const res = await playLesson('X1', { el: new FakeEl('div'), fromStep: 1, loadStep }, app);
   assert.equal(res.stars, 2); // (0.2 + 1) / 2 = 0.6; без оценок из прошлого было бы 3
@@ -319,4 +319,19 @@ test('inline-тренировка: ui.info.training берётся из opts.tra
   const none = [];
   await playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: async (s, st, a, ui) => { none.push(ui.info.training); return { score: 1 }; } }) }, app);
   assert.deepEqual(none, [null]);
+});
+
+test('продолжение: устаревший current (урок переписан или нет отпечатка) → урок с шага 0', async () => {
+  const run = async (cur, fromStep) => {
+    const app = makeApp(lesson(['a', 'b', 'c', 'finish']));
+    app.progress.update((st) => ({ ...st, current: cur }));
+    const seen = [];
+    await playLesson('X1', { el: new FakeEl('div'), fromStep, loadStep: () => ({ run: async () => { seen.push(app.progress.get().current.step); return { score: 1 }; } }) }, app);
+    return seen;
+  };
+  const { stepFingerprint } = await import('../app/js/core/lesson-flow.js');
+  const steps = lesson(['a', 'b', 'c', 'finish']).steps;
+  assert.deepEqual(await run({ lessonId: 'X1', step: 2, scores: [1, 1], fp: stepFingerprint(steps, 2) }, 2), [2, 3]);
+  assert.deepEqual(await run({ lessonId: 'X1', step: 2, scores: [1, 1] }, 2), [0, 1, 2, 3]); // старое сохранение без fp
+  assert.deepEqual(await run({ lessonId: 'X1', step: 2, scores: [1, 1], fp: '23:c' }, 2), [0, 1, 2, 3]);
 });

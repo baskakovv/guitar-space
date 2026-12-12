@@ -1,5 +1,5 @@
 // Тренировки: чистая логика экрана (карточки, тексты, сборка inline-уроков, итог без песни). Без DOM.
-import { isTrainingOpen, trainingOfDay, recordTraining, grantTrainingCaps } from '../store/progress.js';
+import { isTrainingOpen, dayPickFor, saveDayPick, recordTraining, grantTrainingCaps } from '../store/progress.js';
 import { starsFromScores } from '../core/lesson-flow.js';
 
 /** «1 день», «2 дня», «5 дней». */
@@ -46,10 +46,19 @@ export function trainingParams(t) {
 
 /** «⭐ Тренировка дня»: шаги трёх тренировок подряд; у каждого шага свой `_training`. null — открытых нет. */
 export function dayParams(state, trainings, dateISO) {
-  const ids = trainingOfDay(state, trainings, dateISO);
+  const ids = dayPickFor(state, trainings, dateISO);
   if (!ids.length) return null;
   const steps = ids.flatMap((id) => tag(trainings.find((t) => t.id === id).steps, id));
   return { lessonId: 'T-day', inline: { id: 'T-day', steps }, day: ids, back: 'trainings' };
+}
+
+/** Закрепить набор дня в прогрессе (один раз за дату): дальше он не меняется, сколько бы тренировок ни сыграли. */
+export function pinDay(app, trainings) {
+  const dateISO = app.today();
+  const s = app.progress.get();
+  if (s.dayPick?.date === dateISO) return;
+  const ids = dayPickFor(s, trainings, dateISO);
+  if (ids.length) app.progress.update((st) => saveDayPick(st, dateISO, ids));
 }
 
 /** «🎙 Записать»: один шаг record (35 с) с репликой C-train-record. */
@@ -92,7 +101,9 @@ export function afterTrainingRun(app, params, res, playsBefore) {
     app.progress.update(() => r.state);
     granted = r.granted;
   }
-  return { dayDone: Boolean(res.finished && params.day), capNew: granted.length > 0 };
+  // «день пройден» (звон, C-train-dayDone) — только если хоть одна тренировка набора дала настоящую оценку (plays вырос)
+  const played = ids.some((id) => (app.progress.get().trainings?.[id]?.plays ?? 0) > (playsBefore[id] ?? 0));
+  return { dayDone: Boolean(res.finished && params.day && played), capNew: granted.length > 0 };
 }
 
 /** Полка кепок: кепки планет + заработанные за тренировки (подпись из TRAINING_CAPS, не сырой id). */

@@ -241,3 +241,21 @@ test('проверка струн: раз в день', () => {
   assert.equal(stringsCheckedToday(s, '2026-12-14'), true);
   assert.equal(stringsCheckedToday(s, '2026-12-15'), false);
 });
+
+test('current хранит отпечаток fp; parse его сохраняет, у старого сохранения fp нет', () => {
+  const s = setCurrent(emptyState(), 'K4', 3, [1], '12:K4-05');
+  assert.equal(s.current.fp, '12:K4-05');
+  assert.equal(parse(JSON.stringify(s)).current.fp, '12:K4-05');
+  assert.equal(parse(JSON.stringify({ schemaVersion: 1, current: { lessonId: 'K4', step: 3, scores: [] } })).current.fp, undefined);
+});
+test('dayPick: по умолчанию null, parse чистит, dayPickFor возвращает сохранённое на ту же дату', async () => {
+  const { dayPickFor, saveDayPick } = await import('../app/js/store/progress.js');
+  assert.equal(emptyState().dayPick, null);
+  assert.equal(parse(JSON.stringify({ schemaVersion: 1 })).dayPick, null);
+  assert.equal(parse(JSON.stringify({ schemaVersion: 1, dayPick: { date: 'мусор', ids: ['a'] } })).dayPick, null);
+  assert.deepEqual(parse(JSON.stringify({ schemaVersion: 1, dayPick: { date: '2026-12-13', ids: ['a', 5, 'b'] } })).dayPick, { date: '2026-12-13', ids: ['a', 'b'] });
+  const ts = ['t01', 't02', 't03', 't04'].map((id) => ({ id, unlockAfter: null }));
+  const s = saveDayPick(emptyState(), '2026-12-13', ['t04', 't03']);
+  assert.deepEqual(dayPickFor(s, ts, '2026-12-13'), ['t04', 't03']);
+  assert.equal(dayPickFor(s, ts, '2026-12-14').length, 3); // другая дата — считаем заново
+});

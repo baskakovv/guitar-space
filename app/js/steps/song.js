@@ -96,12 +96,14 @@ export async function run(stage, step, app, ui) {
   const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => setPractice(practice === 'loop' ? 'song' : 'loop') }, '🔁', h('span', {}, 'Кусочек'));
   const modeBtn = h('button', { class: 'btn btn-ghost sg-mode-btn', hidden: listenOnly, onclick: () => setTogether(!together) });
   const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
-  const manual = createManual({ label: 'Получилось ✓', onClick: () => manualHit() });
+  const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => manualHit() });
   // выступление: свои кнопки фаз вместо «Вместе/Сам», «Жду», «Кусочек» и темпа (темп ведёт лесенка)
   const rehLabel = h('span', {}, 'Ещё раз');
   const rehBtn = h('button', { class: 'btn btn-ghost sg-toggle', hidden: true, onclick: () => choose('rehearse') }, '🐾', rehLabel);
   const perfBtn = h('button', { class: 'btn btn-gold sg-go', hidden: true, onclick: () => choose('perform') }, '🎤 Выступление');
   ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, rehBtn, manual.el, perfBtn, goBtn);
+  // выступление без микрофона: ни репетиции, ни выступления не будет — даём включить его прямо тут (кнопка прячется сама, когда микрофон ok)
+  if (perform && !micOk(app)) ctl.append(micEnableButton(app, { onOk: () => manual.hide() }));
   // горячие клавиши и педаль: тот же обработчик, что у кнопки; пока идёт прогон, режимы и темп заблокированы (кнопки disabled), и клавиши молчат
   const live = (b) => !b.hidden && !b.disabled;
   ui.hotkeys?.bind(perform ? {
@@ -365,7 +367,7 @@ export async function run(stage, step, app, ui) {
     }
   }
   function manualHit() {
-    if (cur?.kind === 'wait' && !waitLogic.isDone()) waitApply({ kind: 'hit', idx: waitLogic.index() });
+    if (cur?.kind === 'wait' && !waitLogic.isDone()) waitApply(waitLogic.confirm()); // тап ребёнка = верная нота: ждущий режим идёт дальше
   }
   async function waitPass(opts) {
     const tl = timeline(song, level, opts);

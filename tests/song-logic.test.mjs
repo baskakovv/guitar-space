@@ -598,3 +598,25 @@ test('I2: замеру верим дальше в шаге — ≥ 8 нот и �
   assert.equal(trustLatency({ ok: true, n: 12, iqr: 60, ms: 150 }), false);
   assert.equal(trustLatency({ ok: false, n: 2, iqr: null, ms: 0 }), false);
 });
+
+test('createWaitLogic.confirm: ручное «Получилось ✓» двигает ожидание как верная нота', () => {
+  const w = createWaitLogic([{ beat: 0, midis: [55] }, { beat: 1, midis: [64] }]);
+  assert.deepEqual(w.confirm(), { kind: 'hit', idx: 0 });
+  assert.equal(w.index(), 1);
+  assert.equal(w.isHit(0), true);
+  assert.deepEqual(w.confirm(), { kind: 'hit', idx: 1 });
+  assert.equal(w.isDone(), true);
+  assert.equal(w.stats().hits, 2);
+  assert.equal(w.confirm().kind, 'ignored');
+});
+
+test('задержка неизвестна: ребёнок на ~150 мс раньше на ёлочкоподобном узоре — не хуже, чем с задержкой 0', () => {
+  const ev = eighths(16, 4, (k) => ARP[[0, 1, 2, 1][k % 4]]);   // «ёлочка»: низ-середина-верх-середина, повтор через такт
+  const on = play(ev, 600, -150);
+  const base = judgePass(ev, on, { ...unknown(600), known: true, latencyMs: 0 });
+  const j = judgePass(ev, on, unknown(600));
+  assert.ok(j.verdict.accuracy >= base.verdict.accuracy, `${j.verdict.accuracy} < ${base.verdict.accuracy}`);
+  assert.equal(j.verdict.stars, base.verdict.stars);
+  assert.equal(j.latencyMs, 0);                    // замер «захлопнулся» на соседней ноте (450 мс) — взят ноль
+  assert.ok(j.est.ok);
+});

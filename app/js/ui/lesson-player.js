@@ -31,7 +31,7 @@ import { shortenMute } from '../steps/mic-util.js';
 import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
-import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
+import { starsFromScores, navigate, blockSpans, resumeFrom, stepFingerprint, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { afterTrainingRun } from './trainings-logic.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
@@ -108,8 +108,9 @@ async function run(lessonId, opts, app, hooks) {
   // фон экрана — картинка планеты урока (planets.json → bg); у урока вне планет остаётся кабина по умолчанию
   const planetBg = app.content.planets?.planets?.find((p) => p.lessons.includes(opts.bgFrom ?? lessonId))?.bg;
   if (planetBg && el.style) el.style.backgroundImage = `url(${planetBg})`;
-  let state = { i: clampStart(opts.fromStep, n), n };
-  const scores = seedScores(app.progress.get().current, lessonId, state.i);
+  const resume = resumeFrom(app.progress.get().current, lessonId, opts.fromStep, steps); // урок переписан → с нуля
+  let state = { i: resume.i, n };
+  const scores = resume.scores;
   let ctl = null;
   let dadTip = null;
   let ended = false;
@@ -292,7 +293,7 @@ async function run(lessonId, opts, app, hooks) {
     if (signal?.aborted) { result = LEFT; break; }
     const i = state.i;
     const step = steps[i];
-    if (!opts.inline) app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i))); // до шага: перезагрузка вернёт сюда
+    if (!opts.inline) app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i), stepFingerprint(steps, i))); // до шага: перезагрузка вернёт сюда
     renderStrip(i);
     dadTip = null;
     dadPanel.hidden = true;

@@ -110,3 +110,22 @@ test('полка: подписи всех четырёх кепок тренир
   const caps = shelfCaps([{ id: 'cap-red', label: 'Красная кепка' }], TRAINING_CAPS.map((c) => c[1]), TRAINING_CAPS);
   assert.deepEqual(caps.map((c) => c.label), ['Красная кепка', 'Зелёная кепка', 'Бирюзовая кепка', 'Фиолетовая кепка', 'Радужная кепка']);
 });
+
+test('день без настоящих оценок (одни «Дальше»): dayDone нет, звона нет', () => {
+  const app = fakeApp(base());
+  const steps = [pulse('t01'), pulse('t02'), pulse('t03')];
+  const out = afterTrainingRun(app, { day: ['t01', 't02', 't03'], inline: { steps } }, { finished: true, scores: [null, null, null] }, {});
+  assert.deepEqual(out, { dayDone: false, capNew: false });
+});
+test('pinDay: набор дня закрепляется и не меняется после игры из сетки', async () => {
+  const { pinDay } = await import('../app/js/ui/trainings-logic.js');
+  const ts = ['t01', 't02', 't03', 't04', 't05', 't06'].map((id) => ({ id, unlockAfter: null, steps: [] }));
+  const app = fakeApp(base());
+  pinDay(app, ts);
+  const first = dayParams(app.progress.get(), ts, '2026-12-13').day;
+  assert.equal(app.progress.get().dayPick.date, '2026-12-13');
+  const out = ts.map((t) => t.id).filter((id) => !first.includes(id))[0];
+  app.progress.update((st) => recordTraining(st, out, { stars: 0, accuracy: 0.1, tempo: 0, dateISO: '2026-12-13' }).state);
+  pinDay(app, ts);
+  assert.deepEqual(dayParams(app.progress.get(), ts, '2026-12-13').day, first);
+});

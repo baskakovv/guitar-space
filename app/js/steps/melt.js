@@ -50,7 +50,7 @@ export async function run(stage, step, app, ui) {
   floeBox.append(floeHost, fbHost);
   const glow = h('div', { class: 'mt-glow' });
   fx.append(glow);
-  const manual = createManual({ label: 'Получилось ✓', onClick: () => { const c = melt.current(); if (c) feedMidi(sfToMidi(c)); } });
+  const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => { const c = melt.current(); if (c) feedMidi(sfToMidi(c)); } });
   const ctl = h('div', { class: 'mt-ctl' }, manual.el);
   scene.append(fx, count, floeBox, ctl);
   stage.append(scene);

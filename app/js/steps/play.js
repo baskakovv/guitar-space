@@ -66,7 +66,7 @@ export async function run(stage, step, app, ui) {
   const finished = new Promise((r) => { finish = r; });
 
   // ---------- кнопки ----------
-  const manual = createManual({ onClick: () => { logic.confirm(); view.setProgress(total); end(); } });
+  const manual = createManual({ app, ui, onClick: () => { logic.confirm(); view.setProgress(total); end(); } });
   const again = h('button', { class: 'btn btn-ghost pl-again', 'aria-label': 'Покажи ещё', onclick: () => showAgain() }, '👀', h('span', { class: 'lbl' }, 'Покажи ещё'));
   let drumOn = false;
   const drum = h('button', { class: 'btn btn-ghost pl-drum', hidden: true, 'aria-pressed': 'false', onclick: () => {

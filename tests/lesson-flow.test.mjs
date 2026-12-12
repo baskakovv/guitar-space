@@ -70,3 +70,15 @@ test('seedScores: только для этого урока и шага', () => 
   assert.deepEqual(seedScores(null, 'K1', 0), []);
   assert.deepEqual(seedScores({ lessonId: 'K1', step: 0 }, 'K1', 0), []);
 });
+
+import { resumeFrom, stepFingerprint } from '../app/js/core/lesson-flow.js';
+test('resumeFrom: отпечаток совпал — продолжаем; нет отпечатка или урок переписан — с нуля и без оценок', () => {
+  const steps = [{ type: 'say', id: 'A-1' }, { type: 'play', prompt: { id: 'A-2' } }, { type: 'finish' }];
+  assert.equal(stepFingerprint(steps, 1), '3:A-2');
+  const cur = { lessonId: 'A', step: 1, scores: [0.5], fp: '3:A-2' };
+  assert.deepEqual(resumeFrom(cur, 'A', 1, steps), { i: 1, scores: [0.5] });
+  assert.deepEqual(resumeFrom({ ...cur, fp: undefined }, 'A', 1, steps), { i: 0, scores: [] }); // старое сохранение
+  assert.deepEqual(resumeFrom({ ...cur, fp: '23:A-2' }, 'A', 1, steps), { i: 0, scores: [] }); // урок стал короче
+  assert.deepEqual(resumeFrom({ ...cur, fp: '3:A-9' }, 'A', 1, steps), { i: 0, scores: [] }); // на шаге другой шаг
+  assert.deepEqual(resumeFrom(cur, 'B', 1, steps), { i: 1, scores: [] }); // сохранения этого урока нет: шаг как просили
+});

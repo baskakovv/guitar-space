@@ -48,3 +48,21 @@ export function seedScores(current, lessonId, step) {
   if (!current || current.lessonId !== lessonId || current.step !== step || !Array.isArray(current.scores)) return [];
   return current.scores.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null));
 }
+
+/** Отпечаток позиции: сколько шагов в уроке и кто стоит на этом шаге (id реплики или тип). Урок переписали → отпечаток другой. */
+export function stepFingerprint(steps, i) {
+  const st = steps?.[i];
+  return `${steps?.length ?? 0}:${st?.prompt?.id ?? st?.id ?? st?.type ?? ''}`;
+}
+
+/**
+ * Откуда продолжать: {i, scores}. Берём сохранённый шаг только если отпечаток совпал;
+ * у сохранения этого урока нет отпечатка (старое) или он не совпал — урок переписан, начинаем с 0 и без оценок.
+ */
+export function resumeFrom(current, lessonId, fromStep, steps) {
+  const i = clampStart(fromStep, steps.length);
+  if (i === 0) return { i: 0, scores: seedScores(current, lessonId, 0) };
+  if (!current || current.lessonId !== lessonId) return { i, scores: [] }; // нет сохранения этого урока (прямая ссылка, dev): шаг как просили
+  if (current.step !== i || current.fp !== stepFingerprint(steps, i)) return { i: 0, scores: [] };
+  return { i, scores: seedScores(current, lessonId, i) };
+}

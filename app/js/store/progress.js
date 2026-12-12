@@ -16,6 +16,7 @@ export function emptyState() {
     songs: {},
     trainings: {},
     stringsCheckedDay: null,
+    dayPick: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null },
   };
 }
@@ -110,6 +111,13 @@ export function trainingOfDay(s, trainings, dateISO) {
     .slice(0, 3).map((x) => x.id);
 }
 
+/** Набор дня: если на эту дату уже выбран — тот же, иначе считаем trainingOfDay. Сохраняет вызывающий (saveDayPick). */
+export function dayPickFor(s, trainings, dateISO) {
+  if (s.dayPick && s.dayPick.date === dateISO) return s.dayPick.ids;
+  return trainingOfDay(s, trainings, dateISO);
+}
+export const saveDayPick = (s, dateISO, ids) => ({ ...s, dayPick: { date: dateISO, ids: [...ids] } });
+
 export const markStringsChecked = (s, dateISO) => ({ ...s, stringsCheckedDay: dateISO });
 export const stringsCheckedToday = (s, dateISO) => s.stringsCheckedDay === dateISO;
 
@@ -157,8 +165,8 @@ export function nextLesson(s, order) {
 }
 
 /** Текущий шаг урока; `scores` — оценки пройденных шагов (число 0..1 или null), чтобы звёзды переживали перезагрузку. */
-export function setCurrent(s, lessonId, step, scores = []) {
-  return { ...s, current: { lessonId, step, scores: cleanScores(scores) } };
+export function setCurrent(s, lessonId, step, scores = [], fp = null) {
+  return { ...s, current: { lessonId, step, scores: cleanScores(scores), ...(fp ? { fp } : {}) } };
 }
 
 function cleanScores(v) {
@@ -217,7 +225,7 @@ function normalize(o) {
     : [];
   const st = isObj(o.settings) ? o.settings : {};
   const c = isObj(o.current) && typeof o.current.lessonId === 'string' && isNum(o.current.step)
-    ? { lessonId: o.current.lessonId, step: o.current.step, scores: cleanScores(o.current.scores) } : null;
+    ? { lessonId: o.current.lessonId, step: o.current.step, scores: cleanScores(o.current.scores), ...(typeof o.current.fp === 'string' ? { fp: o.current.fp } : {}) } : null;
   return {
     schemaVersion: 1,
     done,
@@ -229,6 +237,8 @@ function normalize(o) {
     current: c,
     songs: cleanSongs(o.songs),
     trainings: cleanTrainings(o.trainings),
+    dayPick: isObj(o.dayPick) && typeof o.dayPick.date === 'string' && DAY.test(o.dayPick.date) && Array.isArray(o.dayPick.ids)
+      ? { date: o.dayPick.date, ids: o.dayPick.ids.filter((x) => typeof x === 'string').slice(0, 3) } : null,
     stringsCheckedDay: typeof o.stringsCheckedDay === 'string' && DAY.test(o.stringsCheckedDay) ? o.stringsCheckedDay : null,
     settings: {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,

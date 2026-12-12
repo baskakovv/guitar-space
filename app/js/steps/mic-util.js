@@ -93,13 +93,15 @@ export function releaseMute(app, tailMs = 900) {
 export const micTime = (app, ev) => (ev.tMs ?? performance.now()) - (app.progress?.get().settings.latencyMs ?? 0);
 
 /** Кнопка «Получилось ✓» и подпись про микрофон. Возвращает {el, show(), hide(), note(on)}. */
-export function createManual({ label = 'Получилось ✓', onClick }) {
+export function createManual({ label = 'Получилось ✓', onClick, app = null, ui = null }) {
   const btn = h('button', { class: 'btn btn-gold pl-done', hidden: true, onclick: onClick }, label);
   const cap = h('div', { class: 'pl-micoff', hidden: true }, 'Микрофон выключен — нажми, когда сыграешь');
   const el = h('div', { class: 'pl-manual' }, cap, btn);
+  // микрофон включили посреди шага: на первом же звуке «Получилось ✓» уходит (события состояния у микрофона нет)
+  if (app?.mic?.on && ui?.onCancel) ui.onCancel(app.mic.on('onset', () => { if (micOk(app)) { btn.hidden = true; cap.hidden = true; } }));
   return {
     el,
-    show() { btn.hidden = false; },
+    show() { if (app && micOk(app)) return; btn.hidden = false; },
     hide() { btn.hidden = true; cap.hidden = true; },
     note(on) { cap.hidden = !on; },
   };

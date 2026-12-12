@@ -1,12 +1,13 @@
 // Экран «Тренировки»: карточки со звёздами и рекордами, «⭐ Тренировка дня», «🎙 Записать» на трёх звёздах.
 // Тренировка — inline-урок плеера (как «Мои песни»); итог пишет шаг song или плеер по окончании (см. lesson-player: inlineScreen).
 import { h, registerScreen, showScreen } from './screens.js';
-import { trainingCards, trainingParams, dayParams, recordParams } from './trainings-logic.js';
+import { trainingCards, trainingParams, dayParams, recordParams, pinDay } from './trainings-logic.js';
 
 const list = (app) => app.content.trainings?.trainings ?? [];
 
 /** Запустить «Тренировку дня»; без открытых тренировок — открыть экран с пояснением. */
 export function startDay(app) {
+  pinDay(app, list(app));
   const p = dayParams(app.progress.get(), list(app), app.today());
   return p ? showScreen('lesson', p) : showScreen('trainings');
 }
@@ -16,6 +17,7 @@ function trainingsScreen(el, params, app) {
   const say = (line) => { if (!app.silent) app.akkordiy.say(line); };
   app.akkordiy.pose('explain');
   const trainings = list(app);
+  pinDay(app, trainings);
   const state = app.progress.get();
   const cards = trainingCards(state, trainings);
   const byId = new Map(trainings.map((t) => [t.id, t]));
