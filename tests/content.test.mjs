@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { validateLesson, voiceLines, estimateSeconds } from '../app/js/core/lesson.js';
+import { loadSong } from '../app/js/core/song.js';
+
+const read = p => JSON.parse(readFileSync(p, 'utf8'));
+const listJson = d => existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.json')) : [];
+
+// Ещё не написанные уроки; список сокращается по мере задач 13–14.
+const TODO_LESSONS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9', 'Z10'];
+
+const songFiles = listJson('app/content/songs');
+const songs = new Map(songFiles.map(f => { const j = read(`app/content/songs/${f}`); return [j.id, loadSong(j)]; }));
+const sprites = new Set();
+for (const dir of ['akkordiy', 'crew', 'caps']) for (const f of existsSync(`app/assets/${dir}`) ? readdirSync(`app/assets/${dir}`) : [])
+  if (f.endsWith('.webp')) sprites.add(`${dir}/${f.replace(/\.webp$/, '')}`);
+const ctx = { songs: new Set(songs.keys()), sprites };
+
+const lessonFiles = listJson('app/content/lessons').filter(f => !f.startsWith('_'));
+const lessons = lessonFiles.map(f => ({ f, data: read(`app/content/lessons/${f}`) }));
+const planets = read('app/content/planets.json');
+const common = read('app/content/common.json');
+
+test('каждый урок валиден по схеме', () => {
+  for (const { f, data } of lessons) assert.deepEqual(validateLesson(data, ctx), [], f);
+});
+test('имя файла совпадает с id урока', () => {
+  for (const { f, data } of lessons) assert.equal(f, `${data.id}.json`);
+});
+test('planets.order: уроки и файлы согласованы', () => {
+  const order = planets.order;
+  assert.equal(new Set(order).size, order.length);
+  assert.deepEqual(planets.planets.flatMap(p => p.lessons), order);
+  for (const { data } of lessons) assert.ok(order.includes(data.id), `${data.id} нет в planets.order`);
+  const have = new Set(lessons.map(l => l.data.id));
+  for (const id of order) assert.ok(have.has(id) || TODO_LESSONS.includes(id), `нет файла урока ${id}`);
+  for (const id of TODO_LESSONS) assert.ok(order.includes(id), `TODO ${id} не в order`);
+});
+test('планеты: награды ссылаются на существующие кепки', () => {
+  for (const p of planets.planets) assert.ok(sprites.has(`caps/${p.reward.id}`), p.reward.id);
+});
+test('id реплик уникальны во всём контенте', () => {
+  const seen = new Map();
+  const add = (src, obj) => { for (const l of voiceLines(obj)) { assert.ok(!seen.has(l.id), `${l.id}: ${src} и ${seen.get(l.id)}`); seen.set(l.id, src); } };
+  add('common.json', common);
+  for (const { f, data } of lessons) add(f, data);
+});
+test('общие реплики: id с C-, ≤140 символов, нужное количество', () => {
+  const want = { praise: 8, almost: 5, retry: 4, idle: 3, micOff: 1, wrongString: 6, stringNames: 6, guitarParts: 8, finish: 3, lessonStart: 3, planetDone: 2, levelUp: 2, meltDone: 2, tuned: 2 };
+  for (const [k, n] of Object.entries(want)) assert.equal(common[k].length, n, k);
+  assert.deepEqual(Object.keys(common.ear), ['high', 'low', 'up', 'down', 'same', 'different']);
+  assert.ok(common.tuneUp && common.tuneDown);
+  for (const l of voiceLines(common)) {
+    assert.match(l.id, /^C-/);
+    assert.ok(l.text.length <= 140, `${l.id}: ${l.text.length}`);
+    assert.ok(!l.text.includes('Фёдор'), `${l.id}: имя в общей реплике`);
+  }
+});
+test('wrongString и stringNames: по одной на струну', () => {
+  common.wrongString.forEach((l, i) => assert.ok(l.text.includes(`${i + 1}-я`), l.id));
+  const ord = ['Первая', 'Вторая', 'Третья', 'Четвёртая', 'Пятая', 'Шестая'];
+  common.stringNames.forEach((l, i) => assert.ok(l.text.startsWith(ord[i]), l.id));
+});
+test('guitarParts: все 8 частей', () => {
+  const ids = common.guitarParts.map(l => l.id.replace('C-guitarParts-', ''));
+  assert.deepEqual(ids, ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings']);
+});
+test('длительность уроков new/review: 240–660 с', () => {
+  for (const { f, data } of lessons) if (['new', 'review'].includes(data.kind)) {
+    const s = estimateSeconds(data, songs);
+    assert.ok(s >= 240 && s <= 660, `${f}: ${Math.round(s)} с`);
+  }
+});

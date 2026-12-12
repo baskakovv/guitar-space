@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validateLesson, voiceLines, estimateSeconds, STEP_TYPES, BLOCKS } from '../app/js/core/lesson.js';
+import { textHash } from '../app/js/core/hash.js';
+import { loadSong } from '../app/js/core/song.js';
+
+const read = p => JSON.parse(readFileSync(p, 'utf8'));
+const ok = read('tests/fixtures/lesson-ok.json');
+const bad = read('tests/fixtures/lesson-bad.json');
+
+test('хороший урок валиден', () => assert.deepEqual(validateLesson(ok), []));
+test('плохой урок: все ошибки названы', () => {
+  const e = validateLesson(bad).join('\n');
+  for (const frag of ['неизвестный тип', 'блоки не по порядку', 'нет finish', 'id реплики', 'длиннее 220']) assert.match(e, new RegExp(frag));
+});
+test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
+test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 13); assert.equal(BLOCKS[5], 'final'); });
+test('ссылки на песни и спрайты проверяются по ctx', () => {
+  const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
+  assert.match(e, /спрайт «crew\/boy_wave» не найден/);
+});
+test('estimateSeconds: простые шаги', () => {
+  const l = { id: 'T2', steps: [
+    { type: 'play', prompt: { id: 'T2-01', text: 'x'.repeat(14) }, targets: [1, 2], count: 3, finger: 'p' },
+    { type: 'tune', prompt: { id: 'T2-02', text: '' }, strings: [1] },
+    { type: 'pulse', prompt: { id: 'T2-03', text: '' }, beats: 8, tempo: 60, action: 'tap' },
+    { type: 'finish' }] };
+  // 1 (реплика) + 15 + 60 + 13 + 15
+  assert.equal(estimateSeconds(l), 1 + 15 + 60 + 13 + 15);
+});
+test('estimateSeconds: песня = timeline × repeats + 10', () => {
+  const song = loadSong(read('app/content/songs/jingle.json'));
+  const l = { id: 'T3', steps: [{ type: 'song', prompt: { id: 'T3-01', text: '' }, song: 'jingle', level: 'green', repeats: 2 }] };
+  const sec = estimateSeconds(l, new Map([['jingle', song]]));
+  assert.ok(sec > 30 && sec < 300, String(sec));
+  const l1 = { ...l, steps: [{ ...l.steps[0], repeats: 1 }] };
+  assert.ok(Math.abs(sec - estimateSeconds(l1, new Map([['jingle', song]])) - (sec - 10) / 2) < 1e-9);
+});

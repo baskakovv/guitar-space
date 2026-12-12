@@ -1,0 +1,8 @@
+{ "id": "T1", "planet": "kosmodrom", "title": "Тестовый урок", "kind": "new", "dad": "Сядь рядом.",
+  "steps": [
+    { "type": "say", "id": "T1-01", "block": "ritual", "text": "Привет! Летим?", "pose": "wave", "show": { "kind": "sprite", "src": "crew/boy_wave" } },
+    { "type": "play", "block": "warmup", "prompt": { "id": "T1-02", "text": "Сыграй первую струну." }, "targets": [1], "count": 4, "finger": "p", "dad": "Поправь руку." },
+    { "type": "mistake", "block": "new", "prompt": { "id": "T1-03", "text": "Это третья струна, да?" },
+      "options": [ { "label": "Да", "correct": false }, { "label": "Нет", "correct": true } ],
+      "explain": { "id": "T1-04", "text": "Верно, это вторая!" } },
+    { "type": "finish", "block": "final" } ] }

@@ -1,0 +1,212 @@
+// Схема урока: проверка, реплики для озвучки, оценка длительности.
+import { timeline } from './song.js';
+
+export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'song', 'melt', 'record', 'finish'];
+
+const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
+const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
+const MAX_LINE = 220;
+const DEFAULT_TEMPO = { green: 60, yellow: 70, red: 80 };
+
+const isInt = v => Number.isInteger(v);
+const isStr = v => typeof v === 'string' && v.length > 0;
+const isStringNo = v => isInt(v) && v >= 1 && v <= 6;
+const stringList = v => Array.isArray(v) && v.length > 0 && v.every(isStringNo);
+
+/** Все объекты с `id` и `text` (реплики), рекурсивно, в порядке обхода. */
+export function voiceLines(obj) {
+  const out = [];
+  (function walk(o) {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (o && typeof o === 'object') {
+      if (typeof o.id === 'string' && typeof o.text === 'string') {
+        const l = { id: o.id, text: o.text };
+        if (o.tts !== undefined) l.tts = o.tts;
+        out.push(l);
+      }
+      Object.values(o).forEach(walk);
+    }
+  })(obj);
+  return out;
+}
+
+function checkShow(show, err, sprites) {
+  if (show === undefined) return;
+  if (!show || typeof show !== 'object') return err('show должен быть объектом');
+  switch (show.kind) {
+    case 'sprite':
+      if (!isStr(show.src)) err('show.sprite: нет src');
+      else if (sprites && !sprites.has(show.src)) err(`спрайт «${show.src}» не найден`);
+      break;
+    case 'guitar':
+      if (show.highlight !== undefined && !PARTS.includes(show.highlight)) err(`show.guitar: неизвестная часть «${show.highlight}»`);
+      break;
+    case 'strings':
+      if (!['numbers', 'names', 'animals', 'none'].includes(show.labels)) err('show.strings: labels должен быть numbers|names|animals|none');
+      if (show.highlight !== undefined && !stringList(show.highlight)) err('show.strings: highlight — номера струн 1–6');
+      break;
+    case 'hand':
+      if (!['right', 'left'].includes(show.hand)) err('show.hand: hand должен быть right|left');
+      break;
+    case 'note':
+      if (!isStr(show.sf)) err('show.note: нет sf');
+      break;
+    default: err(`show: неизвестный вид «${show.kind}»`);
+  }
+}
+
+export function validateLesson(lesson, ctx = {}) {
+  const errors = [];
+  const L = lesson?.id ?? '?';
+  const top = m => errors.push(`Урок ${L}: ${m}`);
+  if (!lesson || typeof lesson !== 'object') return ['Урок: не объект'];
+  if (!/^[A-Z]\d+$/.test(lesson.id ?? '')) top('id урока должен выглядеть как K1 или Z10');
+  if (!isStr(lesson.planet)) top('нет planet');
+  if (!isStr(lesson.title)) top('нет title');
+  if (!['new', 'review', 'game'].includes(lesson.kind)) top('kind должен быть new|review|game');
+  if (!Array.isArray(lesson.steps) || lesson.steps.length === 0) { top('нет шагов'); return errors; }
+
+  const steps = lesson.steps;
+  let lastBlock = -1;
+  let ordered = true;
+  steps.forEach((s, i) => {
+    const name = s?.id ?? s?.prompt?.id ?? `шаг ${i + 1}`;
+    const err = m => errors.push(`Шаг ${name} (${s?.type}): ${m}`);
+    if (!s || typeof s !== 'object') return errors.push(`Шаг ${i + 1}: не объект`);
+    if (!STEP_TYPES.includes(s.type)) return err(`неизвестный тип «${s.type}»`);
+    const b = BLOCKS.indexOf(s.block);
+    if (b < 0) err(`неизвестный блок «${s.block}»`);
+    else {
+      if (b < lastBlock && ordered) { ordered = false; err('блоки не по порядку'); }
+      lastBlock = Math.max(lastBlock, b);
+    }
+    if (s.dad !== undefined && !isStr(s.dad)) err('dad должен быть строкой');
+    if (s.type === 'finish' && i !== steps.length - 1) err('finish должен быть последним');
+
+    const line = (obj, label) => {
+      if (!obj || !isStr(obj.id) || !isStr(obj.text)) return err(`${label}: нужна реплика с id и text`);
+      if (!obj.id.startsWith(`${lesson.id}-`)) err(`id реплики «${obj.id}» должен начинаться с «${lesson.id}-»`);
+      if (obj.text.length > MAX_LINE) err(`реплика ${obj.id} длиннее ${MAX_LINE} символов (${obj.text.length})`);
+      if (obj.tts !== undefined && !isStr(obj.tts)) err(`реплика ${obj.id}: tts должен быть строкой`);
+    };
+
+    switch (s.type) {
+      case 'say':
+        line(s, 'say');
+        if (s.pose !== undefined && !POSES.includes(s.pose)) err(`неизвестная поза «${s.pose}»`);
+        checkShow(s.show, err, ctx.sprites);
+        break;
+      case 'checklist':
+        line(s.prompt, 'prompt');
+        if (!Array.isArray(s.items) || s.items.length < 1 || s.items.length > 6) err('items: от 1 до 6');
+        else s.items.forEach(it => {
+          if (!isStr(it?.icon) || !isStr(it?.label)) err('item: нужны icon и label');
+          else if (it.label.trim().split(/\s+/).length > 3) err(`label «${it.label}» длиннее 3 слов`);
+        });
+        break;
+      case 'mistake':
+        line(s.prompt, 'prompt'); line(s.explain, 'explain');
+        checkShow(s.show, err, ctx.sprites);
+        if (!Array.isArray(s.options) || s.options.length < 2) err('options: минимум 2');
+        else {
+          if (s.options.filter(o => o?.correct === true).length !== 1) err('options: должен быть ровно один верный');
+          if (s.options.some(o => !isStr(o?.label) || typeof o.correct !== 'boolean')) err('option: нужны label и correct:boolean');
+        }
+        break;
+      case 'video':
+        if (!['rutube', 'youtube'].includes(s.platform)) err('platform должен быть rutube|youtube');
+        if (!isStr(s.videoId)) err('нет videoId');
+        if (!isStr(s.title)) err('нет title');
+        if (!(s.seconds > 0)) err('seconds должно быть > 0');
+        break;
+      case 'ear':
+        if (!['high-low', 'up-down', 'which-string', 'same-different'].includes(s.game)) err('неизвестная game');
+        if (!stringList(s.strings)) err('strings: номера 1–6');
+        if (!(isInt(s.rounds) && s.rounds > 0)) err('rounds должно быть > 0');
+        line(s.prompt, 'prompt');
+        break;
+      case 'play':
+        line(s.prompt, 'prompt');
+        if (!stringList(s.targets)) err('targets: номера струн 1–6');
+        if (!(isInt(s.count) && s.count > 0)) err('count должно быть > 0');
+        if (!['p', 'i', 'm', 'a', 'im', 'ima'].includes(s.finger)) err('finger должен быть p|i|m|a|im|ima');
+        break;
+      case 'tune':
+        line(s.prompt, 'prompt');
+        if (!stringList(s.strings)) err('strings: номера струн 1–6');
+        break;
+      case 'echo':
+        line(s.prompt, 'prompt');
+        if (!Array.isArray(s.patterns) || !s.patterns.length || !s.patterns.every(p => typeof p === 'string' && /^(ta|ti-ti|ta-a|sh)( (ta|ti-ti|ta-a|sh))*$/.test(p))) err('patterns: токены ta ti-ti ta-a sh');
+        if (!['clap', 'string'].includes(s.input)) err('input должен быть clap|string');
+        if (s.input === 'string' && !isStringNo(s.string)) err('для input=string нужен string 1–6');
+        if (!(s.tempo > 0)) err('tempo должно быть > 0');
+        break;
+      case 'pulse':
+        line(s.prompt, 'prompt');
+        if (!(s.beats > 0)) err('beats должно быть > 0');
+        if (!(s.tempo > 0)) err('tempo должно быть > 0');
+        if (!['step', 'clap', 'tap'].includes(s.action)) err('action должен быть step|clap|tap');
+        break;
+      case 'song':
+        line(s.prompt, 'prompt');
+        if (!isStr(s.song)) err('нет song');
+        else if (ctx.songs && !ctx.songs.has(s.song)) err(`песня «${s.song}» не найдена`);
+        if (!['green', 'yellow', 'red'].includes(s.level)) err('level должен быть green|yellow|red');
+        if (!(isInt(s.repeats) && s.repeats > 0)) err('repeats должно быть > 0');
+        if (s.bars !== undefined && !(Array.isArray(s.bars) && s.bars.length === 2 && s.bars.every(isInt) && s.bars[0] <= s.bars[1])) err('bars: [from,to]');
+        break;
+      case 'melt':
+        line(s.prompt, 'prompt');
+        if (!Array.isArray(s.targets) || !s.targets.length || !s.targets.every(isStr)) err('targets: список sf');
+        if (!(isInt(s.rounds) && s.rounds > 0)) err('rounds должно быть > 0');
+        if (!['string', 'note', 'color'].includes(s.label)) err('label должен быть string|note|color');
+        break;
+      case 'record':
+        line(s.prompt, 'prompt');
+        if (!isStr(s.title)) err('нет title');
+        if (!(s.seconds > 0)) err('seconds должно быть > 0');
+        break;
+    }
+  });
+  if (steps.filter(s => s?.type === 'finish').length !== 1) top('нет finish (нужен ровно один, последним)');
+
+  const seen = new Set();
+  for (const l of voiceLines(lesson)) {
+    if (seen.has(l.id)) top(`id реплики «${l.id}» повторяется`);
+    seen.add(l.id);
+  }
+  return errors;
+}
+
+/** Оценка длительности урока в секундах. */
+export function estimateSeconds(lesson, songs = new Map()) {
+  let t = 0;
+  for (const l of voiceLines(lesson)) t += l.text.length / 14;
+  for (const s of lesson.steps) {
+    switch (s.type) {
+      case 'play': t += s.targets.length * s.count * 2.5; break;
+      case 'tune': t += 60; break;
+      case 'ear': t += s.rounds * 7; break;
+      case 'echo': t += s.patterns.length * 10; break;
+      case 'pulse': t += s.beats * 60 / s.tempo + 5; break;
+      case 'song': {
+        const song = songs.get(s.song);
+        if (song) {
+          const tempo = s.tempo ?? song.tempo?.[s.level] ?? DEFAULT_TEMPO[s.level];
+          const tl = timeline(song, s.level, { tempo, bars: s.bars });
+          t += tl.totalBeats * 60 / tempo * s.repeats + 10;
+        } else t += 10;
+        break;
+      }
+      case 'melt': t += s.rounds * 6; break;
+      case 'checklist': t += s.items.length * 5; break;
+      case 'mistake': t += 15; break;
+      case 'video': t += s.seconds; break;
+      case 'record': t += s.seconds + 10; break;
+      case 'finish': t += 15; break;
+    }
+  }
+  return t;
+}

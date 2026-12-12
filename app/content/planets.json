@@ -1,0 +1,11 @@
+{
+ "order": ["K1","K2","K3","K4","K5","K6","Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10"],
+ "planets": [
+  { "id": "kosmodrom", "title": "Космодром", "bg": "assets/bg/cosmodrome.webp",
+    "lessons": ["K1","K2","K3","K4","K5","K6"],
+    "reward": { "xp": 50, "id": "cap-red", "label": "Красная кепка" } },
+  { "id": "zima", "title": "Зимняя планета", "bg": "assets/bg/winter.webp",
+    "lessons": ["Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10"],
+    "reward": { "xp": 100, "id": "cap-snow", "label": "Снежная кепка" } }
+ ]
+}
