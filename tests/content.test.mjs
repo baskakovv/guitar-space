@@ -245,3 +245,30 @@ test('этюды: kind etude, пустой аккомпанемент, ≥ 10 н
     assert.ok(timeline(songs.get(j.id), 'green').events.length >= 10, `${f}: мало нот`);
   }
 });
+
+// ---- ограничения для тренировок и этюдов (раунд 1) ----
+import { tempoLadder } from '../app/js/core/perform.js';
+test('тренировки: длительность ≤ minutes·60·1,25, реплики ≤ 140, темпы и лесенки ≤ 80', () => {
+  const t = read('app/content/trainings.json');
+  for (const x of t.trainings) {
+    const sec = estimateSeconds({ steps: x.steps }, songs);
+    assert.ok(sec <= x.minutes * 60 * 1.25, `${x.id}: ${Math.round(sec)} с при minutes ${x.minutes}`);
+    for (const l of voiceLines(x)) assert.ok(l.text.length <= 140, `${l.id}: ${l.text.length} символов`);
+    for (const s of x.steps.filter(s => s.type === 'song')) {
+      const tempo = s.tempo ?? songs.get(s.song).tempo[s.level];
+      const rungs = s.ladder ?? tempoLadder(tempo);
+      assert.ok(Math.max(tempo, ...rungs) <= 80, `${x.id}: темп/лесенка выше 80`);
+    }
+  }
+});
+test('этюды: темп ≤ 80, такты сходятся с размером, только открытые струны', () => {
+  for (const f of songFiles.filter(f => f.startsWith('etude-'))) {
+    const j = read(`app/content/songs/${f}`);
+    for (const [lv, v] of Object.entries(j.tempo)) assert.ok(v <= 80, `${f}: tempo.${lv} = ${v}`);
+    for (const [lv, bars] of Object.entries(j.bars)) bars.forEach((bar, i) => {
+      const sum = bar.reduce((a, n) => a + n.d, 0);
+      if (!(j.pickup && i === 0)) assert.ok(Math.abs(sum - j.meter[0]) < 1e-9, `${f} ${lv} такт ${i}: ${sum}`);
+      for (const n of bar) if (!n.rest) for (const sf of [].concat(n.sf)) assert.match(sf, /^[1-6]-0$/, `${f}: ${sf}`);
+    });
+  }
+});
