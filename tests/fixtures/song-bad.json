@@ -1,0 +1,7 @@
+{ "id": "bad", "title": "Битая", "meter": [4, 4], "key": "C",
+  "tempo": { "green": 60, "yellow": 70, "red": 80 },
+  "bars": {
+    "green": [[{"sf":"1-0","d":4}], [{"sf":"1-0","d":1},{"sf":"1-0","d":1}]],
+    "yellow": [[{"sf":"1-0","d":4}], [{"sf":"1-0","d":4}]],
+    "red": [[{"sf":"1-0","d":4}], [{"sf":"1-0","d":4}]] },
+  "accompaniment": { "melody": null, "bass": false, "pad": [] } }

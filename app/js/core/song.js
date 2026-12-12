@@ -1,0 +1,110 @@
+// Модель песен: загрузка и проверка, временная шкала, виртуальный оркестр.
+import { sfToMidi } from './notes.js';
+
+export const LEVELS = ['green', 'yellow', 'red'];
+const EPS = 1e-9;
+
+const noteMidis = n => (Array.isArray(n.sf) ? n.sf : [n.sf]).map(sfToMidi);
+const barBeats = bar => bar.reduce((s, n) => s + n.d, 0);
+
+export function loadSong(json) {
+  const song = json;
+  const need = song.meter[0];
+  for (const level of LEVELS) {
+    const bars = song.bars?.[level];
+    if (!Array.isArray(bars)) throw new Error(`Песня ${song.id}, уровень ${level}: нет тактов`);
+    bars.forEach((bar, i) => {
+      const where = `Песня ${song.id}, уровень ${level}, такт ${i}`;
+      for (const n of bar) {
+        if (!(n.d > 0)) throw new Error(`${where}: неверная длительность`);
+        if (n.rest) continue;
+        try { noteMidis(n); } catch (e) { throw new Error(`${where}: ${e.message}`); }
+      }
+      const sum = barBeats(bar);
+      const isPickup = song.pickup && i === 0;
+      if (!isPickup && Math.abs(sum - need) > EPS) throw new Error(`${where}: сумма долей ${sum}, нужно ${need}`);
+      if (isPickup && !(sum < need)) throw new Error(`${where}: затакт должен быть короче такта`);
+    });
+    for (const idx of formOf(song, level))
+      if (!Number.isInteger(idx) || idx < 0 || idx >= bars.length)
+        throw new Error(`Песня ${song.id}, уровень ${level}: форма ссылается на несуществующий такт ${idx}`);
+  }
+  return song;
+}
+
+function formOf(song, level) {
+  const f = song.form;
+  if (Array.isArray(f)) return f;
+  if (f && Array.isArray(f[level])) return f[level];
+  return song.bars[level].map((_, i) => i);
+}
+
+const SYLLABLES = { 0.5: 'ти', 1: 'та', 1.5: 'та·', 2: 'та-а', 3: 'та-а-а', 4: 'та-а-а-а' };
+export function syllable(d) { return SYLLABLES[d] ?? 'та'; }
+
+// Раскладка тактов формы по долям (внутренняя): [{bar, formIdx, start, len, pickup}]
+function layout(song, level, opts = {}) {
+  const countInBars = opts.countInBars ?? 1;
+  const beatsPerBar = song.meter[0];
+  const countInBeats = countInBars * beatsPerBar;
+  const form = formOf(song, level);
+  const [from, to] = opts.bars ?? [0, form.length - 1];
+  const placed = [];
+  let cursor = countInBeats, total = countInBeats;
+  for (let fi = from; fi <= to && fi < form.length; fi++) {
+    const bar = form[fi];
+    const len = barBeats(song.bars[level][bar]);
+    const pickup = !!song.pickup && bar === 0;
+    if (pickup) { placed.push({ bar, formIdx: fi, start: countInBeats - len, len, pickup }); }
+    else { placed.push({ bar, formIdx: fi, start: cursor, len, pickup }); cursor += len; }
+    total += len;
+  }
+  return { placed, countInBeats, beatsPerBar, totalBeats: total };
+}
+
+export function timeline(song, level, opts = {}) {
+  const { placed, countInBeats, beatsPerBar, totalBeats } = layout(song, level, opts);
+  const events = [];
+  for (const p of placed) {
+    let beat = p.start;
+    for (const n of song.bars[level][p.bar]) {
+      if (!n.rest) events.push({ beat, durBeats: n.d, midis: noteMidis(n), sf: Array.isArray(n.sf) ? n.sf : [n.sf], bar: p.bar, formIdx: p.formIdx });
+      beat += n.d;
+    }
+  }
+  return { events, totalBeats, beatsPerBar, countInBeats };
+}
+
+export function kidRange(song, level) {
+  const all = song.bars[level].flat().filter(n => !n.rest).flatMap(noteMidis);
+  return [Math.min(...all), Math.max(...all)];
+}
+
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function chordRootMidi(name) {
+  const m = /^([A-G])([#b])?/.exec(name);
+  if (!m) throw new Error(`Неверный аккорд: ${name}`);
+  const pc = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  return 36 + pc; // октава MIDI 36–47
+}
+
+export function orchestra(song, level, opts = {}) {
+  const lay = layout(song, level, opts);
+  const acc = song.accompaniment ?? {};
+  const out = [];
+  for (let b = 0; b < lay.totalBeats; b++) {
+    out.push({ beat: b, durBeats: 0.1, midi: 0, voice: 'click', accent: (b % lay.beatsPerBar) === 0 });
+  }
+  if (acc.melody && level === 'green') {
+    const shift = acc.melodyShift ?? 0;
+    for (const e of timeline(song, acc.melody, opts).events)
+      for (const midi of e.midis) out.push({ beat: e.beat, durBeats: e.durBeats, midi: midi + shift, voice: 'melody', accent: false });
+  }
+  for (const p of lay.placed) {
+    if (p.pickup) continue;
+    const chord = song.chords?.[p.bar];
+    if (acc.bass && chord) out.push({ beat: p.start, durBeats: 1, midi: chordRootMidi(chord), voice: 'bass', accent: true });
+    for (const midi of acc.pad ?? []) out.push({ beat: p.start, durBeats: p.len, midi, voice: 'pad', accent: false });
+  }
+  return out.sort((a, b) => a.beat - b.beat);
+}
