@@ -1,6 +1,5 @@
 // Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков.
 import { WINDOW_MS } from '../core/judge.js';
-import { recordSong } from '../store/progress.js';
 import { judgeExpected } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
@@ -157,12 +156,3 @@ export function dropLeaks(onsets, leaks, expected, { windowMs = WINDOW_MS, semis
 
 /** Атака годится для засчитывания только с высотой: щелчок метронома безвысотный и в счёт не идёт никогда. */
 export function isScorableOnset(ev) { return Boolean(ev) && ev.freq > 0; }
-
-/**
- * Итог прогона → прогресс. Рекорд пишется только за «Сам» с оценкой микрофона (verdict) по песне целиком;
- * «Вместе», куски тактов и прогон без микрофона ничего не пишут.
- */
-export function applySongResult(state, { songId, level, solo, fullSong, verdict, tempo }) {
-  if (!solo || !fullSong || !verdict) return state;
-  return recordSong(state, songId, level, { accuracy: verdict.accuracy, tempo });
-}

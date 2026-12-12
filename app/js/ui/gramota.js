@@ -82,7 +82,7 @@ function gramotaScreen(el, params, app) {
 
   el.append(
     h('div', { class: 'topbar gr-top' },
-      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
+      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'),
       h('div', { class: 'gr-tabs' }, tabBtns)),
     h('div', { class: 'gr' }, body, caption));
   show(tab, true);

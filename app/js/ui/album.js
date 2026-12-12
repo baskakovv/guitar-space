@@ -104,7 +104,7 @@ export function albumScreen(el, params, app) {
   }
 
   el.append(
-    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом')),
+    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом')),
     h('div', { class: 'al' }, list, msg));
   load();
   cleanup.push(() => { alive = false; stopAudio(); });

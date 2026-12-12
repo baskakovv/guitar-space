@@ -134,7 +134,7 @@ function tunerScreen(el, params, app) {
   const common = app.content.common;
   app.akkordiy.pose('guitar');
   el.append(h('div', { class: 'topbar' },
-    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
+    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'),
     h('h1', { class: 'screen-title' }, '🎸 Тюнер')));
   const box = h('div', { class: 'tn-screen' });
   el.append(box);
