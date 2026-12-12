@@ -123,7 +123,7 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
   paintLabel();
   idle();
   return {
-    logic, select, skip,
+    logic, select, skip, side: root.querySelector?.('.tn-side') ?? null,
     destroy() { dead = true; clearTimeout(quietTimer); off?.(); root.remove(); },
   };
 }

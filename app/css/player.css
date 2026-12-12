@@ -268,3 +268,13 @@ body[data-screen=tuner] #akk .bubble::after { left: -26px; bottom: 30px; top: au
 @keyframes pulse-beat { 0% { transform: scale(1); } 25% { transform: scale(1.28); } 100% { transform: scale(1); } }
 .pulse-count { font-size: 64px; font-weight: 900; min-height: 74px; text-shadow: 0 3px 14px #000; color: #ffe27a; }
 .pulse-sub { font-size: 30px; font-weight: 800; padding: 6px 24px; border-radius: 28px; background: var(--panel); margin-bottom: 96px; }
+
+/* Тюнер: реплика Аккордия остаётся в левой половине (под стрелкой), правая панель с главной кнопкой всегда открыта */
+body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width: min(46vw, 470px); }
+.tn-cents:empty { display: none; }
+@media (max-height: 700px) {
+  .tn-side { gap: 4px; padding: 6px; }
+  .tn-hint, .tn-screen .tn-hint { font-size: 40px; min-height: 44px; }
+  .tn-chips { margin: 2px 0; }
+  .tn-side .tn-nomic { font-size: 19px; }
+}

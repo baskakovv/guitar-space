@@ -23,7 +23,11 @@ export async function run(stage, step, app, ui) {
   });
   ui.onCancel(() => tuner.destroy());
   const noMic = !micOk(app);
-  if (noMic) stage.append(h('div', { class: 'panel tn-nomic' }, common.tuneNoMic.text));
+  if (noMic) { // подпись внутри правой панели, под струнами и над кнопкой: колонок не прибавляется
+    const cap = h('div', { class: 'tn-nomic' }, common.tuneNoMic.text);
+    const dad = tuner.side?.querySelector?.('.tn-dad');
+    if (dad) dad.before(cap); else (tuner.side ?? stage).append(cap);
+  }
   await ui.say(step.prompt);
   if (noMic && ui.alive()) ui.say(common.tuneNoMic); // голосом один раз
   if (!ui.alive()) return { score: null };
