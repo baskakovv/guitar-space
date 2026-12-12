@@ -370,6 +370,7 @@ test('«Дальше» после выступления: в тренировк�
   assert.equal(perfNextAllowed({ inTraining: false, stars: 3, tempo: 60 }), true);
   assert.equal(perfNextAllowed({ inTraining: false, stars: 1, tempo: 60 }), false);
   assert.equal(perfNextAllowed({ inTraining: false, stars: 3, tempo: 35 }), false);
+  assert.equal(perfNextAllowed({ inTraining: false, concert: true, stars: 1, tempo: 40 }), true);   // концерт — без порога
 });
 test('порог включён только в настоящем уроке: не в тренировке, не в «Моих песнях», не в listenOnly', () => {
   assert.equal(songGate({ lessonId: 'K4' }), true);
@@ -491,4 +492,109 @@ test('лучшее за шаг: точность и звёзды — макси�
   assert.deepEqual(b, { score: 0.7, stars: 2, tempo: 50 });
   b = stepBest(b, { accuracy: 0.3, stars: 1, tempo: 60 });
   assert.deepEqual(b, { score: 0.7, stars: 2, tempo: 50 });
+});
+
+// ---------- Fix round 1: реплики итога, порог обычной песни, зелёный путь, задержка по самому прогону ----------
+import { createSpeaker, songNextAllowed, perfOptions, hasGreenLevel, judgePass, trustLatency } from '../app/js/steps/song-logic.js';
+
+test('реплики итога: новый прогон обрывает очередь — вторая строка не звучит поверх отсчёта', async () => {
+  // поддельный ui.say: реплика кончается, когда её оборвали voice.stop() (как в приложении)
+  const said = []; let finish = null;
+  const say = (l) => { said.push(l); return new Promise((r) => { finish = r; }); };
+  const stop = () => { const f = finish; finish = null; f?.(); };
+  const sp = createSpeaker(say);
+  sp.speak(['Почти!', 'Новый рекорд!']);
+  await Promise.resolve();
+  assert.deepEqual(said, ['Почти!']);
+  sp.cancel(); stop();                          // runPass: сначала cancel, потом voice.stop()
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.deepEqual(said, ['Почти!']);           // «Новый рекорд!» так и не прозвучал
+  // без обрыва очередь договаривается до конца
+  const sp2 = createSpeaker(say);
+  sp2.speak(['a', 'b']);
+  await Promise.resolve(); stop();
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.deepEqual(said.slice(1), ['a', 'b']);
+  // новый speak тоже обрывает старую очередь
+  stop(); said.length = 0;
+  sp2.speak(['x1', 'x2']); await Promise.resolve();
+  sp2.speak(['y1']); stop();
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.deepEqual(said, ['x1', 'y1']);
+});
+
+test('«Дальше» обычной песни: когда прогонов набралось; в уроке — ещё и был прогон на ≥ 2★', () => {
+  assert.equal(songNextAllowed({ gated: true, fin: true, best: { tempo: 60 } }), true);
+  assert.equal(songNextAllowed({ gated: true, fin: true, best: { tempo: null } }), false);   // только 1★
+  assert.equal(songNextAllowed({ gated: true, fin: true, best: null }), false);
+  assert.equal(songNextAllowed({ gated: true, fin: false, best: { tempo: 60 } }), false);
+  assert.equal(songNextAllowed({ gated: false, fin: true, best: { tempo: null } }), true);    // «Мои песни»
+  assert.equal(songNextAllowed({ gated: false, fin: false, best: null }), false);
+});
+
+test('кнопки после трёх неудач: помедленнее (если есть куда), репетиция, на жёлтом/красном — зелёный', () => {
+  assert.deepEqual(perfOptions({ failStreak: 2, level: 'yellow', hasGreen: true, canSlower: true }), { advice: false, slower: false, green: false });
+  assert.deepEqual(perfOptions({ failStreak: 3, level: 'yellow', hasGreen: true, canSlower: true }), { advice: true, slower: true, green: true });
+  assert.deepEqual(perfOptions({ failStreak: 3, level: 'red', hasGreen: true, canSlower: false }), { advice: true, slower: false, green: true });
+  assert.deepEqual(perfOptions({ failStreak: 4, level: 'green', hasGreen: true, canSlower: false }), { advice: true, slower: false, green: false }); // уже зелёный
+  assert.deepEqual(perfOptions({ failStreak: 3, level: 'yellow', hasGreen: false, canSlower: true }), { advice: true, slower: true, green: false });
+  assert.equal(hasGreenLevel({ bars: { green: [[]], yellow: [[]] } }, null, 4), true);
+  assert.equal(hasGreenLevel({ bars: { green: [[]] } }, [0, 3], 4), true);
+  assert.equal(hasGreenLevel({ bars: { green: [[]] } }, [2, 5], 4), false);   // таких тактов на зелёном нет
+  assert.equal(hasGreenLevel({ bars: { yellow: [[]] } }, null, 0), false);
+});
+
+// Случаи ревью (I2): задержка неизвестна (known: false) — окно 400 мс и замер задержки по самому прогону
+const f = (m) => midiToFreq(m);
+const ARP = [45, 55, 59, 64];
+const eighths = (n, from = 4, pitch = (k) => ARP[k % 4]) => Array.from({ length: n }, (_, k) => ({ beat: from + k * 0.5, durBeats: 0.5, midis: [pitch(k)] }));
+const play = (ev, mpb, L, { miss = -1 } = {}) => ev.map((e, k) => (k === miss ? null : { tMs: e.beat * mpb + L, freq: f(e.midis[0]) })).filter(Boolean);
+const unknown = (mpb) => ({ strict: true, countInBeats: 4, msPerBeat: mpb, startMs: 0, latencyMs: 0, windowMs: WIDE_WINDOW_MS, known: false });
+
+test('I2: затакт + 12 восьмых, 80 bpm, задержка 200 мс — три звезды, задержка замерена', () => {
+  const ev = [{ beat: 3.5, durBeats: 0.5, midis: [50] }, ...eighths(12)];
+  const j = judgePass(ev, play(ev, 750, 200), unknown(750));
+  assert.equal(j.verdict.stars, 3);
+  assert.ok(Math.abs(j.latencyMs - 200) <= 10, `latency ${j.latencyMs}`);
+  assert.ok(perfSummary(j.verdict, WIDE_WINDOW_MS).ok >= 11);   // «вовремя», а не «поздно»
+});
+test('I2: 16 восьмых, 80 bpm, задержка 200 мс, повторный щипок через 150 мс — не меньше двух звёзд', () => {
+  const ev = eighths(16);
+  const on = play(ev, 750, 200);
+  on.push({ tMs: ev[3].beat * 750 + 200 + 150, freq: f(64) }); on.sort((a, b) => a.tMs - b.tMs);
+  const j = judgePass(ev, on, unknown(750));
+  assert.ok(j.verdict.stars >= 2, `stars ${j.verdict.stars}`);
+  assert.equal(j.verdict.results.filter((r) => r === 'hit').length, 16);
+});
+test('I2: 16 восьмых, 100 bpm, задержка 60 мс, одна нота пропущена — 15/16, без сдвига остальных', () => {
+  const ev = eighths(16);
+  const j = judgePass(ev, play(ev, 600, 60, { miss: 5 }), unknown(600));
+  assert.ok(Math.abs(j.verdict.accuracy - 15 / 16) < 1e-9, `acc ${j.verdict.accuracy}`);
+  assert.equal(j.verdict.results[5], 'miss');
+  // и в обычной песне (не строго) то же самое
+  const s = judgePass(ev, play(ev, 600, 60, { miss: 5 }), { ...unknown(600), strict: false });
+  assert.equal(s.verdict.results.filter((r) => r === 'hit').length, 15);
+});
+test('I2: одна и та же струна восьмыми, задержка 200 мс, пропуск — не «поздно» у всех следующих нот', () => {
+  const ev = eighths(16, 4, () => 59);
+  const j = judgePass(ev, play(ev, 750, 200, { miss: 5 }), unknown(750));
+  assert.ok(Math.abs(j.latencyMs - 200) <= 10, `latency ${j.latencyMs}`);   // не «−175» (соседняя нота той же высоты)
+  assert.equal(j.verdict.results[5], 'miss');
+  const sum = perfSummary(j.verdict, WIDE_WINDOW_MS);
+  assert.equal(sum.ok, 15); assert.equal(sum.late, 0);
+});
+test('I2: задержка известна — замера нет; мало нот — остаётся данная задержка', () => {
+  const ev = eighths(16);
+  const k = judgePass(ev, play(ev, 750, 120), { ...unknown(750), known: true, latencyMs: 120, windowMs: 180 });
+  assert.equal(k.est, null); assert.equal(k.latencyMs, 120); assert.equal(k.verdict.stars, 3);
+  const few = eighths(4);
+  const u = judgePass(few, play(few, 750, 200), { ...unknown(750), latencyMs: 0 });
+  assert.equal(u.est.ok, false); assert.equal(u.latencyMs, 0);
+});
+test('I2: замеру верим дальше в шаге — ≥ 8 нот и разброс < 60 мс', () => {
+  assert.equal(trustLatency(null), false);
+  assert.equal(trustLatency({ ok: true, n: 8, iqr: 20, ms: 150 }), true);
+  assert.equal(trustLatency({ ok: true, n: 7, iqr: 20, ms: 150 }), false);
+  assert.equal(trustLatency({ ok: true, n: 12, iqr: 60, ms: 150 }), false);
+  assert.equal(trustLatency({ ok: false, n: 2, iqr: null, ms: 0 }), false);
 });

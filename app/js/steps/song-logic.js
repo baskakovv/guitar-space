@@ -1,7 +1,7 @@
 // Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков,
 // выступление (порог, лесенка темпа, отсчёт, строгая оценка).
-import { WINDOW_MS, judgeSong } from '../core/judge.js';
-import { passesGate, resolveLatencyMs, countIn } from '../core/perform.js';
+import { WINDOW_MS, judgeSong, estimateLatency } from '../core/judge.js';
+import { passesGate, resolveLatencyMs, countIn, failAdvice } from '../core/perform.js';
 import { kidPlayed } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
@@ -184,14 +184,43 @@ export function afterWaitPass(out, runs, repeats, { gated = true } = {}) {
  * в уроке (gated) — нет: без звёзд порог не пройден (на карточке «🎤 Включить микрофон», пропуск — у папы).
  */
 export function noStarsPlan(runs, repeats, { gated = true } = {}) { return { more: runs < repeats, showNext: !gated && runs >= repeats }; }
+/** «Дальше» обычной песни после прогона «Сам» с оценкой: когда прогонов набралось (fin), а в уроке ещё и был прогон на ≥ 2★ (best.tempo). */
+export function songNextAllowed({ gated, fin, best }) { return Boolean(fin) && (!gated || best?.tempo != null); }
+
+/**
+ * Реплики итога одной очередью: speak(lines) говорит их по одной; cancel() (и новый speak) обрывает очередь — устаревшая строка не
+ * прозвучит поверх нового прогона. say — ui.say (обещание кончается, когда реплика договорена или оборвана voice.stop()).
+ */
+export function createSpeaker(say) {
+  let token = 0;
+  return {
+    speak(lines, pose) {
+      const my = ++token;
+      (async () => { for (const l of lines) { if (my !== token) break; await say(l, pose); } })();
+    },
+    cancel() { token++; },
+  };
+}
 
 // ---------- выступление ----------
 /** Порог «Дальше» (≥ 2★) только в настоящем уроке (id как K4, Z10): не в тренировке, не в «Моих песнях» (inline S-…), не в listenOnly. */
 export function songGate({ training = null, lessonId, listenOnly = false } = {}) {
   return !training && !listenOnly && /^[A-Z]\d+$/.test(lessonId ?? '');
 }
-/** «Дальше» после выступления: в тренировке — всегда, в уроке — ≥ 2★ при темпе ≥ 40 (passesGate). */
-export function perfNextAllowed({ inTraining, stars, tempo }) { return Boolean(inTraining) || passesGate(stars, tempo); }
+/** «Дальше» после выступления: в тренировке и на концерте — всегда, в уроке — ≥ 2★ при темпе ≥ 40 (passesGate). */
+export function perfNextAllowed({ inTraining, stars, tempo, concert = false }) { return Boolean(inTraining) || Boolean(concert) || passesGate(stars, tempo); }
+/**
+ * Кнопки итога после неудачного выступления. advice — третья неудача подряд (failAdvice): «🐢 Помедленнее» (если есть ступень ниже) и
+ * «🐾 Порепетировать»; на жёлтом/красном уровне, когда у песни есть зелёный (hasGreen), ещё «🟢 Сыграть зелёным».
+ */
+export function perfOptions({ failStreak, level, hasGreen, canSlower }) {
+  const advice = failAdvice(failStreak) !== null;
+  return { advice, slower: advice && Boolean(canSlower), green: advice && Boolean(hasGreen) && level !== 'green' };
+}
+/** Есть ли у песни зелёный уровень, где помещаются такты шага (bars — [from, to] в тактах формы или нет). formLen — formLength(song, 'green'). */
+export function hasGreenLevel(song, bars, formLen) {
+  return Array.isArray(song?.bars?.green) && (!bars || bars[1] < formLen);
+}
 /** После выступления на ступени idx: ≥ 2★ и есть ступень выше — предложить «Быстрее» (idx — ступень для «Быстрее»), иначе idx тот же. */
 export function nextLadderStep(ladder, idx, stars) {
   const offerFaster = stars >= 2 && idx < ladder.length - 1;
@@ -207,6 +236,21 @@ export function judgeTiming({ settings = {}, aec = null } = {}) {
   const lat = resolveLatencyMs({ manualMs: settings.latencyMs, aecDelayMs: aec?.delayMs, aecConverged: aec?.converged, measuredMs: settings.measuredLatencyMs });
   return { latencyMs: lat.ms, windowMs: lat.known ? WINDOW_MS : WIDE_WINDOW_MS, known: lat.known };
 }
+
+/**
+ * Итог прогона. Задержка известна — судим с ней. Неизвестна — меряем её по самому прогону (estimateLatency: верная высота, ≥ 5 нот),
+ * окно остаётся широким; не набралось нот — latencyMs как есть. strict — выступление (judgePerform, countInBeats).
+ * → {verdict, latencyMs, est}; est — замер (или null, когда задержка известна).
+ */
+export function judgePass(events, onsets, { strict = false, countInBeats = 0, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS, known = true }) {
+  const est = known ? null : estimateLatency(events, onsets, { startMs, msPerBeat });
+  const lat = est?.ok ? est.ms : latencyMs;
+  const o = { msPerBeat, startMs, windowMs, latencyMs: lat };
+  const verdict = strict ? judgePerform(events, onsets, { ...o, countInBeats }) : judgeSong(events, onsets, o);
+  return { verdict, latencyMs: lat, est };
+}
+/** Замеру можно верить и дальше в этом шаге (живые метки следующих прогонов): ≥ 8 нот и разброс (IQR) < 60 мс. */
+export function trustLatency(est) { return Boolean(est?.ok) && est.n >= 8 && est.iqr < 60; }
 
 /**
  * Короткий кусок петлёй: loops кругов подряд после одного отсчёта. Затакт (ноты внутри счёта) — только в первом круге.

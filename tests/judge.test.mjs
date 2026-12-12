@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeSong } from '../app/js/core/judge.js';
+import { judgeSong, estimateLatency } from '../app/js/core/judge.js';
 import { midiToFreq } from '../app/js/core/notes.js';
 
 const events = [0, 1, 2, 3].map(beat => ({ beat, durBeats: 1, midis: [64], sf: ['1-0'], bar: 0, formIdx: 0 }));
@@ -87,4 +87,31 @@ test('strict: не та нота весит 0, а лишние атаки в п�
   assert.equal(withOne.accuracy, 1);
   const withTwo = judgeSong(events, [...on([0, 0, 0, 0]), { tMs: 500, freq: E4 }, { tMs: 1500, freq: E4 }], { ...o, strict: true });
   assert.equal(withTwo.accuracy, 4 / 5);
+});
+
+// ---- Fix round 1: разбор целиком (без каскада) и замер задержки ----
+test('пропущенная нота не сдвигает остальные: окно 400 мс, восьмые по 300 мс', () => {
+  const ev = Array.from({ length: 8 }, (_, k) => ({ beat: k * 0.3, durBeats: 0.3, midis: [k % 2 ? 55 : 64] }));
+  const ons = ev.filter((_, k) => k !== 2).map((e) => ({ tMs: e.beat * 1000, freq: midiToFreq(e.midis[0]) }));
+  const r = judgeSong(ev, ons, { ...o, windowMs: 400, strict: true });
+  assert.deepEqual(r.results, ['hit', 'hit', 'miss', 'hit', 'hit', 'hit', 'hit', 'hit']);
+});
+test('верная высота важнее близости: не та нота рядом не перехватывает атаку соседней', () => {
+  // нота 0 (E4) пропущена, рядом (+150) — атака G3, она для ноты 1 (G3 на 300)
+  const ev = [{ beat: 0, midis: [64] }, { beat: 0.3, midis: [55] }];
+  const r = judgeSong(ev, [{ tMs: 280, freq: G3 }], { ...o, windowMs: 400 });
+  assert.deepEqual(r.results, ['miss', 'hit']);
+});
+test('estimateLatency: медиана по нотам верной высоты; мало нот — ok: false', () => {
+  const ev = Array.from({ length: 10 }, (_, k) => ({ beat: k, midis: [64] }));
+  const jit = [0, 10, -10, 20, -20, 5, -5, 15, -15, 0];
+  const e = estimateLatency(ev, ev.map((x, k) => ({ tMs: k * 1000 + 180 + jit[k], freq: E4 })), { startMs: 0, msPerBeat: 1000 });
+  assert.equal(e.ok, true); assert.equal(e.n, 10);
+  assert.ok(Math.abs(e.ms - 180) <= 5, `ms ${e.ms}`);
+  assert.ok(e.iqr < 60);
+  // атаки не той высоты не в счёт
+  const g = estimateLatency(ev, ev.map((x, k) => ({ tMs: k * 1000 + 180, freq: G3 })), { startMs: 0, msPerBeat: 1000 });
+  assert.deepEqual([g.ok, g.ms], [false, 0]);
+  const few = estimateLatency(ev.slice(0, 4), ev.slice(0, 4).map((x, k) => ({ tMs: k * 1000 + 180, freq: E4 })), { startMs: 0, msPerBeat: 1000 });
+  assert.equal(few.ok, false);
 });

@@ -195,6 +195,15 @@ test('шаг checkStrings и song.perform/ladder валидны', () => {
   assert.ok(validateLesson(lesson([{ ...song, perform: true, ladder: [30, 50] }]), c).length);
   assert.ok(validateLesson(lesson([{ ...song, perform: 'yes' }]), c).length);
 });
+test('song.concert: true|false и только вместе с perform', () => {
+  const song = { type: 'song', block: 'song', prompt: { id: 'Z1-p', text: 'Играй' }, song: [...songs.keys()][0] ?? 'x', level: 'green', repeats: 1 };
+  const lesson = (steps) => ({ id: 'Z1', planet: 'p', title: 't', kind: 'new', steps: [...steps, { type: 'finish', block: 'final', id: 'Z1-f', text: 'Конец' }] });
+  const c = { ...ctx, songs: new Set([song.song]) };
+  assert.deepEqual(validateLesson(lesson([{ ...song, perform: true, concert: true }]), c), []);
+  assert.deepEqual(validateLesson(lesson([{ ...song, perform: true, concert: false }]), c), []);
+  assert.ok(validateLesson(lesson([{ ...song, perform: true, concert: 'yes' }]), c).some(e => /concert/.test(e)));
+  assert.ok(validateLesson(lesson([{ ...song, concert: true }]), c).some(e => /concert/.test(e)));
+});
 test('этюд-песня проходит loadSong, timeline и orchestra (только щелчки)', () => {
   const s = loadSong(etude());
   const tl = timeline(s, 'green');
@@ -212,6 +221,8 @@ test('estimateSeconds: song с perform считает «Смотри» + реп�
   const perf = (tempo) => (4 + 4 * 3) * 60 / tempo; // 4 ноты → петля ×3, счёт один раз
   const want = look + look * 1.5 + perf(40) + perf(50) + perf(60) + 20;
   assert.ok(Math.abs(estimateSeconds(lesson, new Map([['e01', e]])) - want) < 1e-6);
+  const concert = { ...lesson, steps: [{ ...lesson.steps[0], concert: true }] }; // концерт: без «Смотри» и репетиции
+  assert.ok(Math.abs(estimateSeconds(concert, new Map([['e01', e]])) - (want - look * 2.5)) < 1e-6);
 });
 test('estimateSeconds: checkStrings — 40 с', () => {
   assert.equal(estimateSeconds({ id: 'Z1', steps: [{ type: 'checkStrings', block: 'warmup' }] }), 40);

@@ -172,7 +172,8 @@ test('parse: неверные типы новых полей → умолчан�
 test('recordTraining: максимумы, рекорд и копилка дней', () => {
   let r = recordTraining(emptyState(), 't01', { stars: 2, accuracy: 0.7, tempo: 50, dateISO: '2026-12-14' });
   assert.deepEqual(r.state.trainings.t01, { stars: 2, best: 0.7, tempo: 50, plays: 1, last: '2026-12-14' });
-  assert.equal(r.newRecord, true);
+  assert.equal(r.newRecord, false);                  // первая игра: сравнивать не с чем — рекорда нет
+  assert.equal(recordTraining(emptyState(), 't01', { stars: 1, accuracy: 0.2, tempo: 40, dateISO: '2026-12-14' }).newRecord, false);
   assert.deepEqual(r.state.days, ['2026-12-14']);
   r = recordTraining(r.state, 't01', { stars: 1, accuracy: 0.5, tempo: 60, dateISO: '2026-12-14' });
   assert.equal(r.newRecord, false);                  // хуже, а ступень не засчитана (1★)

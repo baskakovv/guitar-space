@@ -49,7 +49,7 @@ function cleanSongs(raw) {
 // ---- Тренировки ----
 export const TRAINING_CAPS = [[10, 'cap-green', 'Зелёная кепка'], [20, 'cap-turquoise', 'Бирюзовая кепка'], [30, 'cap-purple', 'Фиолетовая кепка'], [45, 'cap-rainbow', 'Радужная кепка']];
 
-/** Итог тренировки: звёзды, точность и ступень темпа (≥ 2★) — только максимумы; день — в копилку. */
+/** Итог тренировки: звёзды, точность и ступень темпа (≥ 2★) — только максимумы; день — в копилку. newRecord — лучше прошлого (не в первый раз). */
 export function recordTraining(s, id, { stars, accuracy, tempo, dateISO }) {
   const prev = s.trainings?.[id];
   const st = clampStars(stars);
@@ -64,7 +64,8 @@ export function recordTraining(s, id, { stars, accuracy, tempo, dateISO }) {
     last: dateISO,
   };
   const state = addDay({ ...s, trainings: { ...(s.trainings ?? {}), [id]: entry } }, dateISO);
-  return { state, newRecord: acc > prevBest || tempoUp };
+  // рекорд — только когда есть с чем сравнить: первая игра тренировки рекордом не считается
+  return { state, newRecord: (prev?.plays ?? 0) > 0 && (acc > prevBest || tempoUp) };
 }
 
 /** День в копилку (уникально, не убывает). */
