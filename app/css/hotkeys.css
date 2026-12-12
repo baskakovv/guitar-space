@@ -1,4 +1,6 @@
 /* Горячие клавиши: подписи на кнопках (только когда есть клавиатура: body.kbd) и окно со списком */
+/* позиционирование без специфичности: кнопки, которые уже absolute/fixed, остаются как есть */
+:where(body.kbd [data-hk]) { position: relative; }
 body.kbd [data-hk]::after {
   content: attr(data-hk); position: absolute; right: 8px; top: -12px; z-index: 5; pointer-events: none;
   min-width: 30px; height: 28px; padding: 0 7px; box-sizing: border-box; border-radius: 9px;
@@ -15,3 +17,10 @@ body.kbd [data-hk]::after {
 .hk-note { font-size: 22px; font-weight: 700; text-align: center; opacity: .85; }
 .hk-ok { align-self: center; min-height: 72px; min-width: 240px; font-size: 30px; }
 @media (max-height: 700px) { .hk-card { gap: 4px; padding: 10px 20px 12px; } .hk-row { font-size: 22px; } .hk-title { font-size: 26px; } }
+
+/* маленькие и квадратные кнопки: подпись внутри угла, чтобы не налезала на соседей и картинку */
+body.kbd .tempo-btn[data-hk]::after, body.kbd .pl-drum[data-hk]::after, body.kbd .pl-again[data-hk]::after, body.kbd .round[data-hk]::after, body.kbd .echo-pad[data-hk]::after {
+  top: 4px; right: 4px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 7px; border-width: 2px; font-size: 16px; line-height: 18px;
+}
+.hk-flash { position: fixed; z-index: 95; transform: translate(-50%, -100%); padding: 6px 14px; border-radius: 14px; background: #fffdf4; color: #1b1f4a; border: 3px solid #ffb21e; font: 800 24px/1.2 system-ui, sans-serif; pointer-events: none; white-space: nowrap; animation: hk-pop .15s ease-out; }
+@keyframes hk-pop { from { opacity: 0; transform: translate(-50%, -80%); } }

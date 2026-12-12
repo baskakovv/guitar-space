@@ -18,7 +18,8 @@
 .sg-chip.in { background: linear-gradient(180deg, #ffe27a, #ffb21e); color: #08112e; border-color: #fff; }
 .sg-ctl { flex: none; padding-left: 96px; /* место под аватар Аккордия в углу */ display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 14px; gap: 6px; }
-.sg-mode-btn[hidden] { display: none; }
+.sg-ctl .btn[hidden], .sg-mode-btn[hidden] { display: none; }
+.sg-ctl.has-result .pl-manual { display: none; } /* под итогом заметка про микрофон не должна налезать на «Дальше» */
 .sg-mode-btn.on, .sg-toggle.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); border-color: #fff; }
 .sg-go { min-width: 150px; }
 .sg-ctl { gap: 8px; }
@@ -98,3 +99,5 @@
 .my-lv-yellow.on { border-color: #ffd60a; box-shadow: 0 0 18px rgba(255, 214, 10, .5); background: rgba(255, 214, 10, .18); }
 .my-lv-red.on { border-color: #ff6b5e; box-shadow: 0 0 18px rgba(255, 107, 94, .5); background: rgba(255, 107, 94, .18); }
 .my-act.dim { opacity: .5; filter: grayscale(.5); }
+
+.sg-ctl.has-next { padding-right: 290px; } /* место под «Дальше» урока в правом нижнем углу */

@@ -60,6 +60,7 @@ export function albumScreen(el, params, app) {
     const trigger = document.activeElement;
     const close = () => { offEsc(); back.remove(); trigger?.focus?.(); };
     const offEsc = hotkeys.onEscape(() => close()); // Escape закрывает окно подтверждения
+    cleanup.push(offEsc); // уход с экрана при открытом окне не оставляет Escape-обработчик
     const no = h('button', { class: 'btn btn-ghost al-btn', onclick: close }, 'Не удалять');
     const yes = h('button', { class: 'btn btn-red al-btn', onclick: async () => {
       close();
@@ -106,7 +107,7 @@ export function albumScreen(el, params, app) {
   }
 
   el.append(
-    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом')),
+    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом')),
     h('div', { class: 'al' }, list, msg));
   load();
   cleanup.push(() => { alive = false; stopAudio(); });

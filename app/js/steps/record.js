@@ -80,6 +80,8 @@ export async function run(stage, step, app, ui) {
     player.stop(); release(); stopRecorder(); src.release();
   }
   ui.onCancel(cleanup);
+  // во время записи R/PageUp ничего не делает: «Ещё раз» из плеера не должен стереть запись случайным нажатием педали
+  ui.hotkeys?.bind({ again: () => recorder?.state === 'recording' || recorder?.state === 'paused' });
   // карточка объяснения: запись, таймер и проигрыватель встают на паузу; возобновление чуть позже, чтобы хвост голоса не записался
   ui.onExplain({
     pause() {

@@ -105,6 +105,7 @@ async function run(lessonId, opts, app, hooks) {
   let ctl = null;
   let dadTip = null;
   let ended = false;
+  let nextShownAt = 0;
 
   // ---------- каркас ----------
   const spans = blockSpans(steps);
@@ -183,7 +184,10 @@ async function run(lessonId, opts, app, hooks) {
     for (const b of [homeBtn, backBtn, againBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
   }
   // горячие клавиши: Enter — «Дальше», R — «Ещё раз» (шаг заново); шаги поверх этого привязывают свои кнопки через ui.hotkeys.bind
-  const offKeys = hotkeys.bind({ next: nextBtn, again: againBtn });
+  // Space/PageDown тоже «вперёд», когда у шага нет своей главной кнопки: урок можно пройти одной педалью. Нажатия в первые 350 мс после
+  // появления «Дальше» глотаем (ребёнок или дребезг не должен перескочить шаг), но считаем обработанными.
+  const forward = { el: nextBtn, run: () => { if (Date.now() - nextShownAt >= 350) nextBtn.click(); return true; } };
+  const offKeys = hotkeys.bind({ main: forward, next: forward, again: againBtn });
   hooks.stop = () => stopNavWatch();
   const stopNavWatch = () => { offKeys(); keptBg?.remove(); keptBg = null; globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
   function setLayout(mode) {
@@ -249,6 +253,7 @@ async function run(lessonId, opts, app, hooks) {
         return new Promise((resolve) => {
           nextBtn.textContent = label;
           nextBtn.hidden = false;
+          nextShownAt = Date.now();
           nextBtn.classList.remove('appear'); void nextBtn.offsetWidth; nextBtn.classList.add('appear');
           nextBtn.onclick = () => { nextBtn.hidden = true; nextBtn.onclick = null; resolve(); };
           c.onCancel(() => { nextBtn.hidden = true; nextBtn.onclick = null; });

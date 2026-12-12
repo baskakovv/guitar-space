@@ -70,7 +70,7 @@ export async function run(stage, step, app, ui) {
 
   // ---------- управление ----------
   let practice = 'song'; // song | wait | loop
-  let resultNext = null; // что делает «Дальше» на итоге: 'next' / 'solo' / null
+  let nextShown = false; // «Дальше» урока на экране (стоит в правом нижнем углу, на месте «Играть»)
   let loopSel = null;
   let running = false, stopReq = false;
   let playResolve = null;
@@ -82,10 +82,10 @@ export async function run(stage, step, app, ui) {
   const manual = createManual({ label: 'Получилось ✓', onClick: () => manualHit() });
   ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, manual.el, goBtn);
   // горячие клавиши и педаль: тот же обработчик, что у кнопки; пока идёт прогон, режимы и темп заблокированы (кнопки disabled), и клавиши молчат
-  ui.hotkeys.bind({
+  ui.hotkeys?.bind({
     main: goBtn, slower: tempoCtl.down, faster: tempoCtl.up, loop: loopBtn, wait: waitBtn, mode: modeBtn,
-    again: () => { if (!result.hidden) { closeResult('again'); return true; } if (!running) { onGo(); return true; } return false; }, // R: итог — «Ещё раз», пауза — сыграть снова, прогон — шаг заново
-    next: () => { if (!result.hidden && resultNext) { closeResult(resultNext); return true; } return false; }, // Enter на итоге: «Дальше» / «Сам»
+    // R/PageUp: пока ждём «Играть» — сыграть, иначе шаг заново (базовый «Ещё раз»); итог перекрывает это своим слоем
+    again: () => { if (playResolve && result.hidden) { onGo(); return true; } return false; },
   });
   if (!micOk(app) && !listenOnly) { manual.show(); manual.note(true); }
 
@@ -126,6 +126,14 @@ export async function run(stage, step, app, ui) {
     const overlay = !result.hidden;
     waitBtn.disabled = loopBtn.disabled = modeBtn.disabled = running || overlay;
     tempoCtl.setDisabled(running);
+    // под итогом кнопки внизу прячем: они закрыты карточкой или выключены, а слова на них мешают «Дальше»
+    // «Дальше» урока занимает правый нижний угол: «Играть» уступает ему место, а во время прогона уступают переключатели (они выключены)
+    const tight = overlay || (nextShown && running);
+    for (const b of [waitBtn, loopBtn]) b.hidden = tight;
+    modeBtn.hidden = tight || listenOnly;
+    goBtn.hidden = overlay || (nextShown && !running);
+    ctl.classList.toggle('has-result', overlay);
+    ctl.classList.toggle('has-next', nextShown && !overlay);
     goBtn.textContent = running ? '■ Стоп' : '▶ Играть';
     goBtn.classList.toggle('btn-gold', !running); goBtn.classList.toggle('btn-ghost', running);
   }
@@ -291,37 +299,49 @@ export async function run(stage, step, app, ui) {
     refreshCtl();
     return new Promise((r) => { resultRes = r; });
   }
-  function closeResult(v) { resultNext = null; result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
+  let offResultKeys = null;
+  function closeResult(v) { offResultKeys?.(); offResultKeys = null; result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
   const btn = (cls, label, v) => h('button', { class: `btn ${cls}`, onclick: () => closeResult(v) }, label);
+  // клавиши на итоге: PageDown/Space/Enter = «Дальше» (или «Сам»), R/PageUp = «Ещё раз»; привязаны к самим кнопкам карточки
+  function bindResultKeys(again, forward) {
+    offResultKeys?.();
+    offResultKeys = ui.hotkeys?.bind({ again, ...(forward ? { main: forward, next: forward } : {}) });
+  }
   function showResult(verdict, canNext) {
     const st = verdict.stars;
-    resultNext = canNext ? 'next' : null;
-    return showOverlay([
+    const again = btn('btn-ghost', '🔁 Ещё раз', 'again'), fwd = canNext ? btn('btn-gold', 'Дальше ▶', 'next') : null;
+    const p = showOverlay([
       h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= st ? '' : 'off' }, '⭐'))),
       h('div', { class: 'sg-pct' }, `${Math.round(verdict.accuracy * 100)}%`),
-      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), canNext ? btn('btn-gold', 'Дальше ▶', 'next') : null)]);
+      h('div', { class: 'sg-result-btns' }, again, fwd)]);
+    bindResultKeys(again, fwd);
+    return p;
   }
   // «Вместе» — тренировка: без звёзд, без рекорда; предлагаем сыграть самому
   function showTogetherDone() {
-    resultNext = 'solo';
-    return showOverlay([
+    const again = btn('btn-ghost', '🔁 Ещё раз', 'again'), fwd = btn('btn-gold', '🎸 Сам', 'solo');
+    const p = showOverlay([
       h('div', { class: 'sg-stars' }, '🔔'),
       h('div', { class: 'sg-pct' }, 'Теперь сам?'),
-      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), btn('btn-gold', '🎸 Сам', 'solo'))]);
+      h('div', { class: 'sg-result-btns' }, again, fwd)]);
+    bindResultKeys(again, fwd);
+    return p;
   }
   // «Сам» без микрофона: звёзд нет, объясняем и предлагаем ещё раз
   function showNoStars(more) {
-    return showOverlay([h('div', { class: 'sg-nomic' },
+    const again = btn('btn-ghost', '🔁 Ещё раз', 'again'), fwd = more ? btn('btn-gold', 'Дальше ▶', 'next') : null;
+    const p = showOverlay([h('div', { class: 'sg-nomic' },
       h('div', { class: 'sg-stars' }, '🎤'),
       h('div', { class: 'sg-pct sg-pct-sm' }, 'Звёзды появятся, когда включён микрофон'),
-      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), more ? btn('btn-gold', 'Дальше ▶', 'next') : null))]);
+      h('div', { class: 'sg-result-btns' }, again, fwd))]);
+    bindResultKeys(again, fwd);
+    return p;
   }
-  ui.onCancel(() => resultRes?.('stop'));
+  ui.onCancel(() => { offResultKeys?.(); resultRes?.('stop'); });
 
   // ---------- сценарий ----------
   let finishRes; const finished = new Promise((r) => { finishRes = r; });
-  let nextShown = false;
-  const showNext = () => { if (nextShown) return; nextShown = true; ui.setNext().then(() => { stopReq = true; finishRes('next'); }); };
+  const showNext = () => { if (nextShown) return; nextShown = true; refreshCtl(); ui.setNext().then(() => { stopReq = true; finishRes('next'); }); };
   const waitAction = () => {
     paintFinger(null);
     return Promise.race([new Promise((r) => { playResolve = r; }), finished]).then((v) => { playResolve = null; return v === 'next' ? 'finish' : v; });

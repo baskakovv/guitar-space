@@ -41,6 +41,7 @@ export function bindDevKeys(fakeMic, target = window) {
   const handler = (e) => {
     const tag = String(e.target?.tagName ?? '').toUpperCase();
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+    if (e.defaultPrevented) return;
     if (e.key >= '1' && e.key <= '6' && e.key.length === 1) { e.preventDefault?.(); fakeMic.emitString(Number(e.key)); }
     else if (e.key === ' ') { e.preventDefault?.(); fakeMic.emitClap(); }
   };

@@ -26,7 +26,7 @@ export async function run(stage, step, app, ui) {
   const count = h('div', { class: 'pulse-count' });
   const hintTxt = { step: 'Шагай на месте: левая, правая…', clap: 'Хлопай в такт или нажимай на сердце', tap: 'Нажимай на сердце в такт' }[action];
   const sub = h('div', { class: 'pulse-sub' }, hintTxt);
-  ui.hotkeys.bind({ slower: tempoCtl.down, faster: tempoCtl.up });
+  ui.hotkeys?.bind({ slower: tempoCtl.down, faster: tempoCtl.up });
   stage.append(h('div', { class: 'pl-host pulse-host' }, h('div', { class: 'pulse-stage' }, heart, count), sub), h('div', { class: 'pl-ctl' }, tempoCtl.el));
 
   let taps = [];

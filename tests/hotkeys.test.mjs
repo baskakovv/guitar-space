@@ -12,20 +12,22 @@ function setup({ explainOpen = false, hover = false } = {}) {
   doc.removeEventListener = (t, f) => { listeners[t] = (listeners[t] ?? []).filter((x) => x !== f); };
   doc.body.classList.has = doc.body.classList.has;
   let open = explainOpen;
-  const hk = createHotkeys({ doc, win: { matchMedia: () => ({ matches: hover }), getComputedStyle: () => ({ position: 'relative' }) }, isExplainOpen: () => open });
+  const clock = { t: 1000 };
+  const hk = createHotkeys({ now: () => clock.t, doc, win: { matchMedia: () => ({ matches: hover }), getComputedStyle: () => ({ position: 'relative' }) }, isExplainOpen: () => open });
   hk.install();
   const press = (code, extra = {}) => {
-    const ev = { code, key: code, target: { tagName: 'BODY' }, prevented: false, preventDefault() { this.prevented = true; }, ...extra };
+    if (!extra.fast) clock.t += 300; // обычные нажатия не попадают под защиту от дребезга
+    const ev = { code, key: code, target: { tagName: 'BODY' }, prevented: false, defaultPrevented: false, preventDefault() { this.prevented = true; this.defaultPrevented = true; }, ...extra };
     (listeners.keydown ?? []).forEach((f) => f(ev));
     return ev;
   };
   const release = (code) => { const ev = { code, prevented: false, preventDefault() { this.prevented = true; } }; (listeners.keyup ?? []).forEach((f) => f(ev)); return ev; };
-  return { hk, press, release, doc, setExplain: (v) => { open = v; }, listeners };
+  return { hk, press, release, clock, doc, setExplain: (v) => { open = v; }, listeners };
 }
 const btn = (name) => { const b = { name, clicks: 0, disabled: false, hidden: false, parentElement: null, dataset: {}, style: {}, tagName: 'BUTTON', click() { this.clicks++; } }; return b; };
 
 test('карта: клавиша → действие по event.code (раскладка не важна), педаль PageDown/PageUp, «?» и H — окно', () => {
-  const m = { Space: 'main', PageDown: 'main', KeyR: 'again', PageUp: 'again', Enter: 'next', ArrowLeft: 'slower', ArrowRight: 'faster', KeyL: 'loop', KeyW: 'wait', KeyS: 'mode', KeyM: 'metro', Slash: 'help', KeyH: 'help' };
+  const m = { Space: 'main', PageDown: 'main', KeyR: 'again', PageUp: 'again', Enter: 'next', ArrowLeft: 'slower', ArrowRight: 'faster', KeyL: 'loop', KeyW: 'wait', KeyS: 'mode', KeyM: 'metro', Slash: 'help', KeyH: 'help', KeyD: 'demo' };
   assert.deepEqual(KEYMAP, m);
   assert.equal(actionFor('KeyR'), 'again');
   assert.equal(actionFor('KeyQ'), null);
@@ -34,9 +36,9 @@ test('карта: клавиша → действие по event.code (раск�
 
 test('клавиша нажимает ту же кнопку; неизвестное и чужое — ничего', () => {
   const { hk, press } = setup();
-  const b = Object.fromEntries(['main', 'again', 'next', 'slower', 'faster', 'loop', 'wait', 'mode', 'metro'].map((n) => [n, btn(n)]));
+  const b = Object.fromEntries(['main', 'again', 'next', 'demo', 'slower', 'faster', 'loop', 'wait', 'mode', 'metro'].map((n) => [n, btn(n)]));
   hk.bind(b);
-  const codes = { main: ['Space', 'PageDown'], again: ['KeyR', 'PageUp'], next: ['Enter'], slower: ['ArrowLeft'], faster: ['ArrowRight'], loop: ['KeyL'], wait: ['KeyW'], mode: ['KeyS'], metro: ['KeyM'] };
+  const codes = { main: ['Space', 'PageDown'], again: ['KeyR', 'PageUp'], next: ['Enter'], demo: ['KeyD'], slower: ['ArrowLeft'], faster: ['ArrowRight'], loop: ['KeyL'], wait: ['KeyW'], mode: ['KeyS'], metro: ['KeyM'] };
   for (const [n, cs] of Object.entries(codes)) for (const c of cs) { const before = b[n].clicks; const ev = press(c); assert.equal(b[n].clicks, before + 1, `${c} → ${n}`); assert.equal(ev.prevented, true); }
   const ev = press('KeyQ'); assert.equal(ev.prevented, false);
 });
@@ -112,7 +114,7 @@ test('окно клавиш: «?» и H открывают, повтор зак�
   t.press('Slash');
   assert.equal(t.hk.helpOpen(), true);
   const overlay = t.doc.body.children.at(-1);
-  assert.match(textOf(overlay), /Играть \/ Стоп/); assert.match(textOf(overlay), /PageDown/);
+  assert.match(textOf(overlay), /Играть, Стоп, Дальше/); assert.match(textOf(overlay), /PageDown/);
   assert.ok(findAll(overlay, (e) => e.className?.includes('hk-ok')).length === 1);
   t.press('Space'); assert.equal(b.clicks, 0, 'под окном клавиша не работает');
   t.press('Escape'); assert.equal(t.hk.helpOpen(), false);
@@ -151,4 +153,78 @@ test('подпись клавиши только у верхней кнопки 
   assert.equal(up.dataset.hk, 'R'); assert.equal(low.dataset.hk, undefined);
   off();
   assert.equal(low.dataset.hk, 'R'); assert.equal(up.dataset.hk, undefined);
+});
+
+test('event.defaultPrevented: уже обработанное нажатие пропускаем', () => {
+  const t = setup(); const b = btn('b'); t.hk.bind({ main: b });
+  t.press('Space', { defaultPrevented: true });
+  assert.equal(b.clicks, 0);
+});
+
+test('кнопка вне документа и getComputedStyle даёт «»: падения нет, подпись ставится', () => {
+  fakeDom();
+  const doc = globalThis.document;
+  const hk = createHotkeys({ doc, win: { matchMedia: () => ({ matches: false }), getComputedStyle: () => '' } });
+  const b = btn('detached');
+  assert.doesNotThrow(() => hk.bind({ main: b }));
+  assert.equal(b.dataset.hk, 'Пробел');
+});
+
+test('дребезг: две нажатия Enter/PageDown за 250 мс — один шаг; через 250 мс снова работает', () => {
+  const t = setup(); const b = btn('n'); t.hk.bind({ next: b, main: b });
+  t.press('Enter'); const second = t.press('Enter', { fast: true });
+  assert.equal(b.clicks, 1); assert.equal(second.prevented, true, 'глотаем');
+  t.clock.t += 100; t.press('PageDown', { fast: true }); // другой код, но то же «вперёд» — своя защита по коду
+  t.clock.t += 300; t.press('Enter', { fast: true });
+  assert.equal(b.clicks, 3);
+});
+
+test('подпись: одна на кнопку (главное действие), нет подписи у функций, спрятанная кнопка без подписи, возвращается при показе', () => {
+  const t = setup();
+  const go = btn('go'), fn = () => true;
+  t.hk.bind({ next: go, main: go, again: fn });
+  assert.equal(go.dataset.hk, 'Пробел');
+  go.hidden = true; t.hk.refresh();
+  assert.equal(go.dataset.hk, undefined);
+  go.hidden = false; t.press('KeyQ');
+  assert.equal(go.dataset.hk, 'Пробел');
+  const off = t.hk.bind({ main: btn('x') }); off();
+  assert.equal(go.dataset.hk, 'Пробел');
+});
+
+test('{el, run}: спрятанный el пропускается, run=true глотает, слой ниже не вызывается', () => {
+  const t = setup();
+  const low = btn('low'), el = btn('el'); let ran = 0;
+  t.hk.bind({ next: low });
+  t.hk.bind({ next: { el, run: () => { ran++; return true; } } });
+  t.press('Enter'); assert.deepEqual([ran, low.clicks], [1, 0]);
+  el.hidden = true;
+  t.press('Enter'); assert.deepEqual([ran, low.clicks], [1, 1]);
+});
+
+test('L/W/S на выключенной (но видимой) кнопке: короткая подсказка «Сначала ■ Стоп», действие не выполняется', () => {
+  const t = setup();
+  const loop = btn('loop'); loop.disabled = true; loop.getBoundingClientRect = () => ({ left: 10, top: 500, width: 100 });
+  t.hk.bind({ loop });
+  const ev = t.press('KeyL');
+  assert.equal(loop.clicks, 0); assert.equal(ev.prevented, true);
+  assert.match(textOf(t.doc.body.children.at(-1)), /Сначала ■ Стоп/);
+  loop.hidden = true; // под итогом кнопки скрыты: подсказки нет
+  const before = t.doc.body.children.length;
+  t.press('KeyL'); assert.equal(t.doc.body.children.length, before);
+});
+
+test('не настоящая клавиша (IME, экранная клавиатура) не включает подсказки', () => {
+  const t = setup({ hover: false });
+  t.press('KeyQ', { key: 'Unidentified' }); t.press('KeyQ', { isComposing: true }); t.press('KeyQ', { keyCode: 229 });
+  assert.equal(t.doc.body.classList.has('kbd'), false);
+  t.press('KeyQ');
+  assert.equal(t.doc.body.classList.has('kbd'), true);
+});
+
+test('чужой элемент с tabindex или role=button в фокусе: Enter/Space не перехватываются', () => {
+  const t = setup(); const b = btn('b'); t.hk.bind({ next: b });
+  const foreign = { tagName: 'DIV', closest: () => foreign };
+  const ev = t.press('Enter', { target: foreign });
+  assert.equal(b.clicks, 0); assert.equal(ev.prevented, false);
 });

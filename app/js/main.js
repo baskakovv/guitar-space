@@ -20,6 +20,7 @@ import { registerAlbum } from './ui/album.js';
 import { registerSongs } from './ui/songs.js';
 import { registerSoundcheck } from './ui/soundcheck.js';
 import { explain } from './ui/explain.js';
+import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
 
 const params = new URLSearchParams(location.search);
@@ -49,6 +50,7 @@ async function boot() {
   const mic = dev ? createFakeMic() : createMic(ctx, {
     reference: master.ref, playlog, headphones: () => store.get().settings.headphones === true,
   });
+  hotkeys.install(); // раньше fake-mic: клавиша, занятая кнопкой, не должна ещё и «хлопать»
   if (dev) bindDevKeys(mic, window);
 
   const applyVolume = () => {

@@ -219,3 +219,16 @@ test('akkordiy: в реплике подчёркнуто только перво
   assert.deepEqual(asked, ['struna']);
   akk.clear(); await p; delete globalThis.document;
 });
+
+test('explain.js: Enter закрывает карточку («Понятно» с клавиатуры или педали), а глобальные клавиши под ней молчат', async () => {
+  const dom = fakeDom();
+  const app = { mic: { mute() {}, unmute() {} }, voice: { stop() {}, say: () => Promise.resolve() }, akkordiy: { pose() {}, clear() {} }, explainHooks: { pause() {}, resume() {} } };
+  const { isExplainOpen } = await import('../app/js/ui/explain.js');
+  const done = explain({ id: 'grif', short: 'Гриф', explain: 'Гриф — ручка.' }, { app });
+  assert.equal(isExplainOpen(), true);
+  let prevented = false;
+  dom.docL.keydown.forEach((f) => f({ key: 'Enter', code: 'Enter', preventDefault() { prevented = true; } }));
+  await done;
+  assert.equal(isExplainOpen(), false);
+  assert.equal(prevented, true);
+});
