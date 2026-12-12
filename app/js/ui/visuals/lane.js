@@ -77,7 +77,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     if (!compact && k < nBars) world.append(s('text', { class: 'lane-barnum', x: px(b) + 10, y: 24, text: `такт ${firstBarNo + k}` }));
   }
 
-  const noteEls = [];
+  const noteEls = [], sylEls = [];
   const label = (sf, midi) => {
     const { string, fret } = parseSF(sf);
     switch (labels) {
@@ -114,7 +114,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
       }
       g.append(pos);
     });
-    if (syllables) g.append(s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }));
+    if (syllables) { const t = s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }); g.append(t); sylEls.push({ t, beat: e.beat }); }
     world.append(g);
     noteEls.push(g);
   });
@@ -150,6 +150,10 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     beatNow = b;
     if (!fit) setWorld(b);
     applyStates(b);
+    if (!fit) for (const y of sylEls) { // слог у левого края гаснет целиком, а не обрезается до палочки
+      const sx = NOW_X + (y.beat - b) * ppb, o = Math.max(0, Math.min(1, (sx - CLIP_X - 14) / 30));
+      if (o !== y.o) { y.o = o; y.t.setAttribute('opacity', o); }
+    }
     if (!fit) {
       const bi = Math.floor(b);
       if (bi !== lastBeatInt && b >= 0) {
