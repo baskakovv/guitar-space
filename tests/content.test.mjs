@@ -8,7 +8,7 @@ const read = p => JSON.parse(readFileSync(p, 'utf8'));
 const listJson = d => existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.json')) : [];
 
 // Ещё не написанные уроки; список сокращается по мере задач 13–14.
-const TODO_LESSONS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9', 'Z10'];
+const TODO_LESSONS = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9', 'Z10'];
 
 const songFiles = listJson('app/content/songs');
 const songs = new Map(songFiles.map(f => { const j = read(`app/content/songs/${f}`); return [j.id, loadSong(j)]; }));
