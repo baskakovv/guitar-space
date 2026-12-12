@@ -16,7 +16,7 @@ test('плохой урок: все ошибки названы', () => {
 });
 test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
 test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
-test('константы схемы', () => { assert.equal(STEP_TYPES.length, 14); assert.equal(BLOCKS[5], 'final'); });
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 15); assert.equal(BLOCKS[5], 'final'); });
 test('ссылки на песни и спрайты проверяются по ctx', () => {
   const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
   assert.match(e, /спрайт «crew\/boy_wave» не найден/);

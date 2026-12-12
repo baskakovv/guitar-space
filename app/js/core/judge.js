@@ -5,7 +5,7 @@ import { kidPlayed } from './match.js';
 export const WINDOW_MS = 180;
 
 export function judgeSong(events, onsets, opts) {
-  const { msPerBeat, startMs, windowMs = WINDOW_MS, latencyMs = 0, toleranceCents = 60 } = opts;
+  const { msPerBeat, startMs, windowMs = WINDOW_MS, latencyMs = 0, toleranceCents = 60, strict = false } = opts;
   const used = new Array(onsets.length).fill(false);
   const errors = [];
   const results = events.map((ev, k) => {
@@ -27,9 +27,15 @@ export function judgeSong(events, onsets, opts) {
   const n = results.length;
   const hits = results.filter(r => r === 'hit').length;
   const wrong = results.filter(r => r === 'wrong').length;
-  const accuracy = n ? (hits + 0.5 * wrong) / n : 0;
-  const stars = starsForAccuracy(accuracy);
-  return { results, errors, accuracy, stars };
+  if (!strict) {
+    const accuracy = n ? (hits + 0.5 * wrong) / n : 0;
+    return { results, errors, accuracy, stars: starsForAccuracy(accuracy) };
+  }
+  // строго: не та нота — 0; лишние атаки (ни с одной нотой не сопоставлены) сверх ceil(0,25·n) — промахи в знаменателе
+  const extra = used.filter(u => !u).length;
+  const extraOver = Math.max(0, extra - Math.ceil(0.25 * n));
+  const accuracy = n ? hits / (n + extraOver) : 0;
+  return { results, errors, accuracy, stars: starsForAccuracy(accuracy), extra };
 }
 
 /** Звёзды за песню из точности: ≥ 0,85 — три, ≥ 0,6 — две, иначе одна (ноля не бывает). Единственное место порогов. */

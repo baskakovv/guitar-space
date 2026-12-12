@@ -14,7 +14,9 @@ export function emptyState() {
     rewards: [],
     current: null,
     songs: {},
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null },
+    trainings: {},
+    stringsCheckedDay: null,
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null },
   };
 }
 
@@ -40,6 +42,88 @@ function cleanSongs(raw) {
       e[l] = { accuracy, tempo: r.tempo, stars: songStars(accuracy) };
     }
     if (Object.keys(e).length) out[id] = e;
+  }
+  return out;
+}
+
+// ---- Тренировки ----
+export const TRAINING_CAPS = [[10, 'cap-green', 'Зелёная кепка'], [20, 'cap-turquoise', 'Бирюзовая кепка'], [30, 'cap-purple', 'Фиолетовая кепка'], [45, 'cap-rainbow', 'Радужная кепка']];
+
+/** Итог тренировки: звёзды, точность и ступень темпа (≥ 2★) — только максимумы; день — в копилку. */
+export function recordTraining(s, id, { stars, accuracy, tempo, dateISO }) {
+  const prev = s.trainings?.[id];
+  const st = clampStars(stars);
+  const acc = Math.min(1, Math.max(0, Number(accuracy) || 0));
+  const prevBest = prev?.best ?? 0, prevTempo = prev?.tempo ?? 0;
+  const tempoUp = st >= 2 && isNum(tempo) && tempo > prevTempo;
+  const entry = {
+    stars: Math.max(prev?.stars ?? 0, st),
+    best: Math.max(prevBest, acc),
+    tempo: tempoUp ? tempo : prevTempo,
+    plays: (prev?.plays ?? 0) + 1,
+    last: dateISO,
+  };
+  const state = addDay({ ...s, trainings: { ...(s.trainings ?? {}), [id]: entry } }, dateISO);
+  return { state, newRecord: acc > prevBest || tempoUp };
+}
+
+/** День в копилку (уникально, не убывает). */
+export function addDay(s, dateISO) {
+  return s.days.includes(dateISO) ? s : { ...s, days: [...s.days, dateISO] };
+}
+export const daysWithGuitar = (s) => s.days.length;
+export const trainingStars = (s) => Object.values(s.trainings ?? {}).reduce((sum, t) => sum + (t.stars || 0), 0);
+
+/** Кепки за звёзды тренировок: дописывает в rewards заработанные и ещё не выданные. */
+export function grantTrainingCaps(s) {
+  const total = trainingStars(s);
+  const granted = [];
+  const rewards = [...s.rewards];
+  for (const [need, id, label] of TRAINING_CAPS) {
+    if (total >= need && !rewards.includes(id)) { rewards.push(id); granted.push({ id, label }); }
+  }
+  return { state: granted.length ? { ...s, rewards } : s, granted };
+}
+
+export function isTrainingOpen(s, training) {
+  return training.unlockAfter == null || Boolean(s.done[training.unlockAfter]) || Boolean(s.settings.unlockAll);
+}
+
+function hashStr(str) { // FNV-1a: устойчивый порядок «случайных» на день
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+/**
+ * До трёх тренировок дня: меньше звёзд → давно не игранные (никогда — первыми) → хеш даты и id.
+ * Сыгранные сегодня остаются в наборе первыми, чтобы набор не менялся после игры.
+ */
+export function trainingOfDay(s, trainings, dateISO) {
+  const rank = (t) => {
+    const r = s.trainings?.[t.id];
+    return { today: r?.last === dateISO ? 0 : 1, stars: r?.stars ?? 0, last: r?.last ?? '', h: hashStr(dateISO + t.id) };
+  };
+  return trainings.filter((t) => isTrainingOpen(s, t))
+    .map((t) => ({ id: t.id, k: rank(t) }))
+    .sort((a, b) => a.k.today - b.k.today || a.k.stars - b.k.stars || (a.k.last < b.k.last ? -1 : a.k.last > b.k.last ? 1 : 0) || a.k.h - b.k.h)
+    .slice(0, 3).map((x) => x.id);
+}
+
+export const markStringsChecked = (s, dateISO) => ({ ...s, stringsCheckedDay: dateISO });
+export const stringsCheckedToday = (s, dateISO) => s.stringsCheckedDay === dateISO;
+
+function cleanTrainings(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [id, r] of Object.entries(raw)) {
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype' || !isObj(r)) continue;
+    out[id] = {
+      stars: clampStars(r.stars),
+      best: isNum(r.best) ? Math.min(1, Math.max(0, r.best)) : 0,
+      tempo: isNum(r.tempo) && r.tempo > 0 ? r.tempo : 0,
+      plays: isNum(r.plays) && r.plays >= 1 ? Math.floor(r.plays) : 1,
+      last: typeof r.last === 'string' && DAY.test(r.last) ? r.last : '',
+    };
   }
   return out;
 }
@@ -143,6 +227,8 @@ function normalize(o) {
     rewards: Array.isArray(o.rewards) ? o.rewards.filter((r) => typeof r === 'string') : [],
     current: c,
     songs: cleanSongs(o.songs),
+    trainings: cleanTrainings(o.trainings),
+    stringsCheckedDay: typeof o.stringsCheckedDay === 'string' && DAY.test(o.stringsCheckedDay) ? o.stringsCheckedDay : null,
     settings: {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
       latencyMs: isNum(st.latencyMs) ? Math.min(300, Math.max(0, st.latencyMs)) : e.settings.latencyMs, // как у степпера папы: 0–300 мс
@@ -154,6 +240,7 @@ function normalize(o) {
       orchestraSolo: st.orchestraSolo === true, // «Сам» под оркестр (по умолчанию тихий метроном)
       headphones: st.headphones === true, // играем в наушниках: эхоподавление и его гейты выключены
       aec: cleanAec(st.aec), // итог последней проверки звука
+      measuredLatencyMs: isNum(st.measuredLatencyMs) && st.measuredLatencyMs >= 0 && st.measuredLatencyMs <= 1000 ? st.measuredLatencyMs : null, // измеренная задержка микрофона
     },
   };
 }

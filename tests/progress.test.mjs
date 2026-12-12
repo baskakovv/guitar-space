@@ -62,7 +62,7 @@ test('parse приводит поля неверного типа к безоп�
   }));
   assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
   assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
-  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null });
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null });
   assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
 });
 test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
@@ -141,4 +141,102 @@ test('M12: unlockAll открывает любой id, даже неизвест
   const s = { ...emptyState(), settings: { ...emptyState().settings, unlockAll: true } };
   assert.ok(isUnlocked(s, 'NOPE', order));
   assert.ok(!isUnlocked(emptyState(), 'NOPE', order));
+});
+
+// ---- тренировки (план 2026-12-13) ----
+import {
+  recordTraining, addDay, daysWithGuitar, trainingStars, TRAINING_CAPS, grantTrainingCaps,
+  isTrainingOpen, trainingOfDay, markStringsChecked, stringsCheckedToday,
+} from '../app/js/store/progress.js';
+
+test('Review Focus 5: старый JSON без новых полей — значения по умолчанию, звёзды на месте', () => {
+  const old = emptyState(); delete old.trainings; delete old.stringsCheckedDay; delete old.settings.measuredLatencyMs;
+  old.done = { K1: { stars: 3, first: '2026-12-01', last: '2026-12-01', times: 1 } };
+  const s = parse(JSON.stringify(old));
+  assert.deepEqual(s.trainings, {});
+  assert.equal(s.stringsCheckedDay, null);
+  assert.equal(s.settings.measuredLatencyMs, null);
+  assert.equal(s.done.K1.stars, 3);
+  assert.equal(emptyState().settings.measuredLatencyMs, null);
+});
+test('parse: неверные типы новых полей → умолчания', () => {
+  const bad = { ...emptyState(), trainings: [1], stringsCheckedDay: 5 };
+  bad.settings = { ...bad.settings, measuredLatencyMs: 'x' };
+  const s = parse(JSON.stringify(bad));
+  assert.deepEqual(s.trainings, {}); assert.equal(s.stringsCheckedDay, null); assert.equal(s.settings.measuredLatencyMs, null);
+  const ok = parse(JSON.stringify({ ...emptyState(), trainings: { t01: { stars: 2, best: 0.7, tempo: 50, plays: 3, last: '2026-12-14' }, bad: 5 }, stringsCheckedDay: '2026-12-14' }));
+  assert.deepEqual(ok.trainings, { t01: { stars: 2, best: 0.7, tempo: 50, plays: 3, last: '2026-12-14' } });
+  assert.equal(ok.stringsCheckedDay, '2026-12-14');
+  assert.equal(parse(JSON.stringify({ ...emptyState(), settings: { ...emptyState().settings, measuredLatencyMs: 140 } })).settings.measuredLatencyMs, 140);
+});
+test('recordTraining: максимумы, рекорд и копилка дней', () => {
+  let r = recordTraining(emptyState(), 't01', { stars: 2, accuracy: 0.7, tempo: 50, dateISO: '2026-12-14' });
+  assert.deepEqual(r.state.trainings.t01, { stars: 2, best: 0.7, tempo: 50, plays: 1, last: '2026-12-14' });
+  assert.equal(r.newRecord, true);
+  assert.deepEqual(r.state.days, ['2026-12-14']);
+  r = recordTraining(r.state, 't01', { stars: 1, accuracy: 0.5, tempo: 60, dateISO: '2026-12-14' });
+  assert.equal(r.newRecord, false);                  // хуже, а ступень не засчитана (1★)
+  assert.deepEqual(r.state.trainings.t01, { stars: 2, best: 0.7, tempo: 50, plays: 2, last: '2026-12-14' });
+  assert.deepEqual(r.state.days, ['2026-12-14']);
+  r = recordTraining(r.state, 't01', { stars: 2, accuracy: 0.6, tempo: 60, dateISO: '2026-12-15' });
+  assert.equal(r.newRecord, true);                   // новая ступень темпа
+  assert.equal(r.state.trainings.t01.tempo, 60);
+  assert.equal(r.state.trainings.t01.best, 0.7);
+  r = recordTraining(r.state, 't01', { stars: 3, accuracy: 0.9, tempo: 60, dateISO: '2026-12-16' });
+  assert.equal(r.newRecord, true);
+  assert.equal(r.state.trainings.t01.stars, 3);
+  assert.equal(daysWithGuitar(r.state), 3);
+  assert.deepEqual(addDay(r.state, '2026-12-16').days, r.state.days);
+  assert.equal(addDay(r.state, '2026-12-17').days.length, 4);
+});
+test('кепки за звёзды тренировок: 9 → нет, 10 → зелёная, 45 → все четыре, без повторов', () => {
+  const withStars = (n) => { const t = {}; for (let i = 0; i * 3 < n; i++) t[`t${i}`] = { stars: Math.min(3, n - i * 3), best: 0, tempo: 0, plays: 1, last: '' }; return { ...emptyState(), trainings: t }; };
+  assert.equal(trainingStars(withStars(9)), 9);
+  assert.deepEqual(grantTrainingCaps(withStars(9)).granted, []);
+  const g10 = grantTrainingCaps(withStars(10));
+  assert.deepEqual(g10.granted, [{ id: 'cap-green', label: 'Зелёная кепка' }]);
+  assert.ok(g10.state.rewards.includes('cap-green'));
+  assert.deepEqual(grantTrainingCaps(g10.state).granted, []);
+  const g45 = grantTrainingCaps(withStars(45));
+  assert.deepEqual(g45.granted.map(c => c.id), TRAINING_CAPS.map(c => c[1]));
+  assert.equal(TRAINING_CAPS.length, 4);
+  assert.deepEqual(grantTrainingCaps(g10.state).granted, []);
+  assert.deepEqual(grantTrainingCaps({ ...withStars(20), rewards: ['cap-green'] }).granted.map(c => c.id), ['cap-turquoise']);
+});
+test('isTrainingOpen и trainingOfDay', () => {
+  const T = (id, unlockAfter = null) => ({ id, unlockAfter });
+  const ts = [T('t01'), T('t02', 'K1'), T('t03', 'K2'), T('t04'), T('t05'), T('t06')];
+  let s = completeLesson(emptyState(), 'K1', 2, '2026-12-14');
+  assert.equal(isTrainingOpen(s, ts[0]), true);
+  assert.equal(isTrainingOpen(s, ts[1]), true);
+  assert.equal(isTrainingOpen(s, ts[2]), false);
+  assert.equal(isTrainingOpen({ ...s, settings: { ...s.settings, unlockAll: true } }, ts[2]), true);
+  const a = trainingOfDay(s, ts, '2026-12-20');
+  assert.deepEqual(a, trainingOfDay(s, ts, '2026-12-20'));
+  assert.equal(a.length, 3);
+  assert.ok(!a.includes('t03'));
+  assert.ok(a.every(id => ['t01', 't02', 't04', 't05', 't06'].includes(id)));
+  assert.equal(trainingOfDay(s, [T('t01'), T('t02')], '2026-12-20').length, 2);
+  // меньше звёзд — раньше; давно игранные — раньше недавних
+  const s2 = { ...s, trainings: {
+    t01: { stars: 3, best: 1, tempo: 60, plays: 1, last: '2026-12-10' },
+    t02: { stars: 1, best: 0.3, tempo: 0, plays: 1, last: '2026-12-12' },
+    t04: { stars: 1, best: 0.3, tempo: 0, plays: 1, last: '2026-12-10' },
+    t05: { stars: 2, best: 0.7, tempo: 40, plays: 1, last: '2026-12-01' },
+  } };
+  assert.deepEqual(trainingOfDay(s2, ts, '2026-12-20'), ['t06', 't04', 't02']);
+});
+test('trainingOfDay: набор остаётся тем же весь день, даже после игры', () => {
+  const ts = ['t01', 't02', 't03', 't04', 't05', 't06'].map(id => ({ id, unlockAfter: null }));
+  const s = emptyState();
+  const before = trainingOfDay(s, ts, '2026-12-20');
+  const played = recordTraining(s, before[0], { stars: 3, accuracy: 0.9, tempo: 60, dateISO: '2026-12-20' }).state;
+  assert.deepEqual([...trainingOfDay(played, ts, '2026-12-20')].sort(), [...before].sort());
+});
+test('проверка струн: раз в день', () => {
+  let s = emptyState();
+  assert.equal(stringsCheckedToday(s, '2026-12-14'), false);
+  s = markStringsChecked(s, '2026-12-14');
+  assert.equal(stringsCheckedToday(s, '2026-12-14'), true);
+  assert.equal(stringsCheckedToday(s, '2026-12-15'), false);
 });

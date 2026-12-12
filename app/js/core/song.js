@@ -10,7 +10,16 @@ const barBeats = bar => bar.reduce((s, n) => s + n.d, 0);
 export function loadSong(json) {
   const song = json;
   const need = song.meter[0];
-  for (const level of LEVELS) {
+  const etude = song.kind === 'etude';
+  if (song.kind !== undefined && !etude) throw new Error(`Песня ${song.id}: неизвестный kind «${song.kind}»`);
+  let levels = LEVELS;
+  if (etude) { // этюд: один или три уровня, оркестра нет — звучат только щелчки
+    levels = LEVELS.filter(l => song.bars?.[l] !== undefined);
+    if (levels.length !== 1 && levels.length !== 3) throw new Error(`Этюд ${song.id}: нужен один или три уровня, а не ${levels.length}`);
+    const acc = song.accompaniment ?? {};
+    if (acc.melody || acc.bass || (acc.pad && acc.pad.length) || acc.melodyShift) throw new Error(`Этюд ${song.id}: аккомпанемент должен быть пустым (только щелчки)`);
+  }
+  for (const level of levels) {
     const bars = song.bars?.[level];
     if (!Array.isArray(bars)) throw new Error(`Песня ${song.id}, уровень ${level}: нет тактов`);
     bars.forEach((bar, i) => {

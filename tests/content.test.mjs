@@ -151,3 +151,68 @@ test('струны не называются «верх/низ»; нет «в»/
     for (const s of strings(data)) assert.ok(!re.test(s), `${f}: «${s}»`);
   for (const { f, data } of lessons) assert.ok(!/"labels":\s*"(vn|fret)"/.test(JSON.stringify(data)), `${f}: labels vn/fret`);
 });
+
+// ---- тренировки, checkStrings, perform, этюды (план 2026-12-13) ----
+import { validateTrainings } from '../app/js/core/lesson.js';
+import { timeline, orchestra } from '../app/js/core/song.js';
+
+const sayStep = (id, block = 'new') => ({ type: 'say', block, id, text: 'Привет!' });
+const goodTraining = (n = '01') => ({
+  id: `t${n}`, title: 'Разминка басов', icon: '🎸', unlockAfter: null, minutes: 2,
+  steps: [{ type: 'checkStrings', block: 'warmup' }, sayStep(`t${n}-a`)],
+});
+const etude = (kind = 'etude') => ({
+  id: 'e01', title: 'Этюд', kind, meter: [4, 4], key: 'C', tempo: { green: 60, yellow: 70, red: 80 },
+  accompaniment: { melody: null, melodyShift: 0, bass: false, pad: null },
+  bars: { green: [[{ sf: '6-0', d: 1 }, { sf: '6-0', d: 1 }, { sf: '5-0', d: 1 }, { sf: '5-0', d: 1 }]] },
+  form: [0],
+});
+
+test('validateTrainings: хороший пример', () => {
+  assert.deepEqual(validateTrainings({ trainings: [goodTraining('01'), goodTraining('02')] }, ctx), []);
+});
+test('validateTrainings: плохие примеры', () => {
+  const bad = (patch) => validateTrainings({ trainings: [{ ...goodTraining(), ...patch }] }, ctx);
+  assert.ok(bad({ id: 'x1' }).length);
+  assert.ok(bad({ title: 'я'.repeat(33) }).length);
+  assert.ok(bad({ icon: '' }).length);
+  assert.ok(bad({ unlockAfter: 5 }).length);
+  assert.ok(bad({ minutes: 4 }).length);
+  assert.ok(bad({ minutes: 0 }).length);
+  assert.ok(bad({ steps: [] }).length);
+  assert.ok(bad({ steps: [{ type: 'finish', block: 'final' }] }).length, 'finish запрещён');
+  assert.ok(bad({ steps: [{ type: 'nope', block: 'new' }] }).length);
+  assert.ok(bad({ steps: [sayStep('zz-a')] }).length, 'реплика должна начинаться с id тренировки');
+  assert.ok(validateTrainings({ trainings: [goodTraining(), goodTraining()] }, ctx).some(e => /повтор/.test(e)));
+  assert.ok(validateTrainings({}, ctx).length);
+});
+test('шаг checkStrings и song.perform/ladder валидны', () => {
+  const song = { type: 'song', block: 'song', prompt: { id: 'Z1-p', text: 'Играй' }, song: [...songs.keys()][0] ?? 'x', level: 'green', repeats: 1 };
+  const lesson = (steps) => ({ id: 'Z1', planet: 'p', title: 't', kind: 'new', steps: [...steps, { type: 'finish', block: 'final', id: 'Z1-f', text: 'Конец' }] });
+  const c = { ...ctx, songs: new Set([song.song]) };
+  assert.deepEqual(validateLesson(lesson([{ type: 'checkStrings', block: 'warmup' }, { ...song, perform: true, ladder: [40, 50, 60] }]), c), []);
+  assert.ok(validateLesson(lesson([{ ...song, perform: true, ladder: [60, 50] }]), c).length);
+  assert.ok(validateLesson(lesson([{ ...song, perform: true, ladder: [30, 50] }]), c).length);
+  assert.ok(validateLesson(lesson([{ ...song, perform: 'yes' }]), c).length);
+});
+test('этюд-песня проходит loadSong, timeline и orchestra (только щелчки)', () => {
+  const s = loadSong(etude());
+  const tl = timeline(s, 'green');
+  assert.equal(tl.events.length, 4);
+  assert.ok(orchestra(s, 'green').every(e => e.voice === 'click'));
+  assert.throws(() => loadSong({ ...etude(), accompaniment: { melody: 'green', bass: true, pad: null } }), /этюд/i);
+  assert.throws(() => loadSong({ ...etude('bogus') }));
+  const two = etude(); two.bars.yellow = two.bars.green;
+  assert.throws(() => loadSong(two), /уровн/);
+});
+test('estimateSeconds: song с perform считает «Смотри» + репетицию + ступени + 20 с', () => {
+  const e = loadSong(etude());
+  const lesson = { id: 'Z1', steps: [{ type: 'song', block: 'song', song: 'e01', level: 'green', repeats: 1, perform: true, ladder: [40, 50, 60] }] };
+  const look = 8 * 60 / 60;                       // «Смотри» на цели: 4 доли счёта + 4 доли нот при 60
+  const perf = (tempo) => (4 + 4 * 3) * 60 / tempo; // 4 ноты → петля ×3, счёт один раз
+  const want = look + look * 1.5 + perf(40) + perf(50) + perf(60) + 20;
+  assert.ok(Math.abs(estimateSeconds(lesson, new Map([['e01', e]])) - want) < 1e-6);
+});
+test('estimateSeconds: checkStrings — 40 с', () => {
+  assert.equal(estimateSeconds({ id: 'Z1', steps: [{ type: 'checkStrings', block: 'warmup' }] }), 40);
+});

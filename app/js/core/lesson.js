@@ -2,9 +2,10 @@
 import { timeline } from './song.js';
 import { parseSF } from './notes.js';
 import { quizAsks, quizItemError } from './quiz-logic.js';
+import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'finish'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
 const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
@@ -102,18 +103,9 @@ function fingerError(f, targets) {
   return miss === undefined ? null : `finger-карта: для струны ${miss} нет пальца`;
 }
 
-export function validateLesson(lesson, ctx = {}) {
+/** Проверка шагов (урока или тренировки); `prefix` — id урока/тренировки, с него начинаются id реплик. */
+function validateSteps(steps, prefix, ctx, { allowFinish }) {
   const errors = [];
-  const L = lesson?.id ?? '?';
-  const top = m => errors.push(`Урок ${L}: ${m}`);
-  if (!lesson || typeof lesson !== 'object') return ['Урок: не объект'];
-  if (!/^[A-Z]\d+$/.test(lesson.id ?? '')) top('id урока должен выглядеть как K1 или Z10');
-  if (!isStr(lesson.planet)) top('нет planet');
-  if (!isStr(lesson.title)) top('нет title');
-  if (!['new', 'review', 'game'].includes(lesson.kind)) top('kind должен быть new|review|game');
-  if (!Array.isArray(lesson.steps) || lesson.steps.length === 0) { top('нет шагов'); return errors; }
-
-  const steps = lesson.steps;
   let lastBlock = -1;
   let ordered = true;
   steps.forEach((s, i) => {
@@ -128,11 +120,12 @@ export function validateLesson(lesson, ctx = {}) {
       lastBlock = Math.max(lastBlock, b);
     }
     if (s.dad !== undefined && !isStr(s.dad)) err('dad должен быть строкой');
-    if (s.type === 'finish' && i !== steps.length - 1) err('finish должен быть последним');
+    if (s.type === 'finish' && !allowFinish) err('finish в тренировке не нужен');
+    else if (s.type === 'finish' && i !== steps.length - 1) err('finish должен быть последним');
 
     const line = (obj, label) => {
       if (!obj || !isStr(obj.id) || !isStr(obj.text)) return err(`${label}: нужна реплика с id и text`);
-      if (!obj.id.startsWith(`${lesson.id}-`)) err(`id реплики «${obj.id}» должен начинаться с «${lesson.id}-»`);
+      if (!obj.id.startsWith(`${prefix}-`)) err(`id реплики «${obj.id}» должен начинаться с «${prefix}-»`);
       if (obj.text.length > MAX_LINE) err(`реплика ${obj.id} длиннее ${MAX_LINE} символов (${obj.text.length})`);
       if (obj.tts !== undefined && !isStr(obj.tts)) err(`реплика ${obj.id}: tts должен быть строкой`);
     };
@@ -211,6 +204,11 @@ export function validateLesson(lesson, ctx = {}) {
         if (!['green', 'yellow', 'red'].includes(s.level)) err('level должен быть green|yellow|red');
         if (!(isInt(s.repeats) && s.repeats > 0)) err('repeats должно быть > 0');
         if (s.bars !== undefined && !(Array.isArray(s.bars) && s.bars.length === 2 && s.bars.every(isInt) && s.bars[0] <= s.bars[1])) err('bars: [from,to]');
+        if (s.perform !== undefined && typeof s.perform !== 'boolean') err('perform должен быть true|false');
+        if (s.ladder !== undefined && !(Array.isArray(s.ladder) && s.ladder.length > 0 && s.ladder.every(v => isInt(v) && v >= LADDER_MIN) && s.ladder.every((v, k, a) => k === 0 || v > a[k - 1]))) err(`ladder: темпы по возрастанию, каждый ≥ ${LADDER_MIN}`);
+        break;
+      case 'checkStrings':
+        if (s.prompt !== undefined) line(s.prompt, 'prompt');
         break;
       case 'melt':
         line(s.prompt, 'prompt');
@@ -225,6 +223,22 @@ export function validateLesson(lesson, ctx = {}) {
         break;
     }
   });
+  return errors;
+}
+
+export function validateLesson(lesson, ctx = {}) {
+  const errors = [];
+  const L = lesson?.id ?? '?';
+  const top = m => errors.push(`Урок ${L}: ${m}`);
+  if (!lesson || typeof lesson !== 'object') return ['Урок: не объект'];
+  if (!/^[A-Z]\d+$/.test(lesson.id ?? '')) top('id урока должен выглядеть как K1 или Z10');
+  if (!isStr(lesson.planet)) top('нет planet');
+  if (!isStr(lesson.title)) top('нет title');
+  if (!['new', 'review', 'game'].includes(lesson.kind)) top('kind должен быть new|review|game');
+  if (!Array.isArray(lesson.steps) || lesson.steps.length === 0) { top('нет шагов'); return errors; }
+
+  const steps = lesson.steps;
+  errors.push(...validateSteps(steps, lesson.id, ctx, { allowFinish: true }));
   if (steps.filter(s => s?.type === 'finish').length !== 1) top('нет finish (нужен ровно один, последним)');
 
   const seen = new Set();
@@ -255,6 +269,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
     switch (s.type) {
       case 'play': t += s.targets.length * s.count * 2.5 + (isFirstPlay(lesson.steps, idx) ? 15 : 0); break;
       case 'tune': t += 60; break;
+      case 'checkStrings': t += 40; break;
       case 'ear': t += s.rounds * 7; break;
       case 'echo': t += s.patterns.length * 10; break;
       case 'quiz': t += s.items.length * 8 + 6; break;
@@ -264,7 +279,13 @@ export function estimateSeconds(lesson, songs = new Map()) {
         if (song) {
           const tempo = s.tempo ?? song.tempo?.[s.level] ?? DEFAULT_TEMPO[s.level];
           const tl = timeline(song, s.level, { tempo, bars: s.bars });
-          t += tl.totalBeats * 60 / tempo * s.repeats + 10;
+          if (s.perform) {
+            // «Смотри» + репетиция (×1,5) на целевом темпе + выступления по ступеням (короткий кусок — петлёй) + 20 с
+            const loops = loopsForMinNotes(tl.events.length);
+            const perfBeats = tl.countInBeats + (tl.totalBeats - tl.countInBeats) * loops;
+            const rungs = s.ladder ?? tempoLadder(tempo);
+            t += tl.totalBeats * 60 / tempo * 2.5 + rungs.reduce((sum, r) => sum + perfBeats * 60 / r, 0) + 20;
+          } else t += tl.totalBeats * 60 / tempo * s.repeats + 10;
         } else t += 10;
         break;
       }
@@ -277,4 +298,31 @@ export function estimateSeconds(lesson, songs = new Map()) {
     }
   }
   return t;
+}
+
+/** Тренировки: {trainings:[{id:'t01', title ≤ 32, icon, unlockAfter: id урока|null, minutes 1..3, steps}]}; шаги — по правилам урока, без finish. */
+export function validateTrainings(data, ctx = {}) {
+  const errors = [];
+  if (!data || !Array.isArray(data.trainings) || data.trainings.length === 0) return ['Тренировки: нужен непустой массив trainings'];
+  const ids = new Set(), lineIds = new Set();
+  for (const t of data.trainings) {
+    const T = t?.id ?? '?';
+    const top = m => errors.push(`Тренировка ${T}: ${m}`);
+    if (!t || typeof t !== 'object') { top('не объект'); continue; }
+    if (!/^t\d\d$/.test(t.id ?? '')) top('id должен выглядеть как t01');
+    else if (ids.has(t.id)) top('id повторяется');
+    ids.add(t.id);
+    if (!isStr(t.title) || t.title.length > 32) top('title: строка до 32 символов');
+    if (!isStr(t.icon)) top('нет icon');
+    if (t.unlockAfter !== null && !(typeof t.unlockAfter === 'string' && /^[A-Z]\d+$/.test(t.unlockAfter))) top('unlockAfter: id урока или null');
+    else if (t.unlockAfter && ctx.lessons && !ctx.lessons.has(t.unlockAfter)) top(`урок «${t.unlockAfter}» не найден`);
+    if (!(isInt(t.minutes) && t.minutes >= 1 && t.minutes <= 3)) top('minutes: целое 1..3');
+    if (!Array.isArray(t.steps) || t.steps.length === 0) { top('нет шагов'); continue; }
+    errors.push(...validateSteps(t.steps, T, ctx, { allowFinish: false }).map(e => `Тренировка ${T}: ${e}`));
+    for (const l of voiceLines(t)) {
+      if (lineIds.has(l.id)) top(`id реплики «${l.id}» повторяется`);
+      lineIds.add(l.id);
+    }
+  }
+  return errors;
 }
