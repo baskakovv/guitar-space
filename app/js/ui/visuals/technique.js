@@ -11,7 +11,7 @@ const Y = n => 24 + (n - 1) * 31;
 const LX0 = 58, LX1 = 200;        // линии струн
 const HOME_X = 266;               // «кроватка»: где персонаж ждёт
 const TOUCH_X = 196;              // у конца струны
-const DUR = 1200;
+const DUR = typeof location !== 'undefined' && /[?&]slowDemo=1/.test(location.search) ? 7000 : 1200; // ?slowDemo=1 — только для проверок: медленная анимация, чтобы снять кадр
 const HOME = { i: 3, m: 2, a: 1 };
 const OFF = { i: 0, m: 26, a: 0 };   // m чуть правее: лица не налезают друг на друга
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -145,7 +145,8 @@ export function createTechnique(el, { finger = 'p' } = {}) {
     draw();
   }
 
-  function play(str, { onProgress } = {}) {
+  /** play(str, {onProgress, dur, from, to}): from..to — кусок анимации (0..1), dur — длительность всей анимации; нужны для показа одного шага карточки. */
+  function play(str, { onProgress, dur, from = 0, to = 1 } = {}) {
     return new Promise(resolve => {
       if (str !== cur) setString(str);
       stop();
@@ -158,7 +159,8 @@ export function createTechnique(el, { finger = 'p' } = {}) {
         const ys = Y(str), yr = r != null ? Y(r) : ys;
         const xr = r != null ? TOUCH_X : HOME_X;
         const dir = r != null ? Math.sign(yr - ys) : 1;   // струна выгибается в сторону кочки
-        cancel = tween(rm ? 200 : DUR, t => {
+        cancel = tween(rm ? 200 : (dur ?? DUR) * (to - from), u => {
+          const t = from + u * (to - from);
           const x = track([[0, start.x], [.22, TOUCH_X], [.46, TOUCH_X], [.72, xr], [1, xr]], t);
           const y = track([[0, start.y], [.12, ys - 16], [.26, ys - 3], [.46, ys + 5], [.58, Math.min(ys, yr) - 12], [.72, yr], [1, yr]], t);
           const sx = track([[0, 1], [.14, 1.1], [.26, .9], [.46, 1.15], [.72, 1], [1, 1]], t);
@@ -175,7 +177,8 @@ export function createTechnique(el, { finger = 'p' } = {}) {
         const f = awake ?? activeFinger(str);
         const p = place[f];
         const row = rowOf(f), y = Y(row);
-        cancel = tween(rm ? 200 : DUR, t => {
+        cancel = tween(rm ? 200 : (dur ?? DUR) * (to - from), u => {
+          const t = from + u * (to - from);
           const hx = HOME_X + (OFF[f] ?? 0);
           p.x = track([[0, hx], [.28, TOUCH_X + 6], [.4, TOUCH_X + 6], [.58, hx + 20], [.62, hx + 20], [.82, hx], [1, hx]], t);
           p.y = y;

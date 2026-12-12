@@ -1,9 +1,14 @@
 // Аккордий: поза + пузырь с репликой. say() озвучивает через voice и показывает текст.
 import { h } from './screens.js';
+import { splitTerms } from '../core/terms.js';
 
 export const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'oops', 'think'];
 
-export function createAkkordiy(el, voice, { base = 'assets/akkordiy/' } = {}) {
+/**
+ * createAkkordiy(el, voice, {base, matcher, onTerm(term), termsOn()}): термины словарика в реплике подчёркнуты пунктиром
+ * и нажимаются (onTerm). termsOn() — настройка папы settings.explainTaps; без неё/без matcher реплика — обычный текст.
+ */
+export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher = null, onTerm = null, termsOn = () => true } = {}) {
   const img = h('img', { class: 'akk-img', alt: 'Кот Аккордий', draggable: 'false', src: `${base}wave.webp` });
   const text = h('div', { class: 'bubble-text' });
   const bubble = h('div', { class: 'bubble', hidden: true, onclick: () => clear() }, text);
@@ -33,7 +38,12 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/' } = {}) {
     const l = typeof line === 'string' ? { text: line } : line;
     const my = ++sayToken;
     clearTimeout(hideTimer);
-    text.textContent = l.text;
+    const segs = matcher && onTerm && termsOn() ? splitTerms(l.text, matcher) : null;
+    if (segs?.some((s) => s.term)) {
+      text.replaceChildren(...segs.map((s) => (s.term
+        ? h('span', { class: 'term', role: 'button', tabindex: '0', onclick: (ev) => { ev.stopPropagation(); onTerm(s.term); } }, s.text)
+        : document.createTextNode(s.text))));
+    } else text.textContent = l.text;
     bubble.hidden = false;
     bubble.classList.remove('pop');
     void bubble.offsetWidth;

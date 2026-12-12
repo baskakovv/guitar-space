@@ -21,12 +21,15 @@ export const DEFAULT_STEPS = {
  *  {setProgress(done,total), expect(string|null), feedback(kind, string),
  *   demo({tempo, pluck?, ctx?, rounds?}), together(on), setInstruction(text, steps:[{icon,text,short?}]), destroy()}
  * Опции: legend (по умолчанию true; настройка папы settings.fingerLegend) — полоска «Пальцы» p i m a с цветом и именем,
- * onExplain(key) — нажатие на палец в легенде (Task 13d), compact — см. ниже.
+ * onExplain(key) — нажатие на палец в легенде (Task 13d), onStepTap(step, index) — нажатие на шаг карточки «Что делать»;
+ * showStep(i) показывает движение только этого шага (медленно), compact — см. ниже.
  * Опция compact (по умолчанию matchMedia('(max-height:700px)')) — режим для сцены плеера 1024×510.
  * demo(): играет целые круги targets, минимум 4 ноты (у одной струны — 4 щипка); rounds — явное число кругов.
  * Звук только если даны и pluck, и ctx (без ctx звук не планируется).
  */
-export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers', compact, legend: showLegend = true, onExplain }) {
+const LOOP_MS = typeof location !== 'undefined' && /[?&]slowDemo=1/.test(location.search) ? 9200 : 3400; // ?slowDemo=1 — только для проверок
+
+export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers', compact, legend: showLegend = true, onExplain, onStepTap }) {
   compact ??= typeof matchMedia === 'function' && matchMedia('(max-height:700px)').matches;
   const multi = targets.length > 1;
   const total = targets.length * count;
@@ -110,6 +113,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       const tx = h('div', 'ex-step-text');
       tx.append(h('span', 'ex-long', x.text), h('span', 'ex-short', x.short ?? x.text));
       row.append(h('div', 'ex-step-n', i + 1), h('div', 'ex-step-icon', x.icon), tx);
+      if (onStepTap) { row.setAttribute('role', 'button'); row.setAttribute('tabindex', '0'); row.addEventListener('click', () => onStepTap(x, i)); }
       return row;
     }));
   }
@@ -212,7 +216,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     highlight(string);
     tech.setString(string);
     play(string);
-    if (!together) loopTimer = setInterval(() => { if (!destroyed) play(string); }, 3400);
+    if (!together) loopTimer = setInterval(() => { if (!destroyed) play(string); }, LOOP_MS);
   }
 
   function feedback(kind, string) {
@@ -285,11 +289,27 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   }
   requestAnimationFrame(fit);
 
+  // Показать движение только одного шага карточки: тот же приём, но медленно и только его кусок (шаг i из n)
+  async function showStep(i) {
+    if (destroyed || demoing) return;
+    const st = expecting ?? targets[0];
+    stopLoop();
+    highlight(st);
+    tech.setString(st);
+    const n = steps.length || 3;
+    await tech.play(st, { onProgress: stepProgress, dur: 4200, from: i / n, to: (i + 1) / n });
+    if (destroyed || demoing) return;
+    if (expecting != null) {
+      tech.setString(expecting);
+      if (!together) loopTimer = setInterval(() => { if (!destroyed) play(expecting); }, LOOP_MS);
+    } else highlight(null);
+  }
+
   setProgress(0);
   setMode(null);
   return {
-    setProgress, expect, feedback, demo, setInstruction, fit,
-    together(on) { together = !!on; if (expecting != null) { setMode(together ? 'together' : 'you'); stopLoop(); if (!together) loopTimer = setInterval(() => play(expecting), 3400); } },
+    setProgress, expect, feedback, demo, setInstruction, fit, showStep,
+    together(on) { together = !!on; if (expecting != null) { setMode(together ? 'together' : 'you'); stopLoop(); if (!together) loopTimer = setInterval(() => play(expecting), LOOP_MS); } },
     destroy() {
       destroyed = true; demoToken++; stopLoop(); cancelAnimationFrame(laneRaf);
       for (const t of timers) clearTimeout(t); timers.clear();

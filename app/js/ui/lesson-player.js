@@ -25,6 +25,7 @@
 //                              на время речи), сцена ≈ 1024×510 / 1280×710. После каждого шага и при отмене плеер возвращает 'normal'.
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
+import { closeExplain } from './explain.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
@@ -156,6 +157,8 @@ async function run(lessonId, opts, app) {
       /** Аккордий говорит; в `?silent=1` не ждём озвучку дольше секунды. */
       async say(line, pose) {
         if (!alive() || !line) return;
+        while (app.explainHold) await app.explainHold; // пока открыта карточка «нажми — объясню», урок молчит
+        if (!alive()) return;
         if (pose) akk.pose(pose);
         const p = akk.say(line);
         await (app.silent ? Promise.race([p, sleep(900)]) : p);
@@ -193,6 +196,8 @@ async function run(lessonId, opts, app) {
     stageBox.append(stage);
     const c = ctl = makeCtl();
     const ui = makeUi(c, stage, i);
+    app.listening = ['tune', 'ear', 'echo', 'pulse'].includes(step.type); // микрофон слушает: объяснения без голоса (play ставит флаг по фазам)
+    c.onCancel(() => { closeExplain(); app.listening = false; });
     scores[i] = undefined; // «Ещё раз» и «Назад» переоценивают шаг заново
     let ev = 'done';
     let crashed = false;

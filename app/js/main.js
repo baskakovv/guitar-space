@@ -15,6 +15,8 @@ import { registerNamePlanet } from './ui/name-planet.js';
 import { registerLesson } from './ui/lesson-player.js';
 import { registerTuner } from './ui/tuner.js';
 import { registerGramota } from './ui/gramota.js';
+import { explain } from './ui/explain.js';
+import { buildTermMatcher } from './core/terms.js';
 
 const params = new URLSearchParams(location.search);
 const dev = params.has('dev') && params.get('dev') !== '0';
@@ -45,7 +47,7 @@ async function boot() {
   };
   applyVolume();
 
-  const [planets, common] = await Promise.all([getJson('content/planets.json'), getJson('content/common.json')]);
+  const [planets, common, terms] = await Promise.all([getJson('content/planets.json'), getJson('content/common.json'), getJson('content/terms.json').catch(() => [])]);
   const cache = new Map();
   const cached = (key, make) => {
     if (!cache.has(key)) cache.set(key, make().catch((e) => { cache.delete(key); throw e; }));
@@ -57,6 +59,7 @@ async function boot() {
     content: {
       planets,
       common,
+      terms,
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
@@ -69,7 +72,11 @@ async function boot() {
     applyVolume,
     today: () => todayISO(),
   };
-  app.akkordiy = createAkkordiy(document.getElementById('akk'), voice);
+  app.akkordiy = createAkkordiy(document.getElementById('akk'), voice, {
+    matcher: buildTermMatcher(terms),
+    onTerm: (t) => explain(t, { app }),
+    termsOn: () => store.get().settings.explainTaps !== false,
+  });
 
   initScreens(document.getElementById('app'), app);
   registerHome();

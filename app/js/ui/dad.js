@@ -93,6 +93,17 @@ function panelScreen(el, app, note = '') {
   slowSw.addEventListener('click', () => { setSetting({ tempoFactor: get().settings.tempoFactor === 0.8 ? 1 : 0.8 }); paintSlow(); });
   paintSlow();
 
+  // «Подсказка пальцев» (полоска p i m a в упражнениях) и «Нажми — объясню» (термины и шаги карточки нажимаются)
+  const mkSwitch = (key, label) => {
+    const b = h('button', { class: 'switch', role: 'switch', 'aria-checked': 'true', 'aria-label': label });
+    const paint = () => { const on = get().settings[key] !== false; b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); };
+    b.addEventListener('click', () => { setSetting({ [key]: get().settings[key] === false }); paint(); });
+    paint();
+    return h('div', { class: 'switch-row' }, b, h('span', { class: 'switch-text' }, label));
+  };
+  const legendRow = mkSwitch('fingerLegend', 'Подсказка пальцев');
+  const explainRow = mkSwitch('explainTaps', 'Нажми — объясню');
+
   // подсказка к следующему уроку
   const hint = h('p', { class: 'hint' }, 'Загружаю…');
   const next = nextLesson(get(), app.content.planets.order);
@@ -153,7 +164,10 @@ function panelScreen(el, app, note = '') {
         vol, lat,
         h('div', { class: 'panel-title' }, 'Темп'),
         h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Всё помедленнее')),
-        h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'))),
+        h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'),
+        h('div', { class: 'panel-title' }, 'Подсказки'),
+        legendRow, explainRow,
+        h('p', { class: 'hint' }, 'Полоска «p i m a» с цветами пальцев в упражнениях. «Нажми — объясню»: слова с пунктиром и шаги карточки можно нажать, Аккордий объяснит и покажет.'))),
   );
 }
 

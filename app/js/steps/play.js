@@ -2,6 +2,8 @@
 // Сам (ждём струну, счётчик «N из M»). Построен на пульте упражнения (createExerciseView).
 import { h } from '../ui/screens.js';
 import { createExerciseView, DEFAULT_STEPS } from '../ui/visuals/exercise-view.js';
+import { explain } from '../ui/explain.js';
+import { fingerTerm } from '../core/terms.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { demoSequence, fingersUsed } from '../ui/visuals/geometry.js';
 import { isFirstPlay } from '../core/lesson.js';
@@ -34,17 +36,34 @@ export async function run(stage, step, app, ui) {
   const host = h('div', { class: 'pl-host' });
   const ctlBar = h('div', { class: 'pl-ctl pl-ctl-left' });
   stage.append(host, ctlBar);
-  const view = createExerciseView(host, { targets, count, finger, labels: 'numbers' });
+  const settingsNow = () => app.progress.get().settings;
+  let phase = 'init'; // init | demo | together | solo | done
+  // «Нажми — объясню»: в фазах Вместе и Сам микрофон слушает, поэтому объяснение показываем БЕЗ голоса (текст и картинка остаются);
+  // откладывать до конца фазы не стали: ребёнок нажал, потому что хочет понять сейчас, а голос Аккордия попал бы в микрофон и засчитался как игра.
+  const openExplain = (item) => {
+    if (settingsNow().explainTaps === false) return Promise.resolve();
+    app.listening = phase === 'together' || phase === 'solo';
+    return explain(item, { app }).finally(() => { app.listening = false; });
+  };
+  const view = createExerciseView(host, {
+    targets, count, finger, labels: 'numbers',
+    legend: settingsNow().fingerLegend !== false,
+    onExplain: settingsNow().explainTaps === false ? undefined : (key) => openExplain(fingerTerm(common, key)),
+    onStepTap: settingsNow().explainTaps === false ? undefined : (st, i) => {
+      const l = (st.group ? common.howTo[st.group] : null)?.[i] ?? stepsSrc[st.text]; // шаг карточки → его строка howTo
+      if (l?.explain) openExplain({ ...l, icon: st.icon }).then(() => { if (ui.alive()) return view.showStep(i); });
+    },
+  });
   ui.onCancel(() => view.destroy());
 
-  const stepsFor = (g) => common.howTo[g].map((l, i) => ({ ...DEFAULT_STEPS[g][i], text: l.text }));
+  const stepsSrc = {}; for (const g of groups) for (const l of common.howTo[g]) stepsSrc[l.text] = l;
+  const stepsFor = (g) => common.howTo[g].map((l, i) => ({ ...DEFAULT_STEPS[g][i], text: l.text, group: g }));
   view.setInstruction(step.prompt.text, mapMode ? Object.fromEntries(groups.map((g) => [g, stepsFor(g)])) : stepsFor(group));
   const lines = groups.flatMap((g) => common.howTo[g]); // «Смотри»: howTo каждого из нужных пальцев один раз
   const total = targets.length * count;
   const logic = createPlayLogic({ targets, count, startMs: performance.now() });
   const settings = app.progress.get().settings;
 
-  let phase = 'init'; // init | demo | together | solo | done
   let demoing = false;
   let lastWrongSay = -1e9;
   let hits = 0;

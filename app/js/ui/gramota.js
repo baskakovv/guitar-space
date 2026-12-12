@@ -5,6 +5,7 @@ import { ANIMALS } from './visuals/geometry.js';
 import { OPEN_STRINGS, NOTE_COLORS, SOLFEGE, stringColor } from '../core/notes.js';
 import { inkOn } from './visuals/svg.js';
 import { quizIs } from '../core/quiz-logic.js';
+import { explain } from './explain.js';
 
 const NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const NOTE_MIDI = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71 };
@@ -30,7 +31,7 @@ function gramotaScreen(el, params, app) {
     app.akkordiy.say(line);
   }
 
-  const tabs = [['fingers', '🖐 Пальцы'], ['strings', '🎸 Струны'], ['notes', '🎵 Ноты']];
+  const tabs = [['fingers', '🖐 Пальцы'], ['strings', '🎸 Струны'], ['notes', '🎵 Ноты'], ['terms', '📖 Словарик']];
   const tabBtns = tabs.map(([k, label]) => h('button', { class: 'gr-tab', 'data-tab': k, onclick: () => show(k) }, label));
 
   function drawFingers() {
@@ -66,12 +67,17 @@ function gramotaScreen(el, params, app) {
     body.replaceChildren(h('div', { class: 'gr-notes' }, plates));
     view = null;
   }
+  function drawTerms() {
+    const terms = [...(app.content.terms ?? [])].sort((a, b) => a.word.localeCompare(b.word, 'ru'));
+    body.replaceChildren(h('div', { class: 'gr-terms' }, terms.map((t) => h('button', { class: 'gr-term', 'data-term': t.id, onclick: () => explain(t, { app }) }, t.word))));
+    view = null;
+  }
   function show(k, quiet = false) {
     view?.destroy?.();
     tab = k;
     tabBtns.forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
-    (k === 'strings' ? drawStrings : k === 'notes' ? drawNotes : drawFingers)();
-    if (!quiet) { caption.textContent = common.gramota[k].text; if (!app.silent) app.akkordiy.say(common.gramota[k]); }
+    (k === 'strings' ? drawStrings : k === 'notes' ? drawNotes : k === 'terms' ? drawTerms : drawFingers)();
+    if (!quiet) { const g = common.gramota[k] ?? common.gramota.start; caption.textContent = g.text; if (!app.silent) app.akkordiy.say(g); }
   }
 
   el.append(

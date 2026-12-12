@@ -33,6 +33,14 @@ def collect_lines(content_dir):
             if name.endswith('.json') and not name.startswith('_'):
                 with open(os.path.join(ld, name), encoding='utf-8') as f:
                     _walk(json.load(f), out)
+    terms = os.path.join(content_dir, 'terms.json')
+    if os.path.exists(terms):  # словарик: голос читает explain (или tts), id T-<id>
+        with open(terms, encoding='utf-8') as f:
+            for t in json.load(f):
+                line = {'id': 'T-' + t['id'], 'text': t['explain']}
+                if 'tts' in t:
+                    line['tts'] = t['tts']
+                out.append(line)
     common = os.path.join(content_dir, 'common.json')
     if os.path.exists(common):
         with open(common, encoding='utf-8') as f:

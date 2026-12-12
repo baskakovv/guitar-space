@@ -1,0 +1,15 @@
+/* «Нажми — объясню»: подчёркнутые термины и карточка объяснения */
+.term { text-decoration: underline dotted; text-decoration-thickness: 3px; text-underline-offset: 5px; cursor: pointer; pointer-events: auto; }
+.term:active { background: rgba(255, 214, 10, .35); border-radius: 6px; }
+.xp-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 30, .66); }
+.xp-card { width: min(760px, 92vw); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 22px 18px; border-radius: 34px; background: #fffdf4; color: #1b1f4a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); animation: pop .25s ease-out; }
+.xp-title { font-size: 30px; font-weight: 900; text-align: center; line-height: 1.15; }
+.xp-icon { font-size: 36px; margin-right: 10px; }
+.xp-pic { width: 100%; max-height: 40vh; display: flex; align-items: center; justify-content: center; background: #1a1f4a; border-radius: 24px; padding: 6px; box-sizing: border-box; overflow: hidden; }
+.xp-pic svg, .xp-pic img { max-width: 100%; max-height: 38vh; width: auto; height: auto; }
+.xp-pic .show-holder { max-height: 38vh; display: flex; justify-content: center; }
+.xp-text { font-size: 24px; font-weight: 700; text-align: center; line-height: 1.25; }
+.xp-ok { min-height: 72px; min-width: 240px; font-size: 30px; flex: none; }
+/* шаги карточки «Что делать» нажимаются */
+.ex-step { cursor: pointer; }
+.ex-step:active { transform: scale(.98); }
