@@ -86,8 +86,10 @@ function homeScreen(el, params, app) {
         ...buttons,
         h('div', { class: 'row3' },
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('map') }, h('span', { class: 'ico' }, '🗺'), 'Карта'),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('songs') }, h('span', { class: 'ico' }, '🎵'), 'Мои песни'),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('album') }, h('span', { class: 'ico' }, '📼'), 'Альбом')),
+        h('div', { class: 'row3' },
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('tuner') }, h('span', { class: 'ico' }, '🎸'), 'Тюнер'),
-          h('button', { class: 'btn btn-teal', onclick: () => showScreen('album') }, h('span', { class: 'ico' }, '📼'), 'Альбом'),
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('gramota') }, h('span', { class: 'ico' }, '📖'), 'Грамота'))),
       shelf(app, st)),
   );

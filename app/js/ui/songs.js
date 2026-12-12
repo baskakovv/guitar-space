@@ -1,0 +1,87 @@
+// Экран «Мои песни»: репертуар. Список песен из пройденных уроков (остальные — силуэт «?»), карточка с уровнями,
+// «🎧 Послушать» и «🎸 Играть». Играет тот же шаг `song`, что и в уроках, через плеер без урока.
+import { h, registerScreen, showScreen } from './screens.js';
+import { buildRepertoire } from '../core/repertoire.js';
+import { isUnlocked } from '../store/progress.js';
+
+const LEVEL_ICON = { green: '🟢', yellow: '🟡', red: '🔴' };
+const LEVEL_NAME = { green: 'Зелёный', yellow: 'Жёлтый', red: 'Красный' };
+const starsText = (n) => '⭐'.repeat(n);
+
+async function songsScreen(el, params, app) {
+  const L = app.content.common.songs;
+  const order = app.content.planets.order;
+  app.akkordiy.pose('explain');
+  const lessons = {};
+  await Promise.all(order.map((id) => app.content.lesson(id).then((l) => { lessons[id] = l; }, () => {})));
+  const state = app.progress.get();
+  const rep = buildRepertoire({ lessons, order, state });
+  const titles = {};
+  await Promise.all(rep.cards.filter((c) => c.known).map((c) => app.content.song(c.id).then((s) => { titles[c.id] = s.title; }, () => { titles[c.id] = 'Песня'; })));
+  const say = (line) => { if (!app.silent) app.akkordiy.say(line); };
+
+  const body = h('div', { class: 'my-body' });
+  const topTitle = h('div', { class: 'al-head' }, '🎵 Мои песни');
+  const topBtn = h('button', { class: 'btn btn-ghost my-back' });
+  el.append(h('div', { class: 'topbar gr-top' }, topBtn, topTitle), h('div', { class: 'my' }, body));
+
+  function setTop(label, fn, title) { topBtn.textContent = label; topBtn.onclick = fn; topTitle.textContent = title; }
+
+  function play(card, level, listenOnly) {
+    const step = { type: 'song', block: 'game', song: card.id, level, prompt: listenOnly ? L.listen : L.play, finger: card.finger[level], listenOnly };
+    showScreen('lesson', { lessonId: `S-${card.id}`, bgFrom: card.firstLesson, inline: { id: `S-${card.id}`, steps: [step] } });
+  }
+
+  function showList() {
+    setTop('⬅ Домой', () => showScreen('home'), '🎵 Мои песни');
+    const known = rep.cards.filter((c) => c.known);
+    if (!known.length) {
+      const next = rep.nextLesson;
+      const open = next && isUnlocked(state, next, order);
+      body.replaceChildren(h('div', { class: 'al-empty my-empty' },
+        h('div', { class: 'al-ico' }, '🎵'), L.empty.text,
+        next ? h('button', { class: 'btn btn-gold my-go', onclick: () => (open ? showScreen('lesson', { lessonId: next }) : showScreen('map')) }, open ? '🚀 К уроку' : '🗺 Карта') : null));
+      say(next ? L.next : L.empty);
+      return;
+    }
+    body.replaceChildren(h('div', { class: 'my-grid' }, ...rep.cards.map((c) => {
+      if (!c.known) return h('button', { class: 'my-tile my-locked', 'aria-label': 'Песня закрыта', onclick: () => say(L.locked) }, h('div', { class: 'my-q' }, '?'));
+      const chips = c.levels.map((l) => h('span', { class: `my-mini${l.open ? '' : ' off'}` }, LEVEL_ICON[l.level], l.stars ? starsText(l.stars) : ''));
+      return h('button', { class: 'my-tile', 'data-song': c.id, onclick: () => showCard(c) }, h('div', { class: 'my-name' }, titles[c.id]), h('div', { class: 'my-minis' }, ...chips));
+    })));
+    say(L.intro);
+  }
+
+  function showCard(c) {
+    setTop('◀ Песни', showList, titles[c.id]);
+    const open = c.levels.filter((l) => l.open);
+    let sel = open[0]?.level ?? 'green';
+    const best = h('div', { class: 'my-best' });
+    const chipEls = new Map();
+    const paint = () => {
+      for (const [lv, b] of chipEls) b.classList.toggle('on', lv === sel);
+      const l = c.levels.find((x) => x.level === sel);
+      best.textContent = l.stars ? `Лучшее: ${starsText(l.stars)} · темп ${l.tempo}` : 'Ещё не играли';
+    };
+    const chips = c.levels.map((l) => {
+      const b = h('button', { class: `my-lv${l.open ? '' : ' off'}`, disabled: !l.open, 'aria-label': `${LEVEL_NAME[l.level]} уровень${l.open ? '' : ' закрыт'}`, onclick: () => { sel = l.level; paint(); } },
+        h('span', { class: 'my-lv-ico' }, l.open ? LEVEL_ICON[l.level] : '🔒'), h('span', { class: 'my-lv-stars' }, l.open && l.stars ? starsText(l.stars) : ' '));
+      chipEls.set(l.level, b);
+      return b;
+    });
+    body.replaceChildren(h('div', { class: 'my-card' },
+      h('div', { class: 'my-lvs' }, ...chips), best,
+      h('div', { class: 'my-acts' },
+        h('button', { class: 'btn btn-teal my-act', onclick: () => play(c, sel, true) }, h('span', { class: 'ico' }, '🎧'), 'Послушать'),
+        h('button', { class: 'btn btn-gold my-act', onclick: () => play(c, sel, false) }, h('span', { class: 'ico' }, '🎸'), 'Играть'))));
+    paint();
+    say(L.card);
+  }
+
+  if (params.song) { const c = rep.cards.find((x) => x.id === params.song && x.known); if (c) return showCard(c); }
+  showList();
+}
+
+export function registerSongs() {
+  registerScreen('songs', { mount: songsScreen });
+}

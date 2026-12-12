@@ -33,7 +33,7 @@ export function hasScreen(name) {
   return registry.has(name);
 }
 
-const TITLES = { lesson: 'Урок', tuner: 'Тюнер', album: 'Альбом', gramota: 'Шпаргалка' };
+const TITLES = { lesson: 'Урок', tuner: 'Тюнер', album: 'Альбом', gramota: 'Шпаргалка', songs: 'Мои песни' };
 
 // Экран, которого ещё нет: не падаем, а честно говорим «скоро».
 function placeholder(name) {

@@ -91,13 +91,13 @@ export async function playLesson(lessonId, opts, app) {
 
 async function run(lessonId, opts, app, hooks) {
   const { el, signal } = opts;
-  const lesson = await app.content.lesson(opts.file ?? lessonId);
+  const lesson = opts.inline ?? await app.content.lesson(opts.file ?? lessonId); // inline — одноразовый «урок» из одного шага (экран «Мои песни»)
   const steps = lesson.steps;
   const n = steps.length;
   const common = app.content.common;
   const akk = app.akkordiy;
   // фон экрана — картинка планеты урока (planets.json → bg); у урока вне планет остаётся кабина по умолчанию
-  const planetBg = app.content.planets?.planets?.find((p) => p.lessons.includes(lessonId))?.bg;
+  const planetBg = app.content.planets?.planets?.find((p) => p.lessons.includes(opts.bgFrom ?? lessonId))?.bg;
   if (planetBg && el.style) el.style.backgroundImage = `url(${planetBg})`;
   let state = { i: clampStart(opts.fromStep, n), n };
   const scores = seedScores(app.progress.get().current, lessonId, state.i);
@@ -110,7 +110,7 @@ async function run(lessonId, opts, app, hooks) {
   const strip = h('div', { class: 'lp-blocks' });
   const prog = h('div', { class: 'lp-prog-fill' });
   const homeBtn = h('button', { class: 'btn btn-ghost round', 'aria-label': 'Домой', onclick: () => ctl?.trigger('exit') }, '🏠');
-  const backBtn = h('button', { class: 'btn btn-ghost', onclick: () => ctl?.trigger('back') }, '◀ Назад');
+  const backBtn = h('button', { class: 'btn btn-ghost', onclick: () => ctl?.trigger(opts.inline ? 'exit' : 'back') }, '◀ Назад');
   const againBtn = h('button', { class: 'btn btn-ghost', onclick: () => ctl?.trigger('again') }, '🔁 Ещё раз');
   const dadBtn = h('button', { class: 'btn btn-ghost', onclick: () => toggleDad() }, '👨 Папе');
   const stageBox = h('div', { class: 'lp-stage' });
@@ -118,6 +118,10 @@ async function run(lessonId, opts, app, hooks) {
   const dadPanel = h('div', { class: 'panel lp-dad', hidden: true });
   const top = h('div', { class: 'lp-top' }, homeBtn, backBtn,
     h('div', { class: 'lp-mid' }, strip, h('div', { class: 'lp-prog' }, prog)), againBtn, dadBtn);
+  if (opts.inline) { // песня вне урока: «Назад» ведёт к списку песен, отдельной кнопки «Домой» нет
+    homeBtn.hidden = true;
+    backBtn.textContent = '◀ Песни';
+  }
   el.replaceChildren(top, stageBox, nextBtn, dadPanel);
 
   function renderStrip(i) {
@@ -126,7 +130,7 @@ async function run(lessonId, opts, app, hooks) {
       class: `lp-block ${i > sp.last ? 'done' : sp.block === cur ? 'cur' : ''}`, title: BLOCK_NAMES[sp.block],
     }, BLOCK_ICONS[sp.block])));
     prog.style.width = `${Math.round(((i + 1) / n) * 100)}%`;
-    backBtn.disabled = i === 0;
+    backBtn.disabled = opts.inline ? false : i === 0;
   }
 
   function toggleDad(force) {
@@ -257,7 +261,7 @@ async function run(lessonId, opts, app, hooks) {
     if (signal?.aborted) { result = LEFT; break; }
     const i = state.i;
     const step = steps[i];
-    app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i))); // до шага: перезагрузка вернёт сюда
+    if (!opts.inline) app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i))); // до шага: перезагрузка вернёт сюда
     renderStrip(i);
     dadTip = null;
     dadPanel.hidden = true;
@@ -299,6 +303,7 @@ async function run(lessonId, opts, app, hooks) {
   }
   ctl = null;
   if (result) { stopNavWatch(); return result; }
+  if (opts.inline) { stopNavWatch(); return LEFT; } // вне урока: ни звёзд урока, ни наград, возвращаемся на экран песен
 
   // ---------- конец урока ----------
   const stars = starsFromScores(scores);
@@ -344,6 +349,7 @@ async function run(lessonId, opts, app, hooks) {
 let abort = null;
 
 async function lessonScreen(el, params, app) {
+  if (params.inline) return inlineScreen(el, params, app);
   const lessonId = params.lessonId;
   const dev = app.dev && /^T\d+$/.test(lessonId ?? '');
   const file = dev ? `_${lessonId}` : lessonId;
@@ -366,6 +372,17 @@ async function lessonScreen(el, params, app) {
   if (res.left) return showScreen('home');
   if (res.planetId) return showScreen('name-planet', { planetId: res.planetId });
   return showScreen('map');
+}
+
+// Песня вне урока: тот же плеер с одним шагом; «Назад» и «Домой» ведут к списку песен, а не на главную
+async function inlineScreen(el, params, app) {
+  abort = new AbortController();
+  const mine = abort;
+  app.akkordiy.pose('guitar');
+  await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal }, app);
+  if (mine.signal.aborted) return;
+  abort = null;
+  return showScreen('songs');
 }
 
 export function registerLesson() {

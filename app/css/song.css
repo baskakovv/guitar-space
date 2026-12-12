@@ -63,4 +63,29 @@
 @keyframes mt-drop { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(90px); } }
 @keyframes mt-twinkle { from { opacity: .45; } to { opacity: 1; } }
 @keyframes mt-spark { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); } }
-@media (prefers-reduced-motion: reduce) { .mt-spark, .mt-light.on { animation: none; } .mt-floe.melting, .mt-floe.appear, .mt-floe.shake, .mt-drop, .sg-result, .mt-tree.thawed 
+@media (prefers-reduced-motion: reduce) { .mt-spark, .mt-light.on, .mt-floe.melting, .mt-floe.appear, .mt-floe.shake, .mt-drop, .sg-result { animation: none; } }
+/* ---------- «Мои песни» ---------- */
+.my { --akk-gap: calc(38vh + 8px); width: 100%; height: 100%; display: flex; min-height: 0; }
+.my-body { flex: 1; min-height: 0; overflow-y: auto; margin-left: var(--akk-gap); margin-right: 16px; padding: 4px; display: flex; }
+.my-grid { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; align-content: start; }
+.my-tile { min-height: 124px; padding: 10px 16px; border-radius: 30px; background: rgba(10, 16, 48, .88); border: 3px solid var(--edge, #7ef0d9); color: #fff; font: inherit; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; cursor: pointer; }
+.my-tile:active { transform: scale(.98); }
+.my-name { font-size: 28px; font-weight: 900; text-align: center; line-height: 1.1; }
+.my-minis { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.my-mini { font-size: 22px; font-weight: 800; color: #ffe27a; white-space: nowrap; }
+.my-mini.off { opacity: .35; filter: grayscale(1); }
+.my-locked { border-style: dashed; opacity: .7; }
+.my-q { font-size: 72px; font-weight: 900; color: rgba(255, 255, 255, .55); line-height: 1; }
+.my-card { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 26px; border-radius: 34px; background: rgba(10, 16, 48, .9); border: 3px solid var(--edge, #7ef0d9); }
+.my-lvs { display: flex; gap: 14px; }
+.my-lv { width: 150px; min-height: 96px; border-radius: 28px; border: 4px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.my-lv.on { border-color: #ffe27a; background: rgba(255, 226, 122, .22); box-shadow: 0 0 18px rgba(255, 226, 122, .5); }
+.my-lv.off { opacity: .4; cursor: default; }
+.my-lv-ico { font-size: 44px; line-height: 1; }
+.my-lv-stars { font-size: 22px; min-height: 28px; }
+.my-best { font-size: 28px; font-weight: 800; color: #ffe27a; }
+.my-acts { display: flex; gap: 16px; }
+.my-act { min-width: 260px; min-height: 96px; font-size: 30px; flex-direction: column; gap: 2px; line-height: 1.1; }
+.my-act .ico { font-size: 40px; line-height: 1; }
+.my-go { min-height: 84px; min-width: 240px; font-size: 30px; margin-top: 8px; }
+.my-back { min-height: 72px; }

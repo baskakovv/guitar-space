@@ -28,6 +28,9 @@ export function judgeSong(events, onsets, opts) {
   const hits = results.filter(r => r === 'hit').length;
   const wrong = results.filter(r => r === 'wrong').length;
   const accuracy = n ? (hits + 0.5 * wrong) / n : 0;
-  const stars = accuracy >= 0.85 ? 3 : accuracy >= 0.6 ? 2 : 1;
+  const stars = starsForAccuracy(accuracy);
   return { results, errors, accuracy, stars };
 }
+
+/** Звёзды за песню из точности: ≥ 0,85 — три, ≥ 0,6 — две, иначе одна (ноля не бывает). Единственное место порогов. */
+export function starsForAccuracy(acc) { return acc >= 0.85 ? 3 : acc >= 0.6 ? 2 : 1; }

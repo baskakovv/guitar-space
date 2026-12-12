@@ -1,4 +1,5 @@
 // Прогресс Аккордия. Чистые функции; только load/save трогают хранилище.
+import { starsForAccuracy } from '../core/judge.js';
 const KEY = 'akkordiy:progress';
 const clampStars = (n) => Math.min(3, Math.max(1, Math.round(Number(n) || 1)));
 
@@ -18,7 +19,7 @@ export function emptyState() {
 }
 
 const SONG_LEVELS = ['green', 'yellow', 'red'];
-const songStars = (acc) => (acc >= 0.85 ? 3 : acc >= 0.6 ? 2 : 1);
+const songStars = starsForAccuracy;
 /** Лучший результат по песне и уровню: {accuracy 0..1, tempo, stars}. Хуже прежнего не затирает. */
 export function recordSong(s, songId, level, { accuracy, tempo }) {
   const prev = s.songs?.[songId]?.[level];
