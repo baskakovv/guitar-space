@@ -205,6 +205,8 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!(isInt(s.repeats) && s.repeats > 0)) err('repeats должно быть > 0');
         if (s.bars !== undefined && !(Array.isArray(s.bars) && s.bars.length === 2 && s.bars.every(isInt) && s.bars[0] <= s.bars[1])) err('bars: [from,to]');
         if (s.perform !== undefined && typeof s.perform !== 'boolean') err('perform должен быть true|false');
+        if (s.concert !== undefined && typeof s.concert !== 'boolean') err('concert должен быть true|false');
+        else if (s.concert && s.perform !== true) err('concert — только вместе с perform: true');
         if (s.ladder !== undefined && !(Array.isArray(s.ladder) && s.ladder.length > 0 && s.ladder.every(v => isInt(v) && v >= LADDER_MIN) && s.ladder.every((v, k, a) => k === 0 || v > a[k - 1]))) err(`ladder: темпы по возрастанию, каждый ≥ ${LADDER_MIN}`);
         break;
       case 'checkStrings':
@@ -280,11 +282,12 @@ export function estimateSeconds(lesson, songs = new Map()) {
           const tempo = s.tempo ?? song.tempo?.[s.level] ?? DEFAULT_TEMPO[s.level];
           const tl = timeline(song, s.level, { tempo, bars: s.bars });
           if (s.perform) {
-            // «Смотри» + репетиция (×1,5) на целевом темпе + выступления по ступеням (короткий кусок — петлёй) + 20 с
+            // «Смотри» + репетиция (×1,5) на целевом темпе + выступления по ступеням (короткий кусок — петлёй) + 20 с;
+            // концерт (concert) — без «Смотри» и репетиции
             const loops = loopsForMinNotes(tl.events.length);
             const perfBeats = tl.countInBeats + (tl.totalBeats - tl.countInBeats) * loops;
             const rungs = s.ladder ?? tempoLadder(tempo);
-            t += tl.totalBeats * 60 / tempo * 2.5 + rungs.reduce((sum, r) => sum + perfBeats * 60 / r, 0) + 20;
+            t += (s.concert ? 0 : tl.totalBeats * 60 / tempo * 2.5) + rungs.reduce((sum, r) => sum + perfBeats * 60 / r, 0) + 20;
           } else t += tl.totalBeats * 60 / tempo * s.repeats + 10;
         } else t += 10;
         break;
