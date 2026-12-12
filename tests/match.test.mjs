@@ -19,3 +19,13 @@ test('judgeExpected: сдвиг в центах', () => {
   assert.equal(r.ok, true);
   assert.equal(judgeExpected(329.63 * Math.pow(2, 100 / 1200), [64]).ok, false);
 });
+
+test('kidPlayed: басовая нота, услышанная на октаву выше, засчитывается; высокая — нет', async () => {
+  const { kidPlayed } = await import('../app/js/core/match.js');
+  assert.equal(kidPlayed(82.41, [40]), true); // ми шестой струны
+  assert.equal(kidPlayed(164.8, [40]), true, 'шестая на октаву выше');
+  assert.equal(kidPlayed(220, [45]), true, 'пятая на октаву выше');
+  assert.equal(kidPlayed(146.8, [40]), false, 'ре вместо ми');
+  assert.equal(kidPlayed(659.3, [64]), false, 'первая струна: октаву выше не прощаем');
+  assert.equal(kidPlayed(null, [40]), false);
+});

@@ -1,6 +1,6 @@
 // Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков.
 import { WINDOW_MS } from '../core/judge.js';
-import { judgeExpected } from '../core/match.js';
+import { kidPlayed } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
 import { fingerFor, defaultFingerMap } from '../ui/visuals/geometry.js';
@@ -25,7 +25,7 @@ export function matchOnset({ events, used, tMs, startMs, msPerBeat, latencyMs = 
 }
 
 /** Верна ли высота атаки для ноты (как в judgeSong: ±60 центов, без октавы). */
-export const pitchOk = (freq, ev) => freq != null && freq > 0 && judgeExpected(freq, ev.midis, { toleranceCents: 60, allowOctave: false }).ok;
+export const pitchOk = (freq, ev) => freq != null && kidPlayed(freq, ev.midis, 60);
 
 // ---------- ждущий режим ----------
 /** Ждёт нужную струну на каждой ноте; тайминга и оценки нет. */

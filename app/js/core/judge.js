@@ -1,5 +1,5 @@
 // Оценка игры: сопоставление атак микрофона с нотами песни.
-import { judgeExpected } from './match.js';
+import { kidPlayed } from './match.js';
 
 /** Окно засчитывания атаки вокруг ноты (мс). Метки «рано / вовремя / поздно» используют то же окно. */
 export const WINDOW_MS = 180;
@@ -22,7 +22,7 @@ export function judgeSong(events, onsets, opts) {
     errors[k] = onsets[best].tMs - target; // минус — рано, плюс — поздно
     const { freq } = onsets[best];
     if (freq == null) return 'wrong'; // атака без высоты — не попадание
-    return judgeExpected(freq, ev.midis, { toleranceCents, allowOctave: false }).ok ? 'hit' : 'wrong';
+    return kidPlayed(freq, ev.midis, toleranceCents) ? 'hit' : 'wrong';
   });
   const n = results.length;
   const hits = results.filter(r => r === 'hit').length;

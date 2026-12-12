@@ -14,7 +14,7 @@ export function emptyState() {
     rewards: [],
     current: null,
     songs: {},
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null },
   };
 }
 
@@ -147,6 +147,7 @@ function normalize(o) {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
       latencyMs: isNum(st.latencyMs) ? Math.min(300, Math.max(0, st.latencyMs)) : e.settings.latencyMs, // как у степпера папы: 0–300 мс
       voiceVolume: isNum(st.voiceVolume) ? st.voiceVolume : e.settings.voiceVolume,
+      musicVolume: isNum(st.musicVolume) ? Math.min(1, Math.max(0, st.musicVolume)) : e.settings.musicVolume,
       tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
       explainTaps: typeof st.explainTaps === 'boolean' ? st.explainTaps : true,

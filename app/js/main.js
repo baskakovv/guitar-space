@@ -61,7 +61,8 @@ async function boot() {
 
   const applyVolume = () => {
     voice.setVolume(silent ? 0 : store.get().settings.voiceVolume);
-    synth.setMasterGain(silent ? 0 : 0.8);
+    // музыка (струны, оркестр, щелчки) была на ~12 дБ тише голоса: база 2,0 (+8 дБ к прежним 0,8), папа подстраивает «Громкостью музыки»
+    synth.setMasterGain(silent ? 0 : 2.0 * (store.get().settings.musicVolume ?? 1));
   };
   applyVolume();
 

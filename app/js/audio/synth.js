@@ -183,7 +183,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     notes.forEach((m, i) => bell(m, when + i * STEP[kind], { gain: kind === 'oops' ? 0.18 : 0.25, dur: kind === 'oops' ? 0.6 : 0.8 }));
   }
 
-  function setMasterGain(v) { out.gain.value = Math.min(1, Math.max(0, v)); }
+  function setMasterGain(v) { out.gain.value = Math.min(3, Math.max(0, v)); } // выше 1 — мягкий ограничитель мастер-шины не даст хрипеть
 
   let whooshBuf = null;
   /** «Вжух»: мягкий космический шорох ≈ 0,9 с. Широкий спектр — подавитель эха выучивает комнату сразу. */

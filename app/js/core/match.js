@@ -13,6 +13,17 @@ export function matchOpenString(freq, toleranceCents = 70) {
   return best;
 }
 
+/**
+ * Попал ли ребёнок в одну из нот: как judgeExpected без октав, но низкую ноту (ниже соль малой октавы, басовые струны),
+ * услышанную ровно на октаву выше, тоже засчитываем: микрофон планшета басы слышит по второй гармонике.
+ */
+export function kidPlayed(freq, expectedMidis, toleranceCents = 60) {
+  if (!(freq > 0)) return false;
+  if (judgeExpected(freq, expectedMidis, { toleranceCents }).ok) return true;
+  const low = expectedMidis.filter((m) => m < 55);
+  return low.length > 0 && judgeExpected(freq / 2, low, { toleranceCents }).ok;
+}
+
 export function judgeExpected(freq, expectedMidis, opts = {}) {
   const { toleranceCents = 60, allowOctave = false } = opts;
   const m = freqToMidi(freq);

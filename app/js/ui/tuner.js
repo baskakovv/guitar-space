@@ -1,4 +1,4 @@
-// Тюнер: крупная стрелка центов, «Подтяни ↑» / «Ослабь ↓», зелёный ±12 (держится до ±18), стрелка по медиане замеров. Используется шагом tune и экраном «Тюнер».
+// Тюнер: крупная стрелка центов, «Подтяни ↑» / «Ослабь ↓», зелёный ±20 (держится до ±28, 0,7 с), стрелка по медиане замеров. Используется шагом tune и экраном «Тюнер».
 import { micEnableButton } from './mic-enable.js';
 import { h, registerScreen, showScreen } from './screens.js';
 import { s, inkOn } from './visuals/svg.js';
@@ -29,8 +29,9 @@ export function tunerDing(app) {
   a.synth.bell(95, t + 0.1, { gain: 0.13, dur: 0.6 });
 }
 
-export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 1000, isTalking, ding }) {
-  const logic = createTuneLogic({ strings, holdMs });
+export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 700, isTalking, ding }) {
+  // папа: «настройка замучала, очень чувствительно» — зелёная ±20 центов (держится до ±28), держать 0,7 с
+  const logic = createTuneLogic({ strings, holdMs, okCents: 20, keepCents: 28 });
   const root = h('div', { class: 'tn' });
   const label = h('div', { class: 'tn-label' });
   const hint = h('div', { class: 'tn-hint' }, 'Играй струну');

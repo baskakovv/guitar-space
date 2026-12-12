@@ -146,6 +146,12 @@ function panelScreen(el, app, note = '') {
     app.applyVolume();
     app.voice.say(app.content.common.home[0]); // короткая реплика для проверки громкости
   }, { min: 0, max: 100, step: 10, fmt: (v) => `${v}%` });
+  const music = stepper('Громкость музыки', () => Math.round((get().settings.musicVolume ?? 1) * 100), (v) => {
+    setSetting({ musicVolume: v / 100 });
+    app.applyVolume();
+    const a = app.audio; const t = a.ctx.currentTime + 0.05; // проба: три струны и щелчок метронома
+    [55, 59, 64].forEach((m, i) => a.synth.pluck(m, t + i * 0.18, { dur: 0.8 })); a.synth.click(t + 0.7, true);
+  }, { min: 0, max: 100, step: 10, fmt: (v) => `${v}%` });
 
   el.append(
     h('div', { class: 'topbar' },
@@ -169,7 +175,7 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'panel-title' }, 'Звук'),
         h('div', { class: 'hint' }, app.mic?.state === 'ok' ? '🎤 Микрофон включён ✓' : '🎤 Микрофон выключен'),
         app.mic?.state === 'ok' ? null : micEnableButton(app),
-        vol, lat,
+        vol, music, lat,
         app.aecOn === false ? null : h('button', { class: 'btn btn-teal sound-check-btn', style: 'min-height:72px', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука'),
         h('div', { class: 'panel-title' }, 'Темп'),
         h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Всё помедленнее')),

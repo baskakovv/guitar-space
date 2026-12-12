@@ -75,7 +75,7 @@ test('tune: граница «другой струны» — 299 и 301 цент
   const f0 = 82.4069;
   const at = (c) => createTuneLogic({ strings: [6] }).feed({ freq: f0 * 2 ** (c / 1200), tMs: 0 }).state;
   assert.equal(at(299), 'high'); assert.equal(at(301), 'other'); assert.equal(at(-299), 'low'); assert.equal(at(-301), 'other');
-  assert.equal(at(11.9), 'ok'); assert.equal(at(12.5), 'high');
+  assert.equal(at(11.9), 'ok'); assert.equal(at(12.5), 'high'); // значения по умолчанию у логики; тюнер в игре берёт ±20
 });
 test('echo: граница допуска 0,35 доли', () => {
   assert.equal(judgeEcho([0, 1], [0, 1349], 1000).timingOk, true);
@@ -200,4 +200,15 @@ test('tune: настроенная шестая ещё звенит после �
   assert.equal(t.feed({ freq: 165, tMs: 1200 }).state, 'prev', 'и её обертон на октаву');
   assert.equal(t.feed({ freq: 146.8, tMs: 1300 }).state, 'other', 'ре — по-прежнему другая струна');
   hold(t, 110, 1800, 2900); assert.ok(t.isDone());
+});
+
+test('tune: мягкий режим тюнера в игре — зелёная ±20, держится до ±28', () => {
+  const t = createTuneLogic({ strings: [6], okCents: 20, keepCents: 28 }); const f = (c) => 82.41 * 2 ** (c / 1200);
+  for (let k = 0; k < 5; k++) t.feed({ freq: f(19), tMs: k * 100 });
+  assert.equal(t.feed({ freq: f(19), tMs: 500 }).state, 'ok');
+  for (let k = 6; k < 12; k++) t.feed({ freq: f(26), tMs: k * 100 });
+  assert.equal(t.feed({ freq: f(26), tMs: 1200 }).state, 'ok', 'гистерезис держит до ±28');
+  const u = createTuneLogic({ strings: [6], okCents: 20, keepCents: 28 }); let r;
+  for (let k = 0; k < 5; k++) r = u.feed({ freq: f(22), tMs: k * 100 });
+  assert.equal(r.state, 'high', 'вход — только в ±20');
 });
