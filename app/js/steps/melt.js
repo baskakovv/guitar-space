@@ -7,6 +7,7 @@ import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { freqToMidi, sfToMidi, parseSF, midiToName } from '../core/notes.js';
 import { createMelt, meltLeftFinger } from './melt-logic.js';
 import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
+import { kidPlayed } from '../core/match.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
 
 export const IDLE_MS = 20000;
@@ -26,10 +27,13 @@ function floeSvg() {
   return svg;
 }
 
+/** Вид подписи льдинки: поле `note` (ветки контента), иначе `label` (текущие уроки); значения string|note|color. */
+export const meltLabel = (step) => step.note ?? step.label ?? 'string';
+
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
   const { targets, rounds } = step;
-  const label = step.label ?? 'string';
+  const label = meltLabel(step);
   const melt = createMelt({ targets, rounds });
   ui.layout('wide');
   ui.pose('explain');
@@ -83,13 +87,14 @@ export async function run(stage, step, app, ui) {
   // с каждой льдинкой лёд на картинке теплеет: свечение растёт, с блока падают капли
   const setIce = () => { glow.style.opacity = String((melt.done() / rounds) * 0.85); };
 
-  // микрофон «ок», но нота не опознаётся (залепленная нота с ладом, расстройка): через ~20 с и после трёх промахов на одной льдинке — «Получилось ✓»
+  // микрофон «ок», но нота не опознаётся (залепленная нота с ладом, расстройка): через ~20 с и после трёх промахов — только подсказка;
+  // «Получилось ✓» ребёнку не показываем, пока микрофон работает (пропуск шага — папин)
   // gen — «поколение» таймера: просроченный вызов (карточка объяснения держала его, льдинка уже растаяла) ничего не делает
   let idleT = 0, wrongs = 0, gen = 0;
   const armIdle = () => {
     clearTimeout(idleT);
     const g = ++gen;
-    idleT = ui.later(IDLE_MS, () => { if (g === gen) { manual.show(); ui.idleHint(); } });
+    idleT = ui.later(IDLE_MS, () => { if (g === gen) { if (!micOk(app)) manual.show(); ui.idleHint(); } });
   };
   const stopIdle = () => { clearTimeout(idleT); gen++; };
   // пока открыта карточка «нажми — объясню», отсчёт стоит; после «Понятно» — заново 20 с
@@ -104,7 +109,7 @@ export async function run(stage, step, app, ui) {
     const f = floeSvg();
     const lab = h('div', { class: 'mt-floe-label' });
     if (label === 'color') lab.append(h('div', { class: 'mt-blob', style: { background: nm.color } }));
-    else if (label === 'notes') { lab.classList.add('word'); lab.textContent = nm.solfege; }
+    else if (label === 'note') { lab.classList.add('word'); lab.textContent = nm.solfege; }
     else lab.textContent = String(string);
     floeHost.replaceChildren(f, lab);
     floeHost.className = 'mt-floe appear';
@@ -139,7 +144,7 @@ export async function run(stage, step, app, ui) {
     const r = melt.feed(midi);
     if (r === 'wrong') {
       floeHost.classList.remove('shake'); void floeHost.offsetWidth; floeHost.classList.add('shake');
-      if (++wrongs >= 3) manual.show();
+      if (++wrongs >= 3 && !micOk(app)) manual.show();
     } else if (r === 'melt') {
       busy = true;
       stopIdle();
@@ -153,9 +158,16 @@ export async function run(stage, step, app, ui) {
       });
     }
   }
+  // басы микрофон планшета слышит на октаву выше: цель засчитываем через kidPlayed, как в play
+  function feedFreq(freq) {
+    if (busy || melt.isDone()) return;
+    const cur = melt.current();
+    const target = cur ? sfToMidi(cur) : null;
+    feedMidi(target != null && kidPlayed(freq, [target]) ? target : Math.round(freqToMidi(freq)));
+  }
   listen(app, ui, 'onset', (ev) => {
     if (!(ev.freq > 0) || voiceTalking(app)) return;
-    feedMidi(Math.round(freqToMidi(ev.freq)));
+    feedFreq(ev.freq);
   });
 
   paintCount(); setIce();

@@ -96,7 +96,7 @@ export async function run(stage, step, app, ui) {
       manualHit = false;
       let timer = 0, grace = 0, idleT = 0;
       const finish = () => { clearTimeout(timer); clearTimeout(grace); clearTimeout(idleT); pending = null; resolve(ons); };
-      const arm = () => { idleT = setTimeout(() => { manual.show(); ui.idleHint(); }, 14000); };
+      const arm = () => { idleT = setTimeout(() => { if (!micOk(app)) manual.show(); ui.idleHint(); }, 14000); };
       arm();
       // объяснение открыто: все таймеры окна стоят; «Понятно» — собранное сбрасываем и ждём повтор заново
       ui.onExplain({

@@ -7,7 +7,8 @@ import { storageText } from '../store/persist.js';
 
 const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
 
-function gate(el, app, onPass) {
+/** Папин замок (умножение). `onBack` — кнопка «Назад»; по умолчанию ведёт домой. */
+export function dadGate(el, app, onPass, onBack = () => showScreen('home')) {
   const [a, b] = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
   const answer = String(a * b);
   let typed = '';
@@ -34,7 +35,7 @@ function gate(el, app, onPass) {
     h('div', { class: 'gate-q' }, `${a} × ${b} =`),
     display,
     h('div', { class: 'keypad' }, keys),
-    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Назад'),
+    h('button', { class: 'btn btn-ghost', onclick: () => onBack() }, '◀ Назад'),
   );
   el.append(h('div', { class: 'center-wrap' }, h('div', { class: 'gate-title' }, 'Только для взрослых'), panel));
 }
@@ -193,7 +194,7 @@ function dadScreen(el, params, app) {
   app.akkordiy.pose('think');
   app.akkordiy.hide();
   const open = () => { el.replaceChildren(); panelScreen(el, app, params.loaded ? 'Прогресс загружен ✓' : ''); };
-  if (params.pass) open(); else gate(el, app, open);
+  if (params.pass) open(); else dadGate(el, app, open);
 }
 
 export function registerDad() {
