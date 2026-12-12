@@ -1,0 +1,13 @@
+{
+  "akkordiy": {
+    "voice_id": "vt4G6GKRrgafqoNjfn0p",
+    "name": "Аккордий — кот-капитан",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.8,
+      "style": 0.3,
+      "use_speaker_boost": true
+    }
+  }
+}
