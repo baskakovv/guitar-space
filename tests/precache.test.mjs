@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, existsSync, readdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shouldRegister } from '../app/js/core/sw-register.js';
+
+const APP = fileURLToPath(new URL('../app/', import.meta.url));
+const TOOL = fileURLToPath(new URL('../tools/build_precache.py', import.meta.url));
+const out = join(mkdtempSync(join(tmpdir(), 'pc-')), 'precache.json');
+execFileSync('python3', [TOOL, '--out', out]);
+const pc = JSON.parse(readFileSync(out, 'utf8'));
+const set = new Set(pc.files);
+const json = (p) => JSON.parse(readFileSync(APP + p, 'utf8'));
+
+function paths(o, acc = []) {
+  if (typeof o === 'string') { if (/^(assets|audio)\/.+\.[a-z0-9]+$/i.test(o)) acc.push(o); }
+  else if (o && typeof o === 'object') Object.values(o).forEach((v) => paths(v, acc));
+  return acc;
+}
+
+test('precache: version и список', () => {
+  assert.match(pc.version, /^[0-9a-f]{10}$/);
+  for (const f of pc.files) assert.ok(existsSync(APP + f), `нет файла ${f}`);
+  for (const f of ['index.html', 'manifest.webmanifest', 'js/main.js', 'css/main.css']) assert.ok(set.has(f), f);
+});
+
+test('precache: исключения', () => {
+  for (const f of pc.files) {
+    assert.ok(!/^(mic-test|dev)\//.test(f), f);
+    assert.ok(!/(^|\/)_[^/]*\.json$/.test(f), f);
+    assert.ok(f !== 'precache.json' && f !== 'sw.js', f);
+  }
+});
+
+test('precache: bg/src/song/спрайты/голос из контента покрыты', () => {
+  const srcs = [json('content/planets.json'), json('content/common.json'), json('content/terms.json')];
+  for (const f of readdirSync(APP + 'content/lessons')) if (!f.startsWith('_')) srcs.push(json('content/lessons/' + f));
+  for (const f of readdirSync(APP + 'content/songs')) srcs.push(json('content/songs/' + f));
+  for (const p of srcs.flatMap((s) => paths(s))) assert.ok(set.has(p), `не в precache: ${p}`);
+  for (const f of readdirSync(APP + 'content/songs')) assert.ok(set.has('content/songs/' + f), f);
+  for (const f of readdirSync(APP + 'content/lessons')) if (!f.startsWith('_')) assert.ok(set.has('content/lessons/' + f), f);
+  for (const f of readdirSync(APP + 'assets/akkordiy')) assert.ok(set.has('assets/akkordiy/' + f), f);
+  for (const id of Object.keys(json('audio/voice/manifest.json'))) assert.ok(set.has(`audio/voice/${id}.mp3`), id);
+  assert.ok(set.has('audio/voice/manifest.json'));
+  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) assert.ok(set.has('assets/icons/' + f), f);
+});
+
+test('precache: ворклеты и скрипты покрыты', () => {
+  for (const f of readdirSync(APP + 'worklets')) assert.ok(set.has('worklets/' + f), f);
+});
+
+test('manifest: поля', () => {
+  const m = json('manifest.webmanifest');
+  assert.equal(m.name, 'Аккордий: гитара в космосе');
+  assert.equal(m.short_name, 'Аккордий');
+  assert.equal(m.start_url, './'); assert.equal(m.scope, './');
+  assert.equal(m.display, 'standalone'); assert.equal(m.orientation, 'landscape');
+  assert.equal(m.background_color, '#0b1030');
+  assert.ok(m.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+  for (const i of m.icons) assert.ok(existsSync(APP + i.src), i.src);
+});
+
+test('sw-register: shouldRegister', () => {
+  const L = (hostname, search = '') => ({ hostname, search });
+  assert.equal(shouldRegister(L('localhost')), false);
+  assert.equal(shouldRegister(L('127.0.0.1')), false);
+  assert.equal(shouldRegister(L('[::1]')), false);
+  assert.equal(shouldRegister(L('localhost', '?dev=1&sw=1')), true);
+  assert.equal(shouldRegister(L('baskakovv.github.io')), true);
+});

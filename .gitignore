@@ -7,3 +7,4 @@ voice/samples/
 .private-words
 .claude/
 app/content/lessons/_*.json
+app/precache.json

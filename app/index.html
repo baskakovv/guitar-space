@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1030">
 <title>Космический экипаж Аккордия</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/main.css">
 <link rel="stylesheet" href="css/visuals.css">
 <link rel="stylesheet" href="css/player.css">
@@ -17,6 +19,7 @@
 <div id="akk" aria-live="polite"></div>
 <div id="rotate" aria-hidden="true"><img src="assets/akkordiy/think.webp" alt="" draggable="false"><div class="rotate-text">Поверни планшет 🔄</div></div>
 <script type="module" src="js/main.js"></script>
+<script type="module">import { initSw } from "./js/core/sw-register.js"; initSw().catch((e) => console.warn("sw", e));</script>
 <noscript>Для игры нужен включённый JavaScript.</noscript>
 </body>
 </html>
