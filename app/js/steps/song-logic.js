@@ -103,10 +103,11 @@ const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1 };
  * при double — удвоение партии колокольчиком на октаву выше. Ждущий режим молчит целиком.
  * → [{beat, kind:'click'|'pluck'|'bell', midi, dur, gain, accent}] — всё уйдёт через synth и транспорт.
  */
-export function scheduleItems({ orch = [], events = [], kidPlays = false, double = false, wait = false }) {
+export function scheduleItems({ orch = [], events = [], kidPlays = false, double = false, wait = false, silent = false }) {
   if (wait) return [];
   const out = [];
   for (const o of orch) {
+    if (silent && o.voice !== 'click') continue; // «Сам» без оркестра: слышен только тихий метроном
     if (o.voice === 'click') out.push({ beat: o.beat, kind: 'click', midi: 0, dur: 0.1, gain: 0.2, accent: Boolean(o.accent) });
     else out.push({ beat: o.beat, kind: 'pluck', midi: o.midi, dur: Math.min(o.durBeats, 1.5), gain: GAIN[o.voice] ?? 0.2, accent: false });
   }
@@ -152,7 +153,7 @@ export function leakItems(items, startMs, msPerBeat) {
  * onsets [{tMs, freq}], leaks [{tSec, midi}], expected [{tSec, midis}] → onsets без утечек. Атаки без высоты не трогаем.
  * Колокольчик лежит ровно на +12 над партией: его высота — утечка, а собственная нота ребёнка (−12) остаётся.
  */
-export function dropLeaks(onsets, leaks, expected, { windowMs = 150, semis = 1 } = {}) {
+export function dropLeaks(onsets, leaks, expected, { windowMs = WINDOW_MS, semis = 1 } = {}) {
   const w = windowMs / 1000;
   return onsets.filter(o => {
     if (!(o.freq > 0)) return true;
@@ -161,3 +162,6 @@ export function dropLeaks(onsets, leaks, expected, { windowMs = 150, semis = 1 }
     return expected.some(e => Math.abs(t - e.tSec) <= w && e.midis.some(x => Math.abs(m - x) <= semis));
   });
 }
+
+/** Атака годится для засчитывания только с высотой: щелчок метронома безвысотный и в счёт не идёт никогда. */
+export function isScorableOnset(ev) { return Boolean(ev) && ev.freq > 0; }

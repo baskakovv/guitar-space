@@ -166,8 +166,15 @@ async function run(lessonId, opts, app) {
     bubbleObs = new MutationObserver(() => { if (!el.isConnected) { bubbleObs.disconnect(); return; } placeBubble(); });
     bubbleObs.observe(bubbleEl, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
   }
-  const onResize = () => { if (!el.isConnected) globalThis.window?.removeEventListener?.('resize', onResize); else { measureNav(); placeBubble(); } };
+  const onResize = () => { measureNav(); placeBubble(); };
   globalThis.window?.addEventListener?.('resize', onResize);
+  // кнопки вверху меняются между шагами (например, появляется «Папе»): пересчитываем отступы реплики
+  let navObs = null;
+  if (typeof ResizeObserver === 'function') {
+    navObs = new ResizeObserver(() => measureNav());
+    for (const b of [homeBtn, backBtn, againBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
+  }
+  const stopNavWatch = () => { globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
   function setLayout(mode) {
     const m = mode === 'wide' ? 'wide' : 'normal';
     el.dataset.layout = m;
@@ -285,7 +292,7 @@ async function run(lessonId, opts, app) {
     else if (state.finished) ended = true;
   }
   ctl = null;
-  if (result) return result;
+  if (result) { stopNavWatch(); return result; }
 
   // ---------- конец урока ----------
   const stars = starsFromScores(scores);
@@ -321,8 +328,9 @@ async function run(lessonId, opts, app) {
     c.cancel();
     if (!aborted) { app.voice.stop(); akk.clear(); }
     ctl = null;
-    if (out.ev === 'exit') return { stars, left: true, planetId: null, level: levelAfter };
+    if (out.ev === 'exit') { stopNavWatch(); return { stars, left: true, planetId: null, level: levelAfter }; }
   }
+  stopNavWatch();
   return { stars, left: false, planetId: planetJustDone ? planet.id : null, level: levelAfter };
 }
 

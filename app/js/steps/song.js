@@ -16,7 +16,7 @@ import { ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual 
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, laneLabels, scheduleItems, formLength,
-  dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
+  dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -161,7 +161,7 @@ export async function run(stage, step, app, ui) {
 
   // ---------- микрофон ----------
   listen(app, ui, 'onset', (ev) => {
-    if (voiceTalking(app) || !cur || !(ev.freq > 0)) return;
+    if (voiceTalking(app) || !cur || !isScorableOnset(ev)) return;
     if (cur.kind === 'wait') return waitFeed(ev.freq);
     if (!cur.judged) return;
     const o = { tMs: micTime(app, ev), freq: ev.freq };
@@ -190,7 +190,9 @@ export async function run(stage, step, app, ui) {
     passTempo = tempo;
     const msPerBeat = 60000 / passTempo;
     const lead = 0.4;
-    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double) });
+    // «Сам»: приложение молчит, слышен только тихий метроном (если папа не включил «Оркестр в режиме «Сам»»)
+    const silent = !listenOnly && !double && !settingsNow().orchestraSolo;
+    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double), silent });
     transport = createTransport(ctx, { tempo: passTempo });
     transport.start(items.map((it) => ({ beat: it.beat, play: (when) => playItem(it, when) })), lead);
     const startMs = performance.now() + lead * 1000;

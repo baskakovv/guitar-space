@@ -13,7 +13,7 @@ export function emptyState() {
     rewards: [],
     current: null,
     songs: {},
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, headphones: false, aec: null },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null },
   };
 }
 
@@ -148,6 +148,7 @@ function normalize(o) {
       tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
       explainTaps: typeof st.explainTaps === 'boolean' ? st.explainTaps : true,
+      orchestraSolo: st.orchestraSolo === true, // «Сам» под оркестр (по умолчанию тихий метроном)
       headphones: st.headphones === true, // играем в наушниках: эхоподавление и его гейты выключены
       aec: cleanAec(st.aec), // итог последней проверки звука
     },

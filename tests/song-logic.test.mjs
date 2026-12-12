@@ -253,3 +253,28 @@ test('ждущий режим: isHit — нота уже сыграна; сти�
   assert.equal(w.isHit(0), true);
   assert.equal(w.index(), 1);
 });
+
+// ---------- «Сам» молчит: только метроном ----------
+import { isScorableOnset } from '../app/js/steps/song-logic.js';
+test('scheduleItems silent: от оркестра остаются только щелчки; колокольчика нет', () => {
+  const tl = timeline(eloc, 'green', { countInBars: 1 }), orch = orchestra(eloc, 'green', { countInBars: 1 });
+  const all = scheduleItems({ orch, events: tl.events, kidPlays: false, double: false });
+  const quiet = scheduleItems({ orch, events: tl.events, kidPlays: false, double: false, silent: true });
+  assert.ok(all.some(i => i.kind === 'pluck'));
+  assert.ok(quiet.length > 0 && quiet.every(i => i.kind === 'click'));
+  assert.ok(quiet.some(i => i.accent) && quiet.length < all.length);
+});
+test('щелчок метронома никогда не засчитывается: без высоты — не годится, а без атак все ноты промах', () => {
+  assert.equal(isScorableOnset({ freq: 0 }), false);
+  assert.equal(isScorableOnset({ freq: null }), false);
+  assert.equal(isScorableOnset({ freq: 220 }), true);
+  const tl = timeline(eloc, 'green', { countInBars: 1 });
+  const v = judgeSong(tl.events, [], { msPerBeat: 1000, startMs: 0, windowMs: WINDOW_MS, latencyMs: 0 });
+  assert.equal(v.accuracy, 0);
+});
+test('dropLeaks: окно утечки равно WINDOW_MS (170 мс рано на той же высоте не теряется как утечка вне ноты)', () => {
+  const leaks = [{ tSec: 1, midi: 60 }];
+  const on = [{ tMs: 1000 + 170, freq: midiToFreq(60) }];
+  assert.equal(dropLeaks(on, leaks, [{ tSec: 1.17, midis: [60] }]).length, 1);
+  assert.equal(dropLeaks([{ tMs: 1000 + 185, freq: midiToFreq(60) }], leaks, [{ tSec: 5, midis: [40] }]).length, 1);
+});

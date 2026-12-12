@@ -62,7 +62,7 @@ test('parse приводит поля неверного типа к безоп�
   }));
   assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
   assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
-  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, tempoFactor: 1, fingerLegend: true, explainTaps: true, headphones: false, aec: null });
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null });
   assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
 });
 test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
