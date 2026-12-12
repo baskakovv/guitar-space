@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>Подавление эха — стенд</h1>
-<p class="note">Считает ядро <code>core/aec.js</code> на синтетике из <code>tests/fixtures</code> прямо в странице. Звук не играет. Откройте с корня репозитория (нужна папка tests/).</p>
+<p class="note">Считает ядро <code>core/aec.js</code> на синтетике из <code>dev/aec-signals.mjs</code> прямо в странице. Звук не играет.</p>
 <div class="ctl">
   <label>Сценарий <select id="kind">
     <option value="erle">речь + оркестр</option>
@@ -40,7 +40,7 @@
 <canvas id="cDel"></canvas><p class="cap">Задержка: оценка AEC (жёлтый), настоящая (пунктир), сдвиг опоры (голубой).</p>
 <script type="module">
 import { createAec } from '../js/core/aec.js';
-import { buildScenario, energy, db } from '../../tests/fixtures/aec-signals.mjs';
+import { buildScenario, energy, db } from './aec-signals.mjs';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

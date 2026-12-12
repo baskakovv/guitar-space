@@ -163,6 +163,7 @@ function panelScreen(el, app, note = '') {
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Звук'),
         vol, lat,
+        h('button', { class: 'btn btn-teal sound-check-btn', style: 'min-height:72px', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука'),
         h('div', { class: 'panel-title' }, 'Темп'),
         h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Всё помедленнее')),
         h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'),

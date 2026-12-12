@@ -3,7 +3,7 @@
 import { textHash } from '../core/hash.js';
 import { getAudioContext, getMaster } from './context.js';
 
-const CACHE_SIZE = 24; // столько расшифрованных фраз держим в памяти
+const CACHE_SIZE = 8; // столько расшифрованных фраз держим в памяти (LRU): каждая — до нескольких МБ PCM
 const RESUME_WAIT_MS = 1500; // контекст не проснулся — говорим через speechSynthesis
 const SAFETY_EXTRA_S = 1.5; // onended не пришёл — завершаем по длительности + запас
 

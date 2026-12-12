@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEC — замер скорости (без звука)</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; background: #0b1030; color: #e7ecff; margin: 0; padding: 20px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  .note { opacity: .75; margin: 0 0 14px; max-width: 900px; }
+  button { font: inherit; padding: 8px 18px; border-radius: 10px; border: 0; background: #ffb21e; color: #0b1030; font-weight: 800; min-height: 48px; cursor: pointer; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 14px 0; }
+  .sum div { background: #18204f; border-radius: 12px; padding: 10px 14px; }
+  .sum b { display: block; font-size: 26px; }
+  .good b { color: #3ddc84; } .bad b { color: #ff5a5a; }
+  pre { background: #121947; padding: 12px; border-radius: 12px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Подавление эха — замер скорости</h1>
+<p class="note">Только для разработки, звука нет. 1) Настоящий ворклет <code>worklets/aec-processor.js</code> в <code>OfflineAudioContext</code> на 30 с синтетики:
+коэффициент реального времени = время счёта / 30 с (цель &lt; 0,15). 2) Тот же файл ворклета на главном потоке, по квантам 128: p99 и максимум на квант
+(в AudioWorklet нет <code>performance.now</code>, поэтому покванты меряем так), в том числе кванты с пересчётом задержки (в сигнале несколько скачков задержки).
+Бюджет кванта при 48 кГц — 2,67 мс.</p>
+<button id="go">Замерить</button> <span id="msg"></span>
+<div class="sum" id="sum"></div>
+<pre id="log"></pre>
+<script type="module">
+import { buildScenario } from './aec-signals.mjs';
+
+const SR = 48000, SECONDS = 30, Q = 128;
+const $ = (id) => document.getElementById(id);
+const log = (t) => { $('log').textContent += t + '\n'; };
+
+/** 30 с: речь+оркестр с разной задержкой (скачки → пересчёты), двойной разговор, скачок 120→160, эхо с мягким ограничением. */
+function build() {
+  const parts = [
+    buildScenario('erle', 1, { delayMs: 80, whoosh: 0.8 }),
+    buildScenario('doubleTalk', 2, { delayMs: 140 }),
+    buildScenario('delayJump', 3),
+    buildScenario('erle', 4, { delayMs: 220 }),
+    buildScenario('echoOnly', 5, { delayMs: 60 }),
+  ];
+  const n = SR * SECONDS, mic = new Float32Array(n), ref = new Float32Array(n);
+  const marks = []; // секунды, где меняется задержка
+  let at = 0;
+  for (const p of parts) {
+    marks.push(at / SR);
+    const k = Math.min(p.n, n - at);
+    for (let i = 0; i < k; i++) { mic[at + i] = p.mic[i]; ref[at + i] = p.ref[i]; }
+    at += k;
+    if (at >= n) break;
+  }
+  return { mic, ref, n, marks };
+}
+
+async function offline(sig) {
+  const ctx = new OfflineAudioContext({ numberOfChannels: 1, length: sig.n, sampleRate: SR });
+  await ctx.audioWorklet.addModule(new URL('../worklets/aec-processor.js', import.meta.url).href);
+  const node = new AudioWorkletNode(ctx, 'aec', { numberOfInputs: 2, numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { maxDelayMs: 400 } });
+  const mk = (x) => { const b = ctx.createBuffer(1, sig.n, SR); b.copyToChannel(x, 0); const s = ctx.createBufferSource(); s.buffer = b; return s; };
+  const m = mk(sig.mic), r = mk(sig.ref);
+  m.connect(node, 0, 0); r.connect(node, 0, 1);
+  node.connect(ctx.destination, 0, 0);
+  m.start(); r.start();
+  const t0 = performance.now();
+  await ctx.startRendering();
+  return performance.now() - t0;
+}
+
+async function perQuantum(sig) {
+  const proc = [];
+  globalThis.sampleRate = SR; globalThis.currentTime = 0;
+  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { sent: [], onmessage: null, postMessage: (m) => this.port.sent.push(m) }; } };
+  globalThis.registerProcessor = (name, cls) => proc.push([name, cls]);
+  await import('../worklets/aec-processor.js?bench=1');
+  const Cls = proc.find(([n]) => n === 'aec')[1];
+  const p = new Cls({ numberOfInputs: 2, numberOfOutputs: 2, processorOptions: { maxDelayMs: 400 } });
+  const inM = new Float32Array(Q), inR = new Float32Array(Q), o0 = new Float32Array(Q), o1 = new Float32Array(Q);
+  const inputs = [[inM], [inR]], outputs = [[o0], [o1]];
+  const times = [], delays = [];
+  let lastDelay = null, realignAt = [];
+  for (let i = 0; i + Q <= sig.n; i += Q) {
+    inM.set(sig.mic.subarray(i, i + Q)); inR.set(sig.ref.subarray(i, i + Q));
+    globalThis.currentTime = i / SR;
+    const t0 = performance.now();
+    p.process(inputs, outputs, {});
+    times.push(performance.now() - t0);
+    while (p.port.sent.length) {
+      const d = p.port.sent.shift().state?.delayMs;
+      if (d != null && lastDelay != null && Math.abs(d - lastDelay) > 3) realignAt.push(i / SR);
+      if (d != null) lastDelay = d;
+    }
+  }
+  return { times, realignAt };
+}
+
+const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+
+async function run() {
+  $('msg').textContent = 'считаю…';
+  await new Promise((r) => setTimeout(r, 30));
+  const sig = build();
+  log(`сигнал: ${SECONDS} с, ${SR} Гц; смены задержки на секундах ${sig.marks.map((x) => x.toFixed(0)).join(', ')}`);
+  const out = {};
+  try {
+    const ms = await offline(sig);
+    out.realtimeFactor = ms / 1000 / SECONDS;
+    log(`OfflineAudioContext: ${ms.toFixed(0)} мс на ${SECONDS} с`);
+  } catch (e) { log(`OfflineAudioContext не сработал: ${e.message}`); }
+  const q = await perQuantum(sig);
+  const t = q.times, budget = (Q / SR) * 1000;
+  out.p50 = pct(t, 0.5); out.p99 = pct(t, 0.99); out.max = Math.max(...t);
+  out.mainThreadFactor = t.reduce((a, b) => a + b, 0) / 1000 / SECONDS;
+  out.realigns = q.realignAt.length;
+  // кванты вокруг пересчётов (±0,3 с): худшие
+  const near = [];
+  for (const s of q.realignAt) for (let k = Math.max(0, Math.floor((s - 0.1) * SR / Q)); k < Math.min(t.length, Math.ceil((s + 0.3) * SR / Q)); k++) near.push(t[k]);
+  out.maxNearRealign = near.length ? Math.max(...near) : null;
+  log(`по квантам (главный поток): p50 ${out.p50.toFixed(3)} мс, p99 ${out.p99.toFixed(3)} мс, max ${out.max.toFixed(3)} мс; бюджет ${budget.toFixed(2)} мс; пересчётов задержки ${out.realigns}`);
+  const cell = (k, v, good) => `<div class="${good ? 'good' : 'bad'}">${k}<b>${v}</b></div>`;
+  $('sum').innerHTML = [
+    out.realtimeFactor != null ? cell('Коэфф. реального времени (Offline, цель < 0,15)', out.realtimeFactor.toFixed(3), out.realtimeFactor < 0.15) : cell('Offline', 'нет', false),
+    cell('Главный поток: доля времени', out.mainThreadFactor.toFixed(3), out.mainThreadFactor < 0.15),
+    cell('Квант p99, мс', out.p99.toFixed(3), out.p99 < budget * 0.5),
+    cell('Квант max, мс', out.max.toFixed(3), out.max < budget),
+    cell('Max возле пересчёта задержки, мс', out.maxNearRealign?.toFixed(3) ?? '—', out.maxNearRealign == null || out.maxNearRealign < budget),
+    cell('Пересчётов задержки', String(out.realigns), true),
+  ].join('');
+  window.__bench = out;
+  $('msg').textContent = 'готово';
+}
+$('go').addEventListener('click', run);
+if (new URLSearchParams(location.search).get('run') !== '0') run();
+</script>
+</body>
+</html>
