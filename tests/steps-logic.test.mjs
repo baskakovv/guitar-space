@@ -181,4 +181,5 @@ test('tune: сильно расстроенная струна (−2,5 тона)
   assert.equal(at(-280).state, 'low');
   const oct = at(1205); assert.equal(oct.state, 'ok'); assert.ok(Math.abs(oct.cents - 5) < 0.5, 'обертон на октаву свёрнут к струне');
   assert.equal(at(1000).state, 'other', 'ре вместо ми (не октава) — другая струна');
+  assert.equal(at(2400).state, 'other', 'первая струна (две октавы выше шестой) — не шестая');
 });
