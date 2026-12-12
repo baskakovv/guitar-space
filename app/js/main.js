@@ -1,0 +1,95 @@
+// Точка входа: собирает объект app и открывает стартовый экран.
+import * as progress from './store/progress.js';
+import { loadSong } from './core/song.js';
+import { getAudioContext } from './audio/context.js';
+import { createSynth } from './audio/synth.js';
+import { createVoice } from './audio/voice.js';
+import { createMic } from './audio/mic.js';
+import { createFakeMic, bindDevKeys } from './audio/fake-mic.js';
+import { createAkkordiy } from './ui/akkordiy.js';
+import { initScreens, showScreen } from './ui/screens.js';
+import { registerHome } from './ui/home.js';
+import { registerMap } from './ui/map.js';
+import { registerDad } from './ui/dad.js';
+import { registerNamePlanet } from './ui/name-planet.js';
+
+const params = new URLSearchParams(location.search);
+const dev = params.has('dev') && params.get('dev') !== '0';
+const silent = params.get('silent') === '1';
+
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Не загрузилось: ${url} (${r.status})`);
+  return r.json();
+}
+
+function todayISO(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function makeProgress() {
+  let state;
+  try { state = progress.load(); } catch { state = progress.emptyState(); }
+  return {
+    get: () => state,
+    update(fn) {
+      state = fn(state);
+      try { progress.save(state); } catch (e) { console.warn('Не удалось сохранить прогресс', e); }
+    },
+  };
+}
+
+async function boot() {
+  const store = makeProgress();
+  const ctx = getAudioContext();
+  const synth = createSynth(ctx);
+  const voice = createVoice();
+  const mic = dev ? createFakeMic() : createMic(ctx);
+  if (dev) bindDevKeys(mic, window);
+
+  const applyVolume = () => {
+    voice.setVolume(silent ? 0 : store.get().settings.voiceVolume);
+    synth.setMasterGain(silent ? 0 : 0.8);
+  };
+  applyVolume();
+
+  const [planets, common] = await Promise.all([getJson('content/planets.json'), getJson('content/common.json')]);
+  const cache = new Map();
+  const cached = (key, make) => {
+    if (!cache.has(key)) cache.set(key, make().catch((e) => { cache.delete(key); throw e; }));
+    return cache.get(key);
+  };
+
+  const app = {
+    progress: store,
+    content: {
+      planets,
+      common,
+      lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
+      song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
+    },
+    audio: { ctx, synth },
+    voice,
+    mic,
+    akkordiy: null,
+    dev,
+    silent,
+    applyVolume,
+    today: () => todayISO(),
+  };
+  app.akkordiy = createAkkordiy(document.getElementById('akk'), voice);
+
+  initScreens(document.getElementById('app'), app);
+  registerHome();
+  registerMap();
+  registerDad();
+  registerNamePlanet();
+  globalThis.app = app; // для отладки и проверок в консоли
+  await showScreen('start');
+}
+
+boot().catch((e) => {
+  console.error(e);
+  document.getElementById('app').textContent = 'Не получилось запустить корабль. Обновите страницу.';
+});

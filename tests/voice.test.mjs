@@ -76,3 +76,20 @@ test('речь завершается по onend', async () => {
   spoken[0].onend();
   await p;
 });
+
+test('страховочный таймер: 4 с для короткого текста', async (t) => {
+  const { spoken } = install();
+  const realSet = globalThis.setTimeout;
+  const delays = [];
+  globalThis.setTimeout = (fn, ms, ...a) => { delays.push(ms); return realSet(ms >= 4000 ? () => fn() : fn, ms >= 4000 ? 1 : ms, ...a); };
+  try {
+    const v = createVoice();
+    await v.load();
+    await v.say({ text: 'Короткая' }); // onend не приходит → резолв по таймеру
+    assert.equal(spoken.length, 1);
+    assert.ok(delays.includes(4000));
+    delays.length = 0;
+    await v.say({ text: 'x'.repeat(500) });
+    assert.ok(delays.includes(25000));
+  } finally { globalThis.setTimeout = realSet; }
+});

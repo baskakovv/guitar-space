@@ -136,5 +136,7 @@ export function createSynth(ctx) {
     notes.forEach((m, i) => bell(m, when + i * STEP[kind], { gain: kind === 'oops' ? 0.18 : 0.25, dur: kind === 'oops' ? 0.6 : 0.8 }));
   }
 
-  return { pluck, bell, click, clap, chime };
+  function setMasterGain(v) { out.gain.value = Math.min(1, Math.max(0, v)); }
+
+  return { pluck, bell, click, clap, chime, setMasterGain };
 }

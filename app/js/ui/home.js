@@ -1,0 +1,95 @@
+// Стартовый экран и «кабина» (home).
+import { h, registerScreen, showScreen } from './screens.js';
+import { unlockAudio } from '../audio/context.js';
+import { akkordiyLevel, nextLesson } from '../store/progress.js';
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function startScreen(el, params, app) {
+  app.akkordiy.pose('wave');
+  let going = false;
+  const go = async () => {
+    if (going) return;
+    going = true;
+    // всё по жесту ребёнка, но ничего не блокирует вход
+    unlockAudio();
+    Promise.resolve(app.mic.start()).catch((e) => console.warn('mic', e));
+    try { await app.voice.load(); } catch (e) { console.warn('voice', e); }
+    showScreen('home', { greet: true });
+  };
+  el.append(
+    h('div', { class: 'start-title' },
+      h('div', { class: 'logo' }, 'Космический экипаж'),
+      h('div', { class: 'logo logo-big' }, 'Аккордия')),
+    h('button', { class: 'btn btn-gold btn-huge start-btn', onclick: go }, '🚀 Взлетаем!'),
+  );
+}
+
+function shelf(app, st) {
+  const earned = new Set(st.rewards);
+  const caps = app.content.planets.planets.map((p) => p.reward).filter(Boolean);
+  for (const id of st.rewards) if (!caps.some((c) => c.id === id)) caps.push({ id, label: id });
+  return h('div', { class: 'panel shelf' },
+    h('div', { class: 'panel-title' }, 'Мои кепки'),
+    h('div', { class: 'shelf-row' }, caps.map((c) => {
+      const got = earned.has(c.id);
+      const img = h('img', { src: `assets/caps/${c.id}.webp`, alt: c.label, draggable: 'false' });
+      const slot = h('div', { class: `cap ${got ? 'got' : 'locked'}`, title: c.label }, img);
+      img.addEventListener('error', () => { img.replaceWith(h('span', { class: 'cap-emoji' }, '🧢')); });
+      return slot;
+    })));
+}
+
+function homeScreen(el, params, app) {
+  const st = app.progress.get();
+  const order = app.content.planets.order;
+  const lv = akkordiyLevel(st.xp);
+  const next = nextLesson(st, order);
+  app.akkordiy.pose('wave');
+
+  const buttons = [];
+  if (st.current) {
+    buttons.push(h('button', {
+      class: 'btn btn-gold btn-huge',
+      onclick: () => showScreen('lesson', { lessonId: st.current.lessonId, step: st.current.step }),
+    }, '▶️ Продолжить полёт'));
+  }
+  buttons.push(h('button', {
+    class: `btn ${st.current ? 'btn-teal' : 'btn-gold btn-huge'}`,
+    onclick: () => {
+      if (!next) {
+        app.akkordiy.pose('celebrate');
+        app.akkordiy.say('Все уроки пройдены! Скоро будут новые планеты.');
+        return;
+      }
+      showScreen('lesson', { lessonId: next });
+    },
+  }, '🚀 Полёт дня'));
+
+  el.append(
+    h('div', { class: 'home-top' },
+      h('div', { class: 'panel plate' },
+        h('div', { class: 'plate-title' }, `Уровень ${lv.level}`),
+        h('div', { class: 'bar', title: `${lv.into} из ${lv.need}` }, h('div', { class: 'bar-fill', style: { width: `${lv.into}%` } })),
+        h('div', { class: 'plate-sub' }, `${lv.into} / ${lv.need} ✨`)),
+      h('div', { class: 'panel plate' },
+        h('div', { class: 'plate-title' }, `⭐ × ${st.days.length}`),
+        h('div', { class: 'plate-sub' }, 'дней в полёте')),
+      h('button', { class: 'btn btn-ghost dad-btn', 'aria-label': 'Папа', onclick: () => showScreen('dad') }, '👨 Папа')),
+    h('div', { class: 'home-main' },
+      h('div', { class: 'home-buttons' },
+        ...buttons,
+        h('div', { class: 'row3' },
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('map') }, '🗺 Карта'),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('tuner') }, '🎸 Тюнер'),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('album') }, '📼 Альбом'))),
+      shelf(app, st)),
+  );
+
+  if (params.greet) app.akkordiy.say(pick(app.content.common.idle));
+}
+
+export function registerHome() {
+  registerScreen('start', { mount: startScreen });
+  registerScreen('home', { mount: homeScreen });
+}

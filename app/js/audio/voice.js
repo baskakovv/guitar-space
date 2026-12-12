@@ -21,6 +21,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     if (!current) return;
     const c = current;
     current = null;
+    c.clear?.();
     try { c.audio?.pause(); } catch { /* ignore */ }
     try { globalThis.speechSynthesis?.cancel(); } catch { /* ignore */ }
     c.done();
@@ -53,9 +54,14 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       u.volume = volume;
       const v = pickRuVoice();
       if (v) u.voice = v;
-      u.onend = () => resolve();
-      u.onerror = () => resolve();
-      try { synth.speak(u); } catch (e) { console.warn(e); resolve(); }
+      // Android Chrome иногда не присылает onend: не виснем навсегда
+      const limit = Math.min(25000, Math.max(4000, 120 * text.length));
+      const timer = setTimeout(() => resolve(), limit);
+      const end = () => { clearTimeout(timer); resolve(); };
+      entry.clear = () => clearTimeout(timer);
+      u.onend = end;
+      u.onerror = end;
+      try { synth.speak(u); } catch (e) { console.warn(e); end(); }
     });
   }
 

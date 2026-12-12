@@ -1,0 +1,146 @@
+// Папина панель: вход через умножение, настройки, сохранение/загрузка прогресса.
+import { h, registerScreen, showScreen } from './screens.js';
+import { nextLesson, parse, serialize } from '../store/progress.js';
+
+const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
+
+function gate(el, app, onPass) {
+  const [a, b] = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+  const answer = String(a * b);
+  let typed = '';
+  const display = h('div', { class: 'gate-display' }, '?');
+  const panel = h('div', { class: 'panel gate' });
+  const refresh = () => { display.textContent = typed || '?'; };
+  const press = (d) => { if (typed.length < 3) { typed += d; refresh(); } };
+  const check = () => {
+    if (typed === answer) { onPass(); return; }
+    typed = '';
+    refresh();
+    panel.classList.remove('shake');
+    void panel.offsetWidth;
+    panel.classList.add('shake');
+  };
+  const key = (label, fn, cls = '') => h('button', { class: `key ${cls}`, onclick: fn }, label);
+  const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n), () => press(String(n))));
+  keys.push(
+    key('⌫', () => { typed = typed.slice(0, -1); refresh(); }, 'key-aux'),
+    key('0', () => press('0')),
+    key('✓', check, 'key-ok'),
+  );
+  panel.append(
+    h('div', { class: 'gate-q' }, `${a} × ${b} =`),
+    display,
+    h('div', { class: 'keypad' }, keys),
+    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Назад'),
+  );
+  el.append(h('div', { class: 'center-wrap' }, h('div', { class: 'gate-title' }, 'Только для взрослых'), panel));
+}
+
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function stepper(label, get, set, { min, max, step, fmt }) {
+  const val = h('div', { class: 'stepper-val' }, fmt(get()));
+  const bump = (d) => { const v = Math.min(max, Math.max(min, get() + d)); set(v); val.textContent = fmt(v); };
+  return h('div', { class: 'setting' },
+    h('div', { class: 'setting-label' }, label),
+    h('div', { class: 'stepper' },
+      h('button', { class: 'btn btn-teal round', 'aria-label': 'Меньше', onclick: () => bump(-step) }, '−'),
+      val,
+      h('button', { class: 'btn btn-teal round', 'aria-label': 'Больше', onclick: () => bump(step) }, '+')));
+}
+
+function panelScreen(el, app) {
+  const get = () => app.progress.get();
+  const setSetting = (patch) => app.progress.update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+
+  // «Открыть все уроки»
+  const sw = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(get().settings.unlockAll) });
+  const lbl = h('span', { class: 'switch-text' });
+  const paintSwitch = () => {
+    const on = get().settings.unlockAll;
+    sw.setAttribute('aria-checked', String(on));
+    sw.classList.toggle('on', on);
+    lbl.textContent = on ? 'Открыты все уроки' : 'Уроки по порядку';
+  };
+  sw.addEventListener('click', () => { setSetting({ unlockAll: !get().settings.unlockAll }); paintSwitch(); });
+  paintSwitch();
+
+  // подсказка к следующему уроку
+  const hint = h('p', { class: 'hint' }, 'Загружаю…');
+  const next = nextLesson(get(), app.content.planets.order);
+  if (!next) hint.textContent = 'Все уроки пройдены.';
+  else {
+    app.content.lesson(next).then(
+      (l) => { hint.textContent = l.dad || 'Для этого урока подсказки нет.'; },
+      () => { hint.textContent = `Урок ${next} ещё строится.`; },
+    );
+  }
+
+  // файл прогресса
+  const msg = h('div', { class: 'msg', role: 'status' });
+  const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
+  const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    try {
+      const parsed = parse(await f.text());
+      app.progress.update(() => parsed);
+      app.applyVolume();
+      say('Прогресс загружен ✓');
+      paintSwitch();
+      el.dispatchEvent(new CustomEvent('progress-restored', { bubbles: true }));
+    } catch (e) {
+      say(e.message || 'Не получилось прочитать файл', true);
+    }
+    fileInput.value = '';
+  });
+
+  const lat = stepper('Задержка микрофона', () => get().settings.latencyMs, (v) => setSetting({ latencyMs: v }),
+    { min: 0, max: 300, step: 10, fmt: (v) => `${v} мс` });
+  const vol = stepper('Громкость голоса', () => Math.round(get().settings.voiceVolume * 100), (v) => {
+    setSetting({ voiceVolume: v / 100 });
+    app.applyVolume();
+    app.audio.synth.chime('success');
+  }, { min: 0, max: 100, step: 10, fmt: (v) => `${v}%` });
+
+  el.append(
+    h('div', { class: 'topbar' },
+      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'),
+      h('h1', { class: 'screen-title' }, 'Папина панель')),
+    h('div', { class: 'dad-grid' },
+      h('div', { class: 'panel dad-card' },
+        h('div', { class: 'panel-title' }, 'Уроки'),
+        h('div', { class: 'switch-row' }, sw, lbl),
+        h('div', { class: 'panel-title' }, 'Для папы: следующий урок'),
+        hint),
+      h('div', { class: 'panel dad-card' },
+        h('div', { class: 'panel-title' }, 'Прогресс'),
+        h('button', {
+          class: 'btn btn-gold',
+          onclick: () => { download(`akkordiy-progress-${app.today()}.json`, serialize(get())); say('Файл сохранён ✓'); },
+        }, '💾 Сохранить в файл'),
+        h('button', { class: 'btn btn-teal', onclick: () => fileInput.click() }, '📂 Загрузить из файла'),
+        fileInput, msg),
+      h('div', { class: 'panel dad-card' },
+        h('div', { class: 'panel-title' }, 'Звук'),
+        vol, lat)),
+  );
+}
+
+function dadScreen(el, params, app) {
+  app.akkordiy.pose('think');
+  app.akkordiy.hide();
+  gate(el, app, () => { el.replaceChildren(); panelScreen(el, app); });
+}
+
+export function registerDad() {
+  registerScreen('dad', { mount: dadScreen });
+}
