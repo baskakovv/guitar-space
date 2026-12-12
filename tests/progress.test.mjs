@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  emptyState, completeLesson, isUnlocked, nextLesson, setCurrent,
+  planetDone, akkordiyLevel, serialize, parse, load, save,
+} from '../app/js/store/progress.js';
+
+function fakeStorage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } };
+}
+
+const order = ['K1', 'K2', 'K3'];
+test('копилка: два урока в один день = один день', () => {
+  let s = completeLesson(emptyState(), 'K1', 3, '2026-12-14'); s = completeLesson(s, 'K2', 2, '2026-12-14');
+  assert.deepEqual(s.days, ['2026-12-14']); assert.equal(s.xp, 50);
+});
+test('повтор не уменьшает звёзды и даёт xp только за улучшение', () => {
+  let s = completeLesson(emptyState(), 'K1', 2, '2026-12-14'); s = completeLesson(s, 'K1', 1, '2026-12-15');
+  assert.equal(s.done.K1.stars, 2); assert.equal(s.xp, 20); assert.equal(s.done.K1.times, 2); assert.equal(s.days.length, 2);
+  s = completeLesson(s, 'K1', 3, '2026-12-16'); assert.equal(s.xp, 30);
+});
+test('порядок и папин ключ', () => {
+  const s = emptyState(); assert.ok(isUnlocked(s, 'K1', order)); assert.ok(!isUnlocked(s, 'K2', order));
+  assert.ok(isUnlocked({ ...s, settings: { ...s.settings, unlockAll: true } }, 'K3', order));
+  assert.equal(nextLesson(completeLesson(s, 'K1', 1, '2026-12-14'), order), 'K2');
+});
+test('прерванный урок продолжается и очищается после завершения', () => {
+  let s = setCurrent(emptyState(), 'K2', 5); assert.deepEqual(s.current, { lessonId: 'K2', step: 5 });
+  s = completeLesson(s, 'K2', 3, '2026-12-14'); assert.equal(s.current, null);
+});
+test('экспорт/импорт', () => { const s = completeLesson(emptyState(), 'K1', 3, '2026-12-14'); assert.deepEqual(parse(serialize(s)), s);
+  assert.throws(() => parse('{"foo":1}'), /не файл прогресса/); });
+test('битое хранилище не роняет приложение', () => { const st = fakeStorage({ 'akkordiy:progress': '{oops' }); assert.deepEqual(load(st), emptyState()); assert.equal(st.getItem('akkordiy:progress:broken'), '{oops'); });
+test('уровень', () => assert.deepEqual(akkordiyLevel(250), { level: 3, into: 50, need: 100 }));
+
+test('чистота: вход не мутируется', () => {
+  const s = emptyState(); const snap = JSON.stringify(s);
+  completeLesson(s, 'K1', 3, '2026-12-14'); setCurrent(s, 'K1', 1);
+  assert.equal(JSON.stringify(s), snap);
+});
+test('звёзды ограничены 1..3', () => {
+  assert.equal(completeLesson(emptyState(), 'K1', 0, '2026-12-14').done.K1.stars, 1);
+  assert.equal(completeLesson(emptyState(), 'K1', 9, '2026-12-14').done.K1.stars, 3);
+});
+test('planetDone', () => {
+  const p = { lessons: ['K1', 'K2'] };
+  let s = completeLesson(emptyState(), 'K1', 1, '2026-12-14');
+  assert.ok(!planetDone(s, p)); s = completeLesson(s, 'K2', 1, '2026-12-14'); assert.ok(planetDone(s, p));
+});
+test('parse дополняет недостающие поля; save/load round-trip', () => {
+  const s = parse('{"schemaVersion":1,"xp":40}');
+  assert.equal(s.xp, 40); assert.deepEqual(s.settings, emptyState().settings); assert.deepEqual(s.days, []);
+  const st = fakeStorage(); const t = completeLesson(emptyState(), 'K1', 2, '2026-12-14');
+  save(t, st); assert.deepEqual(load(st), t); assert.deepEqual(load(fakeStorage()), emptyState());
+});
