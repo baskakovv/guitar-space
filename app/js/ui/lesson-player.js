@@ -1,16 +1,40 @@
 // Плеер урока: полоска блоков, кнопки «Назад / Ещё раз / Папе», запуск шагов, звёзды и награда.
+//
+// КОНТРАКТ ШАГА (задачи 10–12 пишут модули `app/js/steps/<type>.js` и добавляют тип в BUILT_STEPS):
+//   export async function run(stage, step, app, ui) → Promise<{score: number|null}>
+//   score 0..1 — шаг оценивается (идёт в звёзды), null — не оценивается.
+//
+// `stage` — личный <div> шага; рисуйте только в него. При «Назад», «Ещё раз», выходе и уходе с экрана плеер
+// отменяет шаг: `stage` удаляется из DOM, `ui.alive()` становится false, `ui.onCancel`-обработчики выполняются,
+// а промис `run` игнорируется (его код может «доработать» до конца, но обязан ничего не делать после отмены).
+//
+// ui (все методы после отмены безопасны и ничего не делают):
+//   ui.stage                 — тот же `stage`.
+//   ui.alive()               — false после отмены; проверяйте после каждого await перед побочными эффектами.
+//   ui.say(line, pose?)      — Аккордий говорит реплику ({id,text,tts?}; любой её нужно брать из контента с id) и
+//                              ждёт конца озвучки. После отмены сразу резолвится без речи. В ?silent=1 ждёт ≤ 0.9 с.
+//   ui.pose(name)            — поза Аккордия.
+//   ui.setNext(label?)       — показывает «Дальше ▶» и ждёт нажатия. После отмены никогда не резолвится.
+//   ui.idleHint()            — случайная реплика из common.idle.
+//   ui.later(ms, fn)         — таймер; не сработает после отмены, сам очищается.
+//   ui.onCancel(fn)          — зарегистрировать очистку (остановить звук, снять слушатели, destroy визуализаций).
+//   ui.showDadTip(text)      — подсказка папе для этого шага (кнопка «👨 Папе»).
+//   ui.info                  — {index, count, stars()}; stars() — звёзды по уже полученным оценкам.
+// Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
-import { STEP_TYPES } from '../core/lesson.js';
-import { starsFromScores, navigate, clampStart, blockSpans, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
+import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
+
+/** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
+export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish'];
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadStepModule(type) {
-  if (STEP_TYPES.includes(type)) {
+  if (BUILT_STEPS.includes(type)) {
     try { return await import(`../steps/${type}.js`); } catch (e) {
-      if (!/Failed to fetch|Importing a module script failed|error loading dynamically|404|not found/i.test(String(e?.message))) console.warn(`Шаг «${type}» не загрузился`, e);
+      console.error(`Шаг «${type}» есть в BUILT_STEPS, но не загрузился`, e);
     }
   }
   return import('../steps/soon.js');
@@ -33,11 +57,30 @@ function makeCtl() {
   };
 }
 
+const LEFT = { stars: null, left: true, planetId: null, level: null };
+
 /**
- * playLesson(lessonId, {fromStep, el, file?, signal?}, app) → Promise<{stars, left, planetId, level}>.
- * `el` — контейнер экрана. `left:true` — ушли раньше конца (completeLesson не вызывался).
+ * playLesson(lessonId, {fromStep, el, file?, signal?, dev?}, app) → Promise<{stars, left, planetId, level}>.
+ * `el` — контейнер экрана. `left:true` — ушли раньше конца (completeLesson не вызывался) либо во время награды.
+ * `loadStep(type)` — подмена загрузчика шагов (для тестов).
+ * `dev:true` — тестовая фикстура: после выхода из прогресса убираются done/current/xp/days этого урока.
  */
 export async function playLesson(lessonId, opts, app) {
+  const snap = opts.dev ? app.progress.get() : null;
+  try {
+    return await run(lessonId, opts, app);
+  } finally {
+    if (snap) {
+      app.progress.update((s) => {
+        const done = { ...s.done };
+        if (!snap.done[lessonId]) delete done[lessonId];
+        return { ...s, done, xp: snap.xp, days: snap.days, current: s.current?.lessonId === lessonId ? null : s.current };
+      });
+    }
+  }
+}
+
+async function run(lessonId, opts, app) {
   const { el, signal } = opts;
   const lesson = await app.content.lesson(opts.file ?? lessonId);
   const steps = lesson.steps;
@@ -45,7 +88,7 @@ export async function playLesson(lessonId, opts, app) {
   const common = app.content.common;
   const akk = app.akkordiy;
   let state = { i: clampStart(opts.fromStep, n), n };
-  const scores = [];
+  const scores = seedScores(app.progress.get().current, lessonId, state.i);
   let ctl = null;
   let dadTip = null;
   let ended = false;
@@ -117,16 +160,16 @@ export async function playLesson(lessonId, opts, app) {
     };
   }
 
-  // ---------- внешняя отмена (уход с экрана) ----------
+  // ---------- внешняя отмена (уход с экрана): showScreen сам остановит голос и уберёт Аккордия ----------
   signal?.addEventListener('abort', () => ctl?.trigger('exit'));
 
   // ---------- основной цикл ----------
   let result = null;
   while (!ended) {
-    if (signal?.aborted) { result = { stars: null, left: true, planetId: null, level: null }; break; }
+    if (signal?.aborted) { result = LEFT; break; }
     const i = state.i;
     const step = steps[i];
-    app.progress.update((s) => setCurrent(s, lessonId, i)); // до шага: перезагрузка вернёт сюда
+    app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i))); // до шага: перезагрузка вернёт сюда
     renderStrip(i);
     dadTip = null;
     dadPanel.hidden = true;
@@ -138,29 +181,31 @@ export async function playLesson(lessonId, opts, app) {
     const ui = makeUi(c, stage, i);
     scores[i] = undefined; // «Ещё раз» и «Назад» переоценивают шаг заново
     let ev = 'done';
-    let ok = true;
+    let crashed = false;
     try {
-      const mod = await loadStepModule(step.type);
+      const mod = await (opts.loadStep ?? loadStepModule)(step.type);
       const out = await Promise.race([
         mod.run(stage, step, app, ui).then((r) => ({ kind: 'done', r }), (e) => ({ kind: 'error', e })),
         c.interrupt,
       ]);
-      if (out.kind === 'interrupt') { ev = out.ev; ok = false; }
-      else if (out.kind === 'error') {
-        console.error(`Шаг ${i + 1} (${step.type}) упал`, out.e);
-        scores[i] = null;
-      } else scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
+      if (out.kind === 'interrupt') ev = out.ev;
+      else if (out.kind === 'error') { console.error(`Шаг ${i + 1} (${step.type}) упал`, out.e); crashed = true; }
+      else scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
     } catch (e) {
       console.error('Плеер: шаг не запустился', e);
-      scores[i] = null;
+      crashed = true;
     }
+    if (crashed) { // не считаем в звёзды, говорим по-доброму и идём дальше
+      scores[i] = null;
+      await ui.say(common.stepFailed, 'oops');
+    }
+    const aborted = Boolean(signal?.aborted);
     c.cancel();
-    app.voice.stop();
-    akk.clear();
+    if (!aborted) { app.voice.stop(); akk.clear(); }
     stage.remove();
-    if (ok && scores[i] === undefined) scores[i] = null;
+    if (ev === 'done' && scores[i] === undefined) scores[i] = null;
     state = navigate(state, ev);
-    if (state.left) { result = { stars: null, left: true, planetId: null, level: null }; ended = true; }
+    if (state.left) { result = LEFT; ended = true; }
     else if (state.finished) ended = true;
   }
   ctl = null;
@@ -181,6 +226,7 @@ export async function playLesson(lessonId, opts, app) {
     const c = ctl = makeCtl();
     const stage = h('div', { class: 'lp-step' });
     stageBox.replaceChildren(stage);
+    backBtn.disabled = true; againBtn.disabled = true;
     const ui = makeUi(c, stage, n - 1);
     const lines = [];
     if (levelAfter > levelBefore) {
@@ -190,13 +236,16 @@ export async function playLesson(lessonId, opts, app) {
     if (planetJustDone) lines.push(pick(common.planetDone));
     renderStrip(n - 1);
     ui.pose('celebrate');
-    for (const l of lines) await ui.say(l, 'celebrate');
-    const out = await Promise.race([ui.setNext('Дальше ▶').then(() => 'next'), c.interrupt]);
+    const celebrate = (async () => {
+      for (const l of lines) await ui.say(l, 'celebrate');
+      await ui.setNext('Дальше ▶');
+    })();
+    const out = await Promise.race([celebrate.then(() => ({ ev: 'done' })), c.interrupt.then((x) => ({ ev: x.ev }))]);
+    const aborted = Boolean(signal?.aborted);
     c.cancel();
-    app.voice.stop();
-    akk.clear();
+    if (!aborted) { app.voice.stop(); akk.clear(); }
     ctl = null;
-    void out;
+    if (out.ev === 'exit') return { stars, left: true, planetId: null, level: levelAfter };
   }
   return { stars, left: false, planetId: planetJustDone ? planet.id : null, level: levelAfter };
 }
@@ -221,7 +270,7 @@ async function lessonScreen(el, params, app) {
   abort = new AbortController();
   const mine = abort;
   app.akkordiy.pose('wave');
-  const res = await playLesson(lessonId, { fromStep: params.step, el, file, signal: abort.signal }, app);
+  const res = await playLesson(lessonId, { fromStep: params.step, el, file, dev, signal: abort.signal }, app);
   if (mine.signal.aborted) return; // экран уже сменился (например, уход через unmount)
   abort = null;
   if (res.left) return showScreen('home');

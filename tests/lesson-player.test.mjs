@@ -1,0 +1,136 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validateLesson } from '../app/js/core/lesson.js';
+import { makeProgress } from '../app/js/store/app-progress.js';
+import { embedUrl } from '../app/js/steps/video.js';
+
+// ---- минимальный DOM, достаточный для playLesson
+const made = [];
+class FakeEl {
+  constructor(tag) { this.tag = tag; this.attrs = {}; this.listeners = {}; this.style = {}; this.dataset = {}; this.children = []; this.hidden = false; this.textContent = ''; this.offsetWidth = 0;
+    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false }; made.push(this); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  addEventListener(t, f) { (this.listeners[t] ??= []).push(f); }
+  append(...k) { this.children.push(...k); }
+  replaceChildren(...k) { this.children = k; }
+  remove() {}
+  querySelector() { return new FakeEl('x'); }
+  getBoundingClientRect() { return {}; }
+}
+globalThis.document = { createElement: (t) => new FakeEl(t), createElementNS: (n, t) => new FakeEl(t) };
+const { playLesson } = await import('../app/js/ui/lesson-player.js');
+
+function storage() { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; }
+const line = (t) => ({ id: 'C-x-1', text: t });
+function makeApp(lesson) {
+  const progress = makeProgress(storage());
+  return {
+    progress, silent: true, dev: false, today: () => '2026-12-12',
+    content: {
+      lesson: async () => lesson,
+      common: { idle: [line('a')], levelUp: [line('l')], planetDone: [line('p')], stepFailed: line('f') },
+      planets: { planets: [{ id: 'pl', lessons: ['X1', 'X9'] }, { id: 'solo', lessons: ['Y1'] }] },
+    },
+    voice: { stop() {} },
+    akkordiy: { pose() {}, say: async () => {}, clear() {} },
+  };
+}
+const lesson = (types) => ({ id: 'X1', planet: 'pl', title: 't', kind: 'new', steps: types.map((t) => ({ type: t, block: 'ritual' })) });
+const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+test('полный проход: setCurrent перед каждым шагом, звёзды по оценкам, completeLesson один раз', async () => {
+  const app = makeApp(lesson(['a', 'b', 'finish']));
+  const seen = [];
+  const scores = { a: 1, b: 0.5, finish: null };
+  const loadStep = (type) => ({ run: async () => { seen.push(app.progress.get().current.step); return { score: scores[type] }; } });
+  const res = await playLesson('X1', { el: new FakeEl('div'), fromStep: 0, loadStep }, app);
+  assert.deepEqual(seen, [0, 1, 2]);
+  assert.equal(res.left, false);
+  assert.equal(res.stars, 2); // среднее 0.75
+  assert.equal(app.progress.get().done.X1.stars, 2);
+  assert.equal(app.progress.get().current, null);
+  assert.equal(res.planetId, null); // на планете остался X9
+});
+
+test('последний урок планеты: награда ждёт «Дальше», planetId отдаётся', async () => {
+  made.length = 0;
+  const app = makeApp(lesson(['a', 'finish']));
+  const p = playLesson('Y1', { el: new FakeEl('div'), loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app);
+  await tick(50);
+  made.find((e) => String(e.className).includes('lp-next')).onclick();
+  const res = await p;
+  assert.equal(res.planetId, 'solo');
+});
+
+test('«Домой» во время награды: left, а не планета', async () => {
+  made.length = 0;
+  const app = makeApp(lesson(['a', 'finish']));
+  const p = playLesson('Y1', { el: new FakeEl('div'), loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app);
+  await tick(50);
+  made.find((e) => e.attrs['aria-label'] === 'Домой').listeners.click[0]();
+  const res = await p;
+  assert.equal(res.left, true);
+  assert.equal(res.planetId, null);
+});
+
+test('выход раньше конца: completeLesson не вызывается, current остаётся', async () => {
+  made.length = 0;
+  const app = makeApp(lesson(['a', 'hang', 'finish']));
+  const loadStep = (type) => ({ run: () => (type === 'hang' ? new Promise(() => {}) : Promise.resolve({ score: 1 })) });
+  const p = playLesson('X1', { el: new FakeEl('div'), loadStep }, app);
+  await tick();
+  made.find((e) => e.attrs['aria-label'] === 'Домой').listeners.click[0]();
+  const res = await p;
+  assert.equal(res.left, true);
+  assert.deepEqual(app.progress.get().done, {});
+  assert.deepEqual(app.progress.get().current, { lessonId: 'X1', step: 1, scores: [1] });
+});
+
+test('отмена через AbortSignal завершает playLesson', async () => {
+  const app = makeApp(lesson(['hang', 'finish']));
+  const ac = new AbortController();
+  const p = playLesson('X1', { el: new FakeEl('div'), signal: ac.signal, loadStep: () => ({ run: () => new Promise(() => {}) }) }, app);
+  await tick();
+  ac.abort();
+  const res = await p;
+  assert.equal(res.left, true);
+  assert.deepEqual(app.progress.get().done, {});
+});
+
+test('продолжение: оценки пройденных шагов берутся из current', async () => {
+  const app = makeApp(lesson(['a', 'b', 'finish']));
+  app.progress.update((s) => ({ ...s, current: { lessonId: 'X1', step: 1, scores: [0.2] } }));
+  const loadStep = () => ({ run: async () => ({ score: 1 }) });
+  const res = await playLesson('X1', { el: new FakeEl('div'), fromStep: 1, loadStep }, app);
+  assert.equal(res.stars, 2); // (0.2 + 1) / 2 = 0.6; без оценок из прошлого было бы 3
+});
+
+test('упавший шаг пропускается и не считается в звёзды', async () => {
+  const app = makeApp(lesson(['boom', 'a', 'finish']));
+  const loadStep = (t) => ({ run: async () => { if (t === 'boom') throw new Error('x'); return { score: 1 }; } });
+  const orig = console.error; console.error = () => {};
+  const res = await playLesson('X1', { el: new FakeEl('div'), loadStep }, app);
+  console.error = orig;
+  assert.equal(res.stars, 3);
+});
+
+test('dev-фикстура не оставляет следов в прогрессе', async () => {
+  const app = makeApp(lesson(['a', 'finish']));
+  const loadStep = () => ({ run: async () => ({ score: 1 }) });
+  await playLesson('X1', { el: new FakeEl('div'), loadStep, dev: true }, app);
+  assert.deepEqual(app.progress.get().done, {});
+  assert.equal(app.progress.get().xp, 0);
+  assert.equal(app.progress.get().current, null);
+});
+
+test('embedUrl: start только у YouTube', () => {
+  assert.equal(embedUrl({ platform: 'rutube', videoId: 'abc', startSec: 30 }), 'https://rutube.ru/play/embed/abc');
+  assert.equal(embedUrl({ platform: 'youtube', videoId: 'abc', startSec: 30 }), 'https://www.youtube-nocookie.com/embed/abc?start=30');
+  assert.equal(embedUrl({ platform: 'youtube', videoId: 'abc' }), 'https://www.youtube-nocookie.com/embed/abc?start=0');
+});
+
+test('фикстура T1 проходит validateLesson', () => {
+  const t1 = JSON.parse(readFileSync(new URL('./fixtures/T1.json', import.meta.url), 'utf8'));
+  assert.deepEqual(validateLesson(t1, { sprites: new Set(['crew/boy_wave']) }), []);
+});

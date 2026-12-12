@@ -1,70 +1,127 @@
-// Рука: пальцы подписаны. Правая — p/i/m/a с цветом и линиями к струнам; левая — номера 1–4.
+// Рука: ладонь с запястьем и манжетой, четыре сужающихся пальца с ногтями, косой большой палец.
+// Правая — p/i/m/a с цветными кольцами и линиями к своим струнам; левая — пальцы 1–4 над грифом.
 import { stringColor } from '../../core/notes.js';
-import { stringY, RIGHT_FINGERS, LEFT_FINGERS } from './geometry.js';
-import { s, inkOn } from './svg.js';
+import { stringY, stringWidth, RIGHT_FINGERS, LEFT_FINGERS } from './geometry.js';
+import { s } from './svg.js';
 
-const W = 1000, H = 440;
-const SKIN = '#f3c9a1';
+const W = 1000, H = 460;
+const OUTLINE = '#a8623c';
+let uid = 0;
 
-/** Правая рука сверху вниз как струны: a (1-я), m (2-я), i (3-я), p (4–6). */
-const RIGHT_ROWS = ['a', 'm', 'i', 'p'];
-const LEFT_ROWS = [1, 2, 3, 4];
+const RIGHT_ROWS = [['a', 90, 515], ['m', 172, 548], ['i', 254, 530]]; // сверху вниз как струны
+const LEFT_COLORS = { 1: '#ff6fb5', 2: '#ffa94d', 3: '#3ddc84', 4: '#4cc9f0' };
+const LEFT_ROWS = [[1, 80, 530], [2, 156, 555], [3, 232, 530], [4, 306, 505]];
+
+function taper(x0, y, L, w0, w1) {
+  const r = w1 / 2;
+  return `M${x0} ${y - w0 / 2} L${x0 + L - r} ${y - r} A${r} ${r} 0 0 1 ${x0 + L - r} ${y + r} L${x0} ${y + w0 / 2} Z`;
+}
 
 export function renderHand(el, opts = {}) {
+  const id = `hd${++uid}`;
   const right = opts.hand !== 'left';
   const map = right ? opts.map : null;
   const svg = s('svg', { class: 'vz-svg vz-hand', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': right ? 'Правая рука' : 'Левая рука' });
-  svg.append(s('rect', { x: 8, y: 8, width: W - 16, height: H - 16, rx: 34, fill: 'rgba(8,12,44,.72)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 3 }));
+  svg.append(
+    s('defs', {}, s('linearGradient', { id: `${id}-skin`, x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': '#ffdcbd' }), s('stop', { offset: 1, 'stop-color': '#efb085' }))),
+    s('rect', { x: 6, y: 6, width: W - 12, height: H - 12, rx: 36, fill: 'rgba(8,12,44,.78)', stroke: 'rgba(126,240,217,.4)', 'stroke-width': 3 }));
 
-  const shift = map ? 0 : 150; // без струн — рука по центру
-  const rowY = i => 78 + i * 94;
-  const tip = r => (map ? 470 : 520) + (r === 3 ? -50 : 0);
-  const rows = right ? RIGHT_ROWS : LEFT_ROWS;
+  const withTarget = Boolean(map) || !right;
+  const shift = withTarget ? 0 : 150;
   const g = s('g', { transform: `translate(${shift} 0)` });
-  g.append(
-    s('rect', { x: 30, y: 28, width: 190, height: 384, rx: 70, fill: SKIN, stroke: '#c79566', 'stroke-width': 4 }),
-    s('rect', { x: 0, y: 150, width: 60, height: 140, rx: 24, fill: SKIN, stroke: '#c79566', 'stroke-width': 4 }));
+  const skin = { fill: `url(#${id}-skin)`, stroke: OUTLINE, 'stroke-width': 4, 'stroke-linejoin': 'round' };
 
-  const fingerEnd = {};
-  rows.forEach((key, i) => {
-    const y = rowY(i);
-    const info = right ? RIGHT_FINGERS[key] : null;
-    const color = right ? info.color : '#ffd9b3';
-    const x1 = tip(i), h = key === 'p' ? 84 : 70;
-    g.append(s('rect', { x: 160, y: y - h / 2, width: x1 - 160, height: h, rx: h / 2, fill: color, stroke: 'rgba(0,0,0,.35)', 'stroke-width': 4 }));
-    const ink = inkOn(color);
-    const name = right ? info.name : LEFT_FINGERS[key];
+  // манжета скафандра, запястье и ладонь
+  g.append(
+    s('rect', { x: 100, y: 140, width: 110, height: 120, ...skin }),
+    s('rect', { x: 30, y: 106, width: 84, height: 188, rx: 18, fill: '#f4f6ff', stroke: '#8d96ab', 'stroke-width': 4 }),
+    s('rect', { x: 30, y: 176, width: 84, height: 18, fill: '#2cc7b0' }),
+    s('rect', { x: 30, y: 206, width: 84, height: 8, fill: '#2cc7b0', opacity: .6 }),
+    s('path', { d: 'M150 150 Q150 52 200 52 H300 V316 H210 Q150 316 150 250 Z', ...skin }),
+    s('ellipse', { cx: 200, cy: 340, rx: 96, ry: 44, ...skin }));
+
+  const ends = {};
+  const finger = (key, y, xt, color, name, badge, base = 292) => {
+    const L = xt - base, w0 = 66, w1 = 54;
+    g.append(s('path', { d: taper(base, y, L, w0, w1), ...skin }));
+    // кольцо цвета пальца и ноготь
     g.append(
-      s('text', { x: 190, y: y + 12, 'font-size': 34, 'font-weight': 800, fill: ink, text: name }));
-    const bx = x1 - 36;
+      s('rect', { x: xt - 78, y: y - 30, width: 20, height: 60, fill: color, opacity: .95, rx: 4 }),
+      s('path', { d: `M${xt - 38} ${y - 17} H${xt - 18} a15 15 0 0 1 0 34 H${xt - 38} Z`, fill: '#ffeede', stroke: '#d79a78', 'stroke-width': 2 }),
+      s('path', { d: `M${xt - 108} ${y - 27} q8 27 0 54`, stroke: '#c98a63', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }),
+      s('path', { d: `M${base + 3} ${y - 28} q-9 28 0 56`, stroke: '#c98a63', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
+    if (name) g.append(s('text', { x: base + 20, y: y + 11, 'font-size': 32, 'font-weight': 800, fill: '#3a2412', text: name }));
+    // значок-буква снаружи руки
+    if (badge !== null) {
+      const bx = xt + 38;
+      g.append(
+        s('circle', { cx: bx, cy: y, r: 30, fill: color, stroke: '#fff', 'stroke-width': 5 }),
+        s('text', { x: bx, y: y + 13, 'text-anchor': 'middle', 'font-size': 38, 'font-weight': 900, fill: '#0b1030', text: badge }));
+      ends[key] = { x: bx + 30, y };
+    }
+  };
+
+  // большой палец под углом (без подписи у левой)
+  const thumbInfo = right ? RIGHT_FINGERS.p : null;
+  const tg = s('g', { transform: 'translate(190 322) rotate(20)' });
+  g.append(tg);
+  tg.append(s('path', { d: taper(0, 0, 250, 84, 66), ...skin }),
+    s('rect', { x: 250 - 80, y: -33, width: 20, height: 66, fill: thumbInfo ? thumbInfo.color : '#d9c2ae', opacity: thumbInfo ? .95 : .5, rx: 4 }),
+    s('path', { d: 'M212 -20 H232 a17 17 0 0 1 0 40 H212 Z', fill: '#ffeede', stroke: '#d79a78', 'stroke-width': 2 }));
+  if (thumbInfo) {
+    tg.append(s('text', { x: 66, y: 12, 'font-size': 32, 'font-weight': 800, fill: '#3a2412', text: thumbInfo.name }));
+    const a = 20 * Math.PI / 180;
+    const tipX = 190 + 250 * Math.cos(a), tipY = 322 + 250 * Math.sin(a);
+    const bx = tipX + 34, by = tipY + 14;
     g.append(
-      s('circle', { cx: bx, cy: y, r: 30, fill: '#fff', stroke: '#0b1030', 'stroke-width': 4 }),
-      s('text', { x: bx, y: y + 14, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 900, fill: '#0b1030', text: right ? (key === 'p' ? '🐸' : key) : String(key) }));
-    fingerEnd[key] = { x: x1, y };
-  });
+      s('circle', { cx: bx, cy: by, r: 30, fill: thumbInfo.color, stroke: '#fff', 'stroke-width': 5 }),
+      s('text', { x: bx, y: by + 13, 'text-anchor': 'middle', 'font-size': 38, 'font-weight': 900, fill: '#0b1030', text: 'p' }),
+      s('text', { x: bx + 30, y: by - 22, 'text-anchor': 'middle', 'font-size': 34, text: thumbInfo.emoji }));
+    ends.p = { x: bx + 30, y: by };
+  }
+
+  if (right) {
+    for (const [key, y, xt] of RIGHT_ROWS) { const f = RIGHT_FINGERS[key]; finger(key, y, xt, f.color, f.name, f.letter); }
+  } else {
+    for (const [key, y, xt] of LEFT_ROWS) finger(key, y, xt, LEFT_COLORS[key], LEFT_FINGERS[key], String(key));
+  }
   svg.append(g);
 
   if (map) {
-    // колонка струн справа и линии от пальцев к своим струнам
-    const SX0 = 700, SX1 = 970;
-    const sy = n => stringY(n, H, 52);
+    const SX0 = 790, SX1 = 975;
+    const sy = n => stringY(n, H, 56);
+    const links = s('g', { fill: 'none', 'stroke-width': 6, 'stroke-linecap': 'round' });
     const strs = s('g');
     for (let n = 1; n <= 6; n++) {
       strs.append(
-        s('line', { x1: SX0, y1: sy(n), x2: SX1, y2: sy(n), stroke: stringColor(n), 'stroke-width': 3 + n * 1.3, 'stroke-linecap': 'round' }),
-        s('circle', { cx: SX1 + 0, cy: sy(n), r: 0 }));
-      strs.append(s('text', { x: SX0 + 14, y: sy(n) - 14, 'font-size': 26, 'font-weight': 800, fill: '#fff', text: String(n) }));
+        s('line', { x1: SX0, y1: sy(n), x2: SX1, y2: sy(n), stroke: stringColor(n), 'stroke-width': stringWidth(n) + 1, 'stroke-linecap': 'round' }),
+        s('text', { x: SX0 + 8, y: sy(n) - 12, 'font-size': 28, 'font-weight': 800, fill: '#fff', stroke: '#0b1030', 'stroke-width': 5, 'paint-order': 'stroke', text: String(n) }));
     }
-    const links = s('g', { fill: 'none', 'stroke-width': 6, 'stroke-linecap': 'round', opacity: 0.95 });
     for (const [k, v] of Object.entries(map)) {
-      const e = fingerEnd[k];
+      const e = ends[k];
       if (!e) continue;
       for (const n of [].concat(v)) {
-        const x0 = e.x + shift + 4, y0 = e.y, y1 = sy(n);
-        links.append(s('path', { d: `M${x0} ${y0} C ${x0 + 90} ${y0}, ${SX0 - 90} ${y1}, ${SX0 - 6} ${y1}`, stroke: RIGHT_FINGERS[k].color }));
+        const x0 = e.x + shift, y0 = e.y, y1 = sy(n);
+        links.append(s('path', { d: `M${x0} ${y0} C ${x0 + 50} ${y0}, ${SX0 - 50} ${y1}, ${SX0 - 6} ${y1}`, stroke: RIGHT_FINGERS[k].color }));
       }
     }
     svg.append(links, strs);
+  } else if (!right) {
+    // мини-гриф: пальцы 1–4 на ладах 1–4, соседние струны
+    const FX0 = 730, FW = 235, frets = 4;
+    const sy = n => stringY(n, 330, 30) + 66;
+    svg.append(s('rect', { x: FX0 - 14, y: 70, width: FW + 40, height: 320, rx: 16, fill: '#4a2812', stroke: '#1f1008', 'stroke-width': 4 }),
+      s('rect', { x: FX0 - 14, y: 70, width: 12, height: 320, fill: '#f6efdc' }));
+    for (let f = 1; f <= frets; f++) svg.append(s('rect', { x: FX0 + (f * FW) / frets - 3, y: 70, width: 6, height: 320, fill: '#d4daea' }));
+    for (let n = 1; n <= 6; n++) svg.append(s('line', { x1: FX0 - 10, y1: sy(n), x2: FX0 + FW + 22, y2: sy(n), stroke: stringColor(n), 'stroke-width': stringWidth(n) }));
+    const place = { 1: [2, 1], 2: [3, 2], 3: [4, 3], 4: [5, 4] }; // палец → [струна, лад]
+    for (const [f, [str, fr]] of Object.entries(place)) {
+      const cx = FX0 + ((fr - 0.5) * FW) / frets, cy = sy(str);
+      const e = ends[f];
+      if (e) svg.append(s('path', { d: `M${e.x} ${e.y} C ${e.x + 40} ${e.y}, ${cx - 90} ${cy}, ${cx - 28} ${cy}`, stroke: LEFT_COLORS[f], 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: .9 }));
+      svg.append(s('circle', { cx, cy, r: 26, fill: LEFT_COLORS[f], stroke: '#fff', 'stroke-width': 4 }),
+        s('text', { x: cx, y: cy + 12, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 900, fill: '#0b1030', text: f }));
+    }
   }
 
   el.replaceChildren(svg);

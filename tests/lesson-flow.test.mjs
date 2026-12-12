@@ -46,3 +46,27 @@ test('блоки: порядок и границы', () => {
   const sp = blockSpans([{ block: 'ritual' }, { block: 'ritual' }, { block: 'new' }, { block: 'final' }]);
   assert.deepEqual(sp, [{ block: 'ritual', first: 0, last: 1 }, { block: 'new', first: 2, last: 2 }, { block: 'final', first: 3, last: 3 }]);
 });
+
+import { seedScores } from '../app/js/core/lesson-flow.js';
+test('навигация: края — again и back на последнем шаге, n=1', () => {
+  assert.deepEqual(navigate({ i: 2, n: 3 }, 'again'), { i: 2, n: 3, finished: false, left: false });
+  assert.equal(navigate({ i: 2, n: 3 }, 'back').i, 1);
+  assert.equal(navigate({ i: 0, n: 1 }, 'done').finished, true);
+  assert.equal(navigate({ i: 0, n: 1 }, 'back').i, 0);
+});
+test('clampStart: 0, NaN, 1.5', () => {
+  assert.equal(clampStart(0, 3), 0);
+  assert.equal(clampStart(NaN, 3), 0);
+  assert.equal(clampStart(1.5, 3), 0);
+  assert.equal(clampStart(1, 3), 1);
+  assert.equal(clampStart(3, 3), 0);
+});
+test('blockSpans([]) — пусто', () => { assert.deepEqual(blockSpans([]), []); });
+test('seedScores: только для этого урока и шага', () => {
+  const cur = { lessonId: 'K1', step: 4, scores: [1, null, 0.5, 'x'] };
+  assert.deepEqual(seedScores(cur, 'K1', 4), [1, null, 0.5, null]);
+  assert.deepEqual(seedScores(cur, 'K1', 3), []);
+  assert.deepEqual(seedScores(cur, 'K2', 4), []);
+  assert.deepEqual(seedScores(null, 'K1', 0), []);
+  assert.deepEqual(seedScores({ lessonId: 'K1', step: 0 }, 'K1', 0), []);
+});

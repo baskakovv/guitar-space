@@ -26,7 +26,7 @@ test('порядок и папин ключ', () => {
   assert.equal(nextLesson(completeLesson(s, 'K1', 1, '2026-12-14'), order), 'K2');
 });
 test('прерванный урок продолжается и очищается после завершения', () => {
-  let s = setCurrent(emptyState(), 'K2', 5); assert.deepEqual(s.current, { lessonId: 'K2', step: 5 });
+  let s = setCurrent(emptyState(), 'K2', 5); assert.deepEqual(s.current, { lessonId: 'K2', step: 5, scores: [] });
   s = completeLesson(s, 'K2', 3, '2026-12-14'); assert.equal(s.current, null);
 });
 test('экспорт/импорт', () => { const s = completeLesson(emptyState(), 'K1', 3, '2026-12-14'); assert.deepEqual(parse(serialize(s)), s);
@@ -86,4 +86,17 @@ test('planetColors: пусто по умолчанию, round-trip, чужие �
   assert.deepEqual(parse(JSON.stringify(bad)).planetColors, { a: '#3ddc84' });
   const old = JSON.parse(serialize(emptyState())); delete old.planetColors;
   assert.deepEqual(parse(JSON.stringify(old)).planetColors, {});
+});
+
+test('current.scores: сохраняются, чистятся и переживают serialize/parse', () => {
+  const s = setCurrent(emptyState(), 'K1', 4, [1, null, 0.5, 'x', NaN, 7]);
+  assert.deepEqual(s.current.scores, [1, null, 0.5, null, null, 1]);
+  const back = parse(serialize(s));
+  assert.deepEqual(back.current, { lessonId: 'K1', step: 4, scores: [1, null, 0.5, null, null, 1] });
+});
+test('current без scores (старый файл) читается как []', () => {
+  const old = JSON.stringify({ schemaVersion: 1, current: { lessonId: 'K1', step: 2 } });
+  assert.deepEqual(parse(old).current, { lessonId: 'K1', step: 2, scores: [] });
+  const bad = JSON.stringify({ schemaVersion: 1, current: { lessonId: 'K1', step: 2, scores: 'zzz' } });
+  assert.deepEqual(parse(bad).current.scores, []);
 });

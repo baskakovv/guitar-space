@@ -42,3 +42,9 @@ export function blockSpans(steps) {
   });
   return out;
 }
+
+/** Оценки для продолжения: если сохранённый `current` — это этот урок и этот шаг, берём его scores, иначе пусто. */
+export function seedScores(current, lessonId, step) {
+  if (!current || current.lessonId !== lessonId || current.step !== step || !Array.isArray(current.scores)) return [];
+  return current.scores.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null));
+}

@@ -42,10 +42,10 @@ function note(el, show) {
 }
 
 /**
- * renderShow(el, show, app) → {destroy()}. Не бросает: при ошибке пишет предупреждение и ничего не рисует.
+ * renderShow(el, show, app, {compact?}) → {destroy()}. compact — низкая версия для тесной сцены (шаг mistake). Не бросает: при ошибке пишет предупреждение и ничего не рисует.
  * Асинхронные виды (fretboard/tab/exercise) дорисовываются, когда модуль загрузится.
  */
-export function renderShow(el, show, app) {
+export function renderShow(el, show, app, opts = {}) {
   let dead = false;
   let inner = none;
   const adopt = (r) => { if (dead) r?.destroy?.(); else inner = r ?? none; };
@@ -59,13 +59,13 @@ export function renderShow(el, show, app) {
       case 'sprite': inner = sprite(holder, show); break;
       case 'guitar':
         inner = renderGuitar(holder, {
-          highlight: show.highlight, labels: false,
+          highlight: show.highlight, labels: show.labels === true, // подпись части появляется при нажатии (или сразу у всех при labels:true)
           onPart: (p) => sayCommon(app, parts.find((l) => l.id === `C-guitarParts-${p}`)),
         });
         break;
       case 'strings':
         inner = renderStrings(holder, {
-          labels: show.labels, highlight: show.highlight,
+          labels: show.labels, highlight: show.highlight, pulse: show.pulse, compact: Boolean(opts.compact),
           onString: (n) => sayCommon(app, stringLines[n - 1]),
         });
         break;

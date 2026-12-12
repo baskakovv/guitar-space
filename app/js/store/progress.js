@@ -42,8 +42,14 @@ export function nextLesson(s, order) {
   return order.find((id) => !s.done[id]) ?? null;
 }
 
-export function setCurrent(s, lessonId, step) {
-  return { ...s, current: { lessonId, step } };
+/** Текущий шаг урока; `scores` — оценки пройденных шагов (число 0..1 или null), чтобы звёзды переживали перезагрузку. */
+export function setCurrent(s, lessonId, step, scores = []) {
+  return { ...s, current: { lessonId, step, scores: cleanScores(scores) } };
+}
+
+function cleanScores(v) {
+  if (!Array.isArray(v)) return [];
+  return v.map((x) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : null)).slice(0, 200);
 }
 
 export function planetDone(s, planet) {
@@ -97,7 +103,7 @@ function normalize(o) {
     : [];
   const st = isObj(o.settings) ? o.settings : {};
   const c = isObj(o.current) && typeof o.current.lessonId === 'string' && isNum(o.current.step)
-    ? { lessonId: o.current.lessonId, step: o.current.step } : null;
+    ? { lessonId: o.current.lessonId, step: o.current.step, scores: cleanScores(o.current.scores) } : null;
   return {
     schemaVersion: 1,
     done,

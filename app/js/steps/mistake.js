@@ -8,7 +8,7 @@ export async function run(stage, step, app, ui) {
   if (step.show) {
     const box = h('div', { class: 'mk-show' });
     stage.append(box);
-    const sh = renderShow(box, step.show, app);
+    const sh = renderShow(box, step.show, app, { compact: true });
     ui.onCancel(() => sh.destroy());
   }
   const area = h('div', { class: 'mk-area' });
@@ -17,7 +17,8 @@ export async function run(stage, step, app, ui) {
   const stop = h('button', { class: 'btn btn-huge mk-stop' }, '❗ Стоп, ошибка!');
   area.append(stop);
   let stopped = false;
-  ui.say(step.prompt).then(() => { if (!stopped) return ui.say(common.mistakeWatch); });
+  // подсказка про «Стоп» — только если за ~4 секунды после реплики ребёнок так и не нажал
+  ui.say(step.prompt).then(() => { ui.later(4000, () => { if (!stopped) ui.say(common.mistakeWatch); }); });
   const idle = ui.later(30000, () => ui.idleHint());
   await new Promise((r) => stop.addEventListener('click', r, { once: true }));
   clearTimeout(idle);
@@ -25,6 +26,7 @@ export async function run(stage, step, app, ui) {
   if (!ui.alive()) return { score: null };
   stop.remove();
   app.audio.synth.chime('success');
+  app.voice.stop();
   ui.say(common.mistakeStop, 'guitar');
 
   let wrong = 0;
