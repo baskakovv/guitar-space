@@ -7,6 +7,19 @@ const CACHE_SIZE = 8; // столько расшифрованных фраз д
 const RESUME_WAIT_MS = 1500; // контекст не проснулся — говорим через speechSynthesis
 const FETCH_TIMEOUT_MS = 4000; // mp3 не пришёл за это время (первый запуск, пока кэш ещё качается): говорим через speechSynthesis
 const SAFETY_EXTRA_S = 1.5; // onended не пришёл — завершаем по длительности + запас
+const ONSET_DB = -40; // порог «слово началось» для отсчёта по расписанию
+
+/** Тишина в начале записи, с: до первого отсчёта громче thresholdDb (по всем каналам). Нет PCM или звука — 0. */
+export function leadSilenceSec(buf, thresholdDb = ONSET_DB) {
+  if (!buf || typeof buf.getChannelData !== 'function' || !(buf.sampleRate > 0)) return 0;
+  const thr = 10 ** (thresholdDb / 20);
+  let first = Infinity;
+  for (let ch = 0; ch < (buf.numberOfChannels ?? 1); ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < Math.min(d.length, first); i++) if (Math.abs(d[i]) >= thr) { first = i; break; }
+  }
+  return Number.isFinite(first) ? first / buf.sampleRate : 0;
+}
 
 export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/manifest.json', ctx = null, output = null, fetchTimeoutMs = FETCH_TIMEOUT_MS } = {}) {
   let manifest = {};
@@ -14,6 +27,8 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
   let current = null; // {src?, gain?, source, done(), clear?}
   const listeners = new Set();
   const cache = new Map(); // url → AudioBuffer (порядок = давность использования)
+  const pinned = new Map(); // id → {buf, lead}: короткие слова для расписания (отсчёт), вне LRU
+  const scheduled = new Set(); // запущенные по расписанию {src, g}: их обрывают stop() и cancelScheduled()
 
   const audioCtx = () => ctx ?? (globalThis.AudioContext || globalThis.webkitAudioContext ? getAudioContext() : null);
   const audioOut = (c) => output ?? getMaster(c);
@@ -29,7 +44,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     }
   }
 
-  function stop() {
+  function stopCurrent() {
     if (!current) return;
     const c = current;
     current = null;
@@ -38,6 +53,15 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     try { globalThis.speechSynthesis?.cancel(); } catch { /* ignore */ }
     c.done();
   }
+  function cancelScheduled() {
+    for (const r of scheduled) {
+      try { r.src.stop(); } catch { /* ещё не начался или уже кончился */ }
+      try { r.g.disconnect(); } catch { /* ignore */ }
+    }
+    scheduled.clear();
+  }
+  /** Всё замолкает: текущая реплика и запланированный отсчёт (конец шага, уход с экрана). */
+  function stop() { stopCurrent(); cancelScheduled(); }
 
   function pickRuVoice() {
     const vs = globalThis.speechSynthesis?.getVoices?.() || [];
@@ -149,7 +173,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
   }
 
   async function say(line) {
-    stop();
+    stopCurrent(); // запланированный отсчёт не трогаем: он звучит на своих долях
     const text = line.tts ?? line.text;
     let finish;
     const finished = new Promise((r) => { finish = r; });
@@ -183,15 +207,72 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     }
   }
 
+  /**
+   * Заранее расшифровать короткие слова (отсчёт «Раз, Два…») для scheduleAt. Только реплики с озвучкой из манифеста.
+   * → сколько слов готово. Ошибки молча: без озвучки отсчёт идёт щелчками и цифрами.
+   */
+  async function preload(lines) {
+    const c = audioCtx();
+    if (!c) return 0;
+    let ready = 0;
+    for (const line of lines ?? []) {
+      if (!line?.id) continue;
+      if (pinned.has(line.id)) { ready++; continue; }
+      try {
+        const hash = await textHash(line.tts ?? line.text);
+        if (manifest[line.id] !== hash) continue;
+        const buf = await decode(c, base + line.id + '.mp3');
+        pinned.set(line.id, { buf, lead: leadSilenceSec(buf) });
+        ready++;
+      } catch (e) { console.warn('voice preload failed', line.id, e); }
+    }
+    return ready;
+  }
+
+  /**
+   * Поставить слово на время `when` (часы AudioContext) так, чтобы на `when` пришёлся его первый звук, а не тишина mp3.
+   * Через ту же мастер-шину, что и реплики (опора AEC). Доля ближе, чем тишина слова, — начинаем сейчас, пропустив часть тишины.
+   * → true, если слово поставлено; false — не загружено (preload), нет озвучки или громкость 0 (?silent=1).
+   */
+  function scheduleAt(line, when) {
+    const c = audioCtx();
+    const p = line?.id ? pinned.get(line.id) : null;
+    if (!c || !p || volume === 0 || !Number.isFinite(when)) return false;
+    let t = when - p.lead, offset = 0;
+    const now = c.currentTime ?? 0;
+    if (t < now) { offset = now - t; t = now; }
+    if (offset >= (p.buf.duration ?? Infinity)) return false;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = p.buf;
+      const g = c.createGain();
+      g.gain.value = volume;
+      src.connect(g);
+      g.connect(audioOut(c));
+      const rec = { src, g };
+      scheduled.add(rec);
+      src.onended = () => { scheduled.delete(rec); try { g.disconnect(); } catch { /* ignore */ } };
+      src.start(t, offset);
+      return true;
+    } catch (e) {
+      console.warn('voice scheduleAt failed', e);
+      return false;
+    }
+  }
+
   return {
     load,
     say,
     prefetch,
+    preload,
+    scheduleAt,
+    cancelScheduled,
     stop,
     onSpeaking(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setVolume(v) {
       volume = Math.min(1, Math.max(0, v));
       if (current?.gain) current.gain.gain.value = volume;
+      for (const r of scheduled) r.g.gain.value = volume;
     },
     /** Что звучит сейчас: 'mp3' (идёт через мастер-шину — его гасит AEC), 'speech' (мимо шины) или null. */
     get source() { return current?.source ?? null; },

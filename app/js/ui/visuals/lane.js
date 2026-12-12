@@ -8,14 +8,15 @@ let uid = 0;
 
 /**
  * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fingers'|'fret'|'notes'|'animals'|'string', finger?,
- *                 totalBeats?, fit?, compact?, rows?, tags?, count?, firstBarNo?})
+ *                 totalBeats?, fit?, compact?, rows?, tags?, count?, countLabels?, firstBarNo?})
  *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), tag(idx, 'early'|'ok'|'late'|null), destroy()}
  * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6 (неиспользуемые тоньше и тусклее).
  * 'fingers' — как настоящая табулатура: номер лада в кружке, плюс подсказки: правый палец p/i/m/a над нотой, левый 1–4 слева (только с ладом); finger — карта пальцев.
  * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
+ * countLabels — цифры счёта по долям (как звучит голосовой отсчёт: в 2/4 «1 2 1 2»); по умолчанию 1, 2, 3…
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, firstBarNo = 1 }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, countLabels = null, firstBarNo = 1 }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
@@ -165,7 +166,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
         const n = Math.floor(b) + 1;
         if (n !== lastCount) {
           lastCount = n;
-          countEl.textContent = n;
+          countEl.textContent = countLabels?.[n - 1] ?? n;
           countEl.style.opacity = 1;
           countEl.animate([{ transform: 'translateY(-50%) scale(.3)', opacity: 0 }, { transform: 'translateY(-50%) scale(1.08)', opacity: 1, offset: .55 }, { transform: 'translateY(-50%) scale(1)', opacity: 1 }], { duration: 420, easing: 'ease-out' });
         }

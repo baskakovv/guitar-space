@@ -236,3 +236,105 @@ test('say и prefetch одной реплики: файл качается од�
   assert.equal(fetched.filter((u) => u.endsWith('a.mp3')).length, 1);
   v.stop(); await say;
 });
+
+// ---------- отсчёт по расписанию: слово начинается точно на доле ----------
+import { leadSilenceSec } from '../app/js/audio/voice.js';
+
+/** Буфер с тишиной lead секунд и звуком после неё (частота 1000 Гц, чтобы считать просто). */
+const pcm = (lead, { sr = 1000, dur = 0.6, level = 0.5, noise = 0 } = {}) => {
+  const n = Math.round(dur * sr), data = new Float32Array(n);
+  for (let i = 0; i < n; i++) data[i] = i < Math.round(lead * sr) ? noise : level;
+  return { duration: dur, sampleRate: sr, numberOfChannels: 1, length: n, getChannelData: () => data };
+};
+
+test('leadSilenceSec: первый отсчёт громче −40 дБFS; тихий шум ниже порога — ещё тишина', () => {
+  assert.equal(leadSilenceSec(pcm(0.12)), 0.12);
+  assert.equal(leadSilenceSec(pcm(0)), 0);
+  assert.equal(leadSilenceSec(pcm(0.2, { noise: 0.005 })), 0.2);   // −46 дБ — тишина
+  assert.equal(leadSilenceSec(pcm(0.2, { noise: 0.02 })), 0);      // −34 дБ — уже звук
+  assert.equal(leadSilenceSec(pcm(0.6, { level: 0 })), 0);         // всё тихое — без сдвига
+  assert.equal(leadSilenceSec({ duration: 1 }), 0);                // без PCM (подделка) — без сдвига
+});
+
+/** Web Audio с часами: currentTime двигаем руками; start(when, offset) записывается. */
+function installClock({ manifest, lead = 0.1 }) {
+  const env = install({ manifest });
+  const started = [];
+  env.ctx.currentTime = 10;
+  env.ctx.decodeAudioData = () => Promise.resolve(pcm(lead));
+  env.ctx.createBufferSource = () => {
+    const src = { buffer: null, stopped: false, onended: null, connect(d) { this.dest = d; return d; },
+      start(when, offset = 0) { started.push({ src, when, offset }); }, stop() { src.stopped = true; } };
+    return src;
+  };
+  return { ...env, started };
+}
+const COUNT = ['Раз!', 'Два!'];
+const countLines = () => Promise.all(COUNT.map(async (text, i) => ({ id: `C-count-${i + 1}`, text, h: await textHash(text) })));
+
+test('scheduleAt: после preload слово ставится на время доли минус его тишину в начале, через мастер-шину', async () => {
+  const lines = await countLines();
+  const { started, output, make } = installClock({ manifest: Object.fromEntries(lines.map((l) => [l.id, l.h])), lead: 0.1 });
+  const v = make();
+  await v.load();
+  assert.equal(await v.preload(lines.map(({ id, text }) => ({ id, text }))), 2);
+  assert.equal(v.scheduleAt(lines[0], 11), true);
+  assert.equal(v.scheduleAt(lines[1], 12), true);
+  assert.deepEqual(started.map((s) => [Number(s.when.toFixed(6)), s.offset]), [[10.9, 0], [11.9, 0]]);
+  assert.equal(started[0].src.dest.dest, output, 'источник → громкость → мастер (опора AEC)');
+  assert.equal(v.source, null, 'счёт не «занимает» голос: say и onSpeaking его не видят');
+});
+
+test('scheduleAt: доля ближе, чем тишина слова, — начинаем сейчас с пропуском части тишины (звук всё равно на доле)', async () => {
+  const lines = await countLines();
+  const { started, make } = installClock({ manifest: { [lines[0].id]: lines[0].h }, lead: 0.15 });
+  const v = make();
+  await v.load();
+  await v.preload([lines[0]]);
+  assert.equal(v.scheduleAt(lines[0], 10.05), true);
+  assert.equal(started[0].when, 10);
+  assert.ok(Math.abs(started[0].offset - 0.1) < 1e-9);
+});
+
+test('scheduleAt: без preload, без озвучки (хеш не совпал) или при громкости 0 — false и тишина', async () => {
+  const lines = await countLines();
+  const { started, make } = installClock({ manifest: { [lines[0].id]: lines[0].h, [lines[1].id]: 'другой' } });
+  const v = make();
+  await v.load();
+  assert.equal(v.scheduleAt(lines[0], 11), false);           // не загружено
+  assert.equal(await v.preload(lines), 1);                    // вторая реплика: текст не совпал с озвучкой
+  assert.equal(v.scheduleAt(lines[1], 11), false);
+  v.setVolume(0);
+  assert.equal(v.scheduleAt(lines[0], 11), false);           // ?silent=1
+  assert.equal(started.length, 0);
+});
+
+test('preload: mp3 не расшифровался — 0, scheduleAt false, не падает', async () => {
+  const lines = await countLines();
+  const { make, ctx } = installClock({ manifest: { [lines[0].id]: lines[0].h } });
+  ctx.decodeAudioData = () => Promise.reject(new Error('bad mp3'));
+  const v = make();
+  await v.load();
+  assert.equal(await v.preload([lines[0]]), 0);
+  assert.equal(v.scheduleAt(lines[0], 11), false);
+});
+
+test('запланированный счёт: cancelScheduled и stop обрывают его, а новый say — нет', async () => {
+  const lines = await countLines();
+  const say = 'Реплика';
+  const { started, make } = installClock({ manifest: Object.fromEntries([...lines.map((l) => [l.id, l.h]), ['s', await textHash(say)]]) });
+  const v = make();
+  await v.load();
+  await v.preload(lines);
+  v.scheduleAt(lines[0], 11);
+  const p = v.say({ id: 's', text: say });
+  await until(() => started.length === 2);
+  assert.equal(started[0].src.stopped, false, 'say не обрывает счёт');
+  v.cancelScheduled();
+  assert.equal(started[0].src.stopped, true);
+  v.scheduleAt(lines[1], 12);
+  v.stop();
+  assert.equal(started[2].src.stopped, true, 'stop обрывает и запланированное');
+  assert.equal(started[1].src.stopped, true, 'и текущую реплику');
+  await p;
+});

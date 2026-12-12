@@ -1,5 +1,7 @@
-// Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков.
-import { WINDOW_MS } from '../core/judge.js';
+// Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков,
+// выступление (порог, лесенка темпа, отсчёт, строгая оценка).
+import { WINDOW_MS, judgeSong } from '../core/judge.js';
+import { passesGate, resolveLatencyMs, countIn } from '../core/perform.js';
 import { kidPlayed } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
@@ -167,14 +169,110 @@ export function applySongResult(state, { songId, level, solo, fullSong, verdict,
 }
 
 /**
- * Полный проход «Жду» — это тоже практика: считается как прогон, и если прогонов набралось на repeats, «Дальше» открывается.
- * Режим ожидания после прохода снимается (leaveWait), чтобы следующая «Играть» была «Вместе»/«Сам», как обещает реплика. Звёзд и рекорда нет.
+ * Полный проход «Жду» — это тоже практика: считается как прогон. Режим ожидания после прохода снимается (leaveWait), чтобы следующая
+ * «Играть» была «Вместе»/«Сам», как обещает реплика. Звёзд и рекорда нет.
+ * В уроке (gated, по умолчанию) «Дальше» он не открывает: порог — выступление на ≥ 2★. Без порога («Мои песни») — когда прогонов набралось.
  */
-export function afterWaitPass(out, runs, repeats) {
+export function afterWaitPass(out, runs, repeats, { gated = true } = {}) {
   if (out !== 'done') return { runs, showNext: false, leaveWait: false };
   const n = runs + 1;
-  return { runs: n, showNext: n >= repeats, leaveWait: true };
+  return { runs: n, showNext: !gated && n >= repeats, leaveWait: true };
 }
 
-/** Карточка «звёзды появятся с микрофоном» после «Сам» без микрофона: на последнем прогоне «Дальше» урока показываем сразу, до ожидания выбора. */
-export function noStarsPlan(runs, repeats) { return { more: runs < repeats, showNext: runs >= repeats }; }
+/**
+ * Карточка «звёзды появятся с микрофоном» после «Сам» без микрофона. Без порога на последнем прогоне «Дальше» показываем сразу;
+ * в уроке (gated) — нет: без звёзд порог не пройден (на карточке «🎤 Включить микрофон», пропуск — у папы).
+ */
+export function noStarsPlan(runs, repeats, { gated = true } = {}) { return { more: runs < repeats, showNext: !gated && runs >= repeats }; }
+
+// ---------- выступление ----------
+/** Порог «Дальше» (≥ 2★) только в настоящем уроке (id как K4, Z10): не в тренировке, не в «Моих песнях» (inline S-…), не в listenOnly. */
+export function songGate({ training = null, lessonId, listenOnly = false } = {}) {
+  return !training && !listenOnly && /^[A-Z]\d+$/.test(lessonId ?? '');
+}
+/** «Дальше» после выступления: в тренировке — всегда, в уроке — ≥ 2★ при темпе ≥ 40 (passesGate). */
+export function perfNextAllowed({ inTraining, stars, tempo }) { return Boolean(inTraining) || passesGate(stars, tempo); }
+/** После выступления на ступени idx: ≥ 2★ и есть ступень выше — предложить «Быстрее» (idx — ступень для «Быстрее»), иначе idx тот же. */
+export function nextLadderStep(ladder, idx, stars) {
+  const offerFaster = stars >= 2 && idx < ladder.length - 1;
+  return { idx: offerFaster ? idx + 1 : idx, offerFaster };
+}
+/** «🐢 Помедленнее»: ступень вниз, ниже нижней не уходит. */
+export function slowerStep(ladder, idx) { return Math.max(0, Math.min(idx, ladder.length - 1) - 1); }
+
+/** Окно засчитывания, пока задержка микрофона не известна: оценка по высоте, время — мягко. */
+export const WIDE_WINDOW_MS = 400;
+/** Задержка микрофона и окно для judgeSong и живых меток. settings — прогресс, aec — mic.aecState() (или null). */
+export function judgeTiming({ settings = {}, aec = null } = {}) {
+  const lat = resolveLatencyMs({ manualMs: settings.latencyMs, aecDelayMs: aec?.delayMs, aecConverged: aec?.converged, measuredMs: settings.measuredLatencyMs });
+  return { latencyMs: lat.ms, windowMs: lat.known ? WINDOW_MS : WIDE_WINDOW_MS, known: lat.known };
+}
+
+/**
+ * Короткий кусок петлёй: loops кругов подряд после одного отсчёта. Затакт (ноты внутри счёта) — только в первом круге.
+ * tl — timeline(); → тот же формат {events, totalBeats, beatsPerBar, countInBeats}.
+ */
+export function loopTimeline(tl, loops) {
+  if (!(loops > 1)) return tl;
+  const body = tl.totalBeats - tl.countInBeats;
+  const events = [...tl.events];
+  for (let k = 1; k < loops; k++) for (const e of tl.events) if (e.beat >= tl.countInBeats) events.push({ ...e, beat: e.beat + k * body });
+  return { ...tl, events, totalBeats: tl.countInBeats + body * loops };
+}
+
+/** Звуки выступления: метроном на каждую долю от счёта до конца (сильная доля — с акцентом), оркестра нет. demo («Смотри») — ещё щипок каждой ноты. */
+export function perfItems({ tl, demo = false }) {
+  const out = [];
+  for (let b = 0; b < tl.totalBeats; b++) out.push({ beat: b, kind: 'click', midi: 0, dur: 0.1, gain: 0.2, accent: b % tl.beatsPerBar === 0 });
+  if (demo) for (const e of tl.events) for (const m of e.midis) out.push({ beat: e.beat, kind: 'pluck', midi: m, dur: e.durBeats, gain: 0.3, accent: false });
+  return out.sort((a, b) => a.beat - b.beat);
+}
+
+/**
+ * Голосовой отсчёт по долям счёта: [{beat, line, label}]. line — реплика из common.countIn по id «C-count-N» (нет — null: только щелчки
+ * и цифры), label — цифра на дорожке, та же, что звучит (в 2/4: 1, 2, 1, 2).
+ */
+export function countInSchedule(beatsPerBar, lines) {
+  const byId = new Map(Object.values(lines ?? {}).filter((l) => l?.id).map((l) => [l.id, l]));
+  return countIn(beatsPerBar).ids.map((id, beat) => ({ beat, line: byId.get(id) ?? null, label: id.slice(id.lastIndexOf('-') + 1) }));
+}
+
+/**
+ * Оценка выступления: строгая (judgeSong strict), без затакта (ноты внутри счёта) и без атак раньше окна первой оцениваемой ноты
+ * (щипки на счёт — не «лишние»). → verdict, где results/errors — по всем нотам дорожки (у затакта null), scored — сколько нот в оценке.
+ */
+export function judgePerform(events, onsets, { countInBeats, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS }) {
+  const idx = [];
+  events.forEach((e, i) => { if (e.beat >= countInBeats - 1e-9) idx.push(i); });
+  const scored = idx.map((i) => events[i]);
+  const from = scored.length ? startMs + scored[0].beat * msPerBeat + latencyMs - windowMs : Infinity;
+  const v = judgeSong(scored, onsets.filter((o) => o.tMs >= from), { msPerBeat, startMs, latencyMs, windowMs, strict: true });
+  const results = events.map(() => null), errors = events.map(() => null);
+  idx.forEach((i, k) => { results[i] = v.results[k]; errors[i] = v.errors[k]; });
+  return { ...v, results, errors, scored: scored.length };
+}
+
+/** Разбор выступления по нотам: вовремя / рано / поздно (по тому же окну) / не та струна / не слышу. Ноты вне оценки (null) не считаются. */
+export function perfSummary(verdict, windowMs = WINDOW_MS) {
+  const s = { ok: 0, early: 0, late: 0, wrong: 0, miss: 0 };
+  verdict.results.forEach((r, i) => {
+    if (r === 'hit') s[classifyTiming(verdict.errors[i], windowMs) ?? 'ok']++;
+    else if (r === 'wrong') s.wrong++;
+    else if (r === 'miss') s.miss++;
+  });
+  return s;
+}
+/** Строка под звёздами: «вовремя 8 · рано 1 · поздно 0 · не та струна 1» (+ « · не слышу N», если такие были). */
+export function perfSummaryText(s) {
+  return `вовремя ${s.ok} · рано ${s.early} · поздно ${s.late} · не та струна ${s.wrong}${s.miss ? ` · не слышу ${s.miss}` : ''}`;
+}
+
+/** Лучшее за шаг → {score, stars, tempo}: точность и звёзды — максимум, темп — самый быстрый из прогонов на ≥ 2★ (иначе null). */
+export function stepBest(prev, { accuracy, stars, tempo }) {
+  const passTempo = passesGate(stars, tempo) ? tempo : null;
+  return {
+    score: Math.max(prev?.score ?? -Infinity, accuracy),
+    stars: Math.max(prev?.stars ?? 0, stars),
+    tempo: passTempo != null && (prev?.tempo == null || passTempo > prev.tempo) ? passTempo : (prev?.tempo ?? null),
+  };
+}

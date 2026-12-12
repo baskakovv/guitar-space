@@ -320,9 +320,11 @@ test('«Сам» на всей песне с микрофоном пишет р�
   assert.equal(applySongResult(s0, { ...base, solo: true, verdict, fullSong: false }, recordSong), s0); // кусок
 });
 
-test('карточка «нужен микрофон»: на последнем прогоне «Дальше» урока показывается сразу, а в songs ничего не пишется', () => {
-  assert.deepEqual(noStarsPlan(1, 1), { more: false, showNext: true });   // последний прогон: дедлока нет
-  assert.deepEqual(noStarsPlan(1, 3), { more: true, showNext: false });   // ещё есть прогоны: «Дальше ▶» на карточке
+test('карточка «нужен микрофон»: без порога на последнем прогоне «Дальше» показывается сразу, в уроке — нет; в songs ничего не пишется', () => {
+  assert.deepEqual(noStarsPlan(1, 1, { gated: false }), { more: false, showNext: true });   // последний прогон: дедлока нет
+  assert.deepEqual(noStarsPlan(1, 3, { gated: false }), { more: true, showNext: false });   // ещё есть прогоны: «Дальше ▶» на карточке
+  assert.deepEqual(noStarsPlan(1, 1), { more: false, showNext: false });   // урок: без звёзд порог не пройден (микрофон включает кнопка, пропуск — папа)
+  assert.deepEqual(noStarsPlan(1, 3, { gated: true }), { more: true, showNext: false });
   const s0 = emptyState();
   const after = applySongResult(s0, { songId: 'elochka', level: 'green', tempo: 60, fullSong: true, solo: true, verdict: null }, recordSong);
   assert.equal(after, s0);
@@ -330,8 +332,163 @@ test('карточка «нужен микрофон»: на последнем 
 });
 
 import { afterWaitPass } from '../app/js/steps/song-logic.js';
-test('«Жду»: полный проход считается практикой, режим ожидания снимается, «Дальше» — когда прогонов набралось', () => {
-  assert.deepEqual(afterWaitPass('done', 0, 1), { runs: 1, showNext: true, leaveWait: true });
+test('«Жду»: полный проход считается практикой, режим ожидания снимается; «Дальше» в уроке он больше не открывает', () => {
+  // урок (порог по умолчанию): «Дальше» — только после выступления на ≥ 2★
+  assert.deepEqual(afterWaitPass('done', 0, 1), { runs: 1, showNext: false, leaveWait: true });
+  assert.deepEqual(afterWaitPass('done', 0, 1, { gated: true }), { runs: 1, showNext: false, leaveWait: true });
   assert.deepEqual(afterWaitPass('done', 0, 2), { runs: 1, showNext: false, leaveWait: true });
   assert.deepEqual(afterWaitPass('aborted', 0, 1), { runs: 0, showNext: false, leaveWait: false });
+  // без порога («Мои песни»): как раньше, «Дальше» — когда прогонов набралось
+  assert.deepEqual(afterWaitPass('done', 0, 1, { gated: false }), { runs: 1, showNext: true, leaveWait: true });
+  assert.deepEqual(afterWaitPass('done', 0, 2, { gated: false }), { runs: 1, showNext: false, leaveWait: true });
+  assert.deepEqual(afterWaitPass('aborted', 0, 1, { gated: false }), { runs: 0, showNext: false, leaveWait: false });
+});
+
+// ---------- выступление: порог, лесенка, отсчёт, строгая оценка ----------
+import {
+  nextLadderStep, slowerStep, perfNextAllowed, songGate, judgeTiming, WIDE_WINDOW_MS,
+  loopTimeline, perfItems, countInSchedule, judgePerform, perfSummary, perfSummaryText, stepBest,
+} from '../app/js/steps/song-logic.js';
+import { countIn, loopsForMinNotes } from '../app/js/core/perform.js';
+
+test('лесенка: ≥ 2★ и есть ступень выше — «Быстрее?» (idx — ступень для «Быстрее»), иначе остаёмся', () => {
+  const L = [40, 50, 60];
+  assert.deepEqual(nextLadderStep(L, 0, 2), { idx: 1, offerFaster: true });
+  assert.deepEqual(nextLadderStep(L, 1, 3), { idx: 2, offerFaster: true });
+  assert.deepEqual(nextLadderStep(L, 2, 3), { idx: 2, offerFaster: false });   // верхняя ступень
+  assert.deepEqual(nextLadderStep(L, 0, 1), { idx: 0, offerFaster: false });   // одна звезда — не быстрее
+  assert.deepEqual(nextLadderStep([40], 0, 3), { idx: 0, offerFaster: false });
+});
+test('лесенка: «Помедленнее» — ступень вниз, ниже нижней не уходит', () => {
+  assert.equal(slowerStep([40, 50, 60], 2), 1);
+  assert.equal(slowerStep([40, 50, 60], 1), 0);
+  assert.equal(slowerStep([40, 50, 60], 0), 0);
+});
+test('«Дальше» после выступления: в тренировке всегда, в уроке — только ≥ 2★ при темпе ≥ 40', () => {
+  assert.equal(perfNextAllowed({ inTraining: true, stars: 1, tempo: 40 }), true);
+  assert.equal(perfNextAllowed({ inTraining: false, stars: 2, tempo: 40 }), true);
+  assert.equal(perfNextAllowed({ inTraining: false, stars: 3, tempo: 60 }), true);
+  assert.equal(perfNextAllowed({ inTraining: false, stars: 1, tempo: 60 }), false);
+  assert.equal(perfNextAllowed({ inTraining: false, stars: 3, tempo: 35 }), false);
+});
+test('порог включён только в настоящем уроке: не в тренировке, не в «Моих песнях», не в listenOnly', () => {
+  assert.equal(songGate({ lessonId: 'K4' }), true);
+  assert.equal(songGate({ lessonId: 'Z10' }), true);
+  assert.equal(songGate({ lessonId: 'K4', listenOnly: true }), false);
+  assert.equal(songGate({ lessonId: 'T-t01', training: 't01' }), false);
+  assert.equal(songGate({ lessonId: 'K4', training: 't01' }), false);
+  assert.equal(songGate({ lessonId: 'S-elochka' }), false);   // «Мои песни»: inline-урок
+  assert.equal(songGate({ lessonId: undefined }), false);
+});
+test('задержка и окно: известна → её мс и 180 мс; неизвестна → 0 и 400 мс', () => {
+  assert.equal(WIDE_WINDOW_MS, 400);
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 90, measuredLatencyMs: null }, aec: null }), { latencyMs: 90, windowMs: 180, known: true });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: { delayMs: 120, converged: true } }), { latencyMs: 150, windowMs: 180, known: true });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: 70 }, aec: { delayMs: 120, converged: false } }), { latencyMs: 70, windowMs: 180, known: true });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: undefined }), { latencyMs: 0, windowMs: 400, known: false });
+  assert.deepEqual(judgeTiming({}), { latencyMs: 0, windowMs: 400, known: false });
+});
+
+// этюд-фикстура: 4/4, два такта четвертями (шестая, пятая, четвёртая, пятая), оркестра нет
+const etude = loadSong({
+  id: 'etude-test', kind: 'etude', title: 'Тест', meter: [4, 4], tempo: { green: 60 }, chords: [], accompaniment: {},
+  bars: { green: [[{ sf: '6-0', d: 1 }, { sf: '5-0', d: 1 }, { sf: '4-0', d: 1 }, { sf: '5-0', d: 1 }], [{ sf: '6-0', d: 1 }, { sf: '5-0', d: 1 }, { sf: '4-0', d: 2 }]] },
+});
+test('выступление: короткий кусок петлёй — тот же счёт, ноты повторяются подряд', () => {
+  const tl = timeline(etude, 'green', { countInBars: countIn(4).bars });
+  assert.equal(tl.events.length, 7);
+  const loops = loopsForMinNotes(tl.events.length);
+  assert.equal(loops, 2);
+  const lt = loopTimeline(tl, loops);
+  assert.equal(lt.countInBeats, 4);
+  assert.equal(lt.totalBeats, 4 + 8 * 2);
+  assert.equal(lt.events.length, 14);
+  assert.deepEqual(lt.events.slice(7).map(e => e.beat), tl.events.map(e => e.beat + 8));
+  assert.deepEqual(lt.events.slice(7).map(e => e.midis), tl.events.map(e => e.midis));
+  assert.equal(loopTimeline(tl, 1), tl);
+});
+test('выступление: затакт (ноты внутри счёта) только в первом круге', () => {
+  const tl = timeline(eloc, 'green', { bars: [0, 1], countInBars: countIn(2).bars });
+  assert.equal(tl.countInBeats, 4);
+  const pick = tl.events.filter(e => e.beat < tl.countInBeats).length;
+  assert.ok(pick > 0);
+  const lt = loopTimeline(tl, 3);
+  assert.equal(lt.events.filter(e => e.beat < lt.countInBeats).length, pick);
+  assert.equal(lt.events.length, pick + (tl.events.length - pick) * 3);
+});
+test('звуки выступления: только метроном на каждую долю (акцент на сильной); «Смотри» — ещё щипок каждой ноты', () => {
+  const tl = loopTimeline(timeline(etude, 'green', { countInBars: 1 }), 2);
+  const perf = perfItems({ tl });
+  assert.equal(perf.length, tl.totalBeats);
+  assert.ok(perf.every(it => it.kind === 'click'));
+  assert.deepEqual(perf.filter(it => it.accent).map(it => it.beat), [0, 4, 8, 12, 16]);
+  const watch = perfItems({ tl, demo: true });
+  const plucks = watch.filter(it => it.kind === 'pluck');
+  assert.equal(plucks.length, tl.events.length);
+  assert.deepEqual(plucks.map(p => p.midi), tl.events.map(e => e.midis[0]));
+  assert.ok(watch.every((it, i) => i === 0 || watch[i - 1].beat <= it.beat), 'по порядку долей');
+});
+test('голосовой отсчёт: «Раз, Два, Три, Четыре» на долях такта счёта; 2/4 — «Раз, Два, Раз, Два»; цифры для дорожки', () => {
+  const lines = { one: { id: 'C-count-1', text: 'Раз!' }, two: { id: 'C-count-2', text: 'Два!' }, three: { id: 'C-count-3', text: 'Три!' }, four: { id: 'C-count-4', text: 'Четыре!' } };
+  assert.deepEqual(countInSchedule(4, lines).map(c => [c.beat, c.line.text, c.label]), [[0, 'Раз!', '1'], [1, 'Два!', '2'], [2, 'Три!', '3'], [3, 'Четыре!', '4']]);
+  assert.deepEqual(countInSchedule(3, lines).map(c => c.line.id), ['C-count-1', 'C-count-2', 'C-count-3']);
+  assert.deepEqual(countInSchedule(2, lines).map(c => [c.beat, c.line.id, c.label]), [[0, 'C-count-1', '1'], [1, 'C-count-2', '2'], [2, 'C-count-1', '1'], [3, 'C-count-2', '2']]);
+  // реплик нет (старый common.json): доли и цифры остаются, голоса нет
+  assert.deepEqual(countInSchedule(4, undefined).map(c => [c.beat, c.line, c.label]), [[0, null, '1'], [1, null, '2'], [2, null, '3'], [3, null, '4']]);
+});
+
+const at = (tl, k, dMs = 0, midi = tl.events[k].midis[0]) => ({ tMs: tl.events[k].beat * 1000 + dMs, freq: midiToFreq(midi) });
+test('оценка выступления строгая: не та струна — 0, щипки на счёт не считаются лишними', () => {
+  const tl = loopTimeline(timeline(etude, 'green', { countInBars: 1 }), 2);
+  const o = { countInBeats: tl.countInBeats, msPerBeat: 1000, startMs: 0, latencyMs: 0, windowMs: 180 };
+  const exact = tl.events.map((_, k) => at(tl, k));
+  const v = judgePerform(tl.events, exact, o);
+  assert.equal(v.accuracy, 1);
+  assert.equal(v.stars, 3);
+  // щипки на «Раз, Два, Три, Четыре» (счёт) — не лишние атаки
+  const counted = [0, 1, 2, 3].map(b => ({ tMs: b * 1000, freq: midiToFreq(40) }));
+  assert.equal(judgePerform(tl.events, [...counted, ...exact], o).accuracy, 1);
+  // половина нот — не та струна: строго 0 за каждую (не 0,5) → 0,5 → 1★
+  const half = tl.events.map((_, k) => at(tl, k, 0, k % 2 ? 64 : tl.events[k].midis[0]));
+  const vh = judgePerform(tl.events, half, o);
+  assert.equal(vh.accuracy, 0.5);
+  assert.equal(vh.stars, 1);
+});
+test('оценка выступления: затакт не входит, его щипок — не лишний; результаты по всем нотам дорожки (у затакта null)', () => {
+  const tl = timeline(eloc, 'green', { bars: [0, 3], countInBars: 2 });
+  const pk = tl.events.filter(e => e.beat < tl.countInBeats).length;
+  const o = { countInBeats: tl.countInBeats, msPerBeat: 1000, startMs: 0, latencyMs: 0, windowMs: 180 };
+  const withPick = judgePerform(tl.events, tl.events.map((_, k) => at(tl, k)), o);
+  assert.equal(withPick.accuracy, 1);
+  assert.equal(withPick.results.length, tl.events.length);
+  assert.ok(withPick.results.slice(0, pk).every(r => r === null));
+  assert.equal(withPick.scored, tl.events.length - pk);
+  const noPick = judgePerform(tl.events, tl.events.slice(pk).map((_, k) => at(tl, k + pk)), o);
+  assert.equal(noPick.accuracy, 1);   // затакт не сыгран — не промах
+});
+test('оценка выступления учитывает задержку микрофона и окно', () => {
+  const tl = timeline(etude, 'green', { countInBars: 1 });
+  const late = tl.events.map((_, k) => at(tl, k, 150));
+  const base = { countInBeats: tl.countInBeats, msPerBeat: 1000, startMs: 0 };
+  assert.equal(judgePerform(tl.events, late, { ...base, latencyMs: 150, windowMs: 180 }).accuracy, 1);
+  const lag = tl.events.map((_, k) => at(tl, k, 300));
+  assert.equal(judgePerform(tl.events, lag, { ...base, latencyMs: 0, windowMs: 180 }).accuracy, 0);
+  assert.equal(judgePerform(tl.events, lag, { ...base, latencyMs: 0, windowMs: 400 }).accuracy, 1);   // задержка неизвестна: оценка по высоте
+});
+test('итог выступления: вовремя / рано / поздно / не та струна / не слышу', () => {
+  const v = { results: [null, 'hit', 'hit', 'hit', 'wrong', 'miss', 'hit'], errors: [null, 0, -120, 100, 10, null, 30] };
+  const s = perfSummary(v, 180);
+  assert.deepEqual(s, { ok: 2, early: 1, late: 1, wrong: 1, miss: 1 });
+  assert.equal(perfSummaryText(s), 'вовремя 2 · рано 1 · поздно 1 · не та струна 1 · не слышу 1');
+  assert.equal(perfSummaryText({ ok: 8, early: 0, late: 0, wrong: 0, miss: 0 }), 'вовремя 8 · рано 0 · поздно 0 · не та струна 0');
+});
+test('лучшее за шаг: точность и звёзды — максимум, темп — самый быстрый из пройденных на ≥ 2★', () => {
+  let b = stepBest(null, { accuracy: 0.5, stars: 1, tempo: 40 });
+  assert.deepEqual(b, { score: 0.5, stars: 1, tempo: null });
+  b = stepBest(b, { accuracy: 0.7, stars: 2, tempo: 40 });
+  assert.deepEqual(b, { score: 0.7, stars: 2, tempo: 40 });
+  b = stepBest(b, { accuracy: 0.65, stars: 2, tempo: 50 });
+  assert.deepEqual(b, { score: 0.7, stars: 2, tempo: 50 });
+  b = stepBest(b, { accuracy: 0.3, stars: 1, tempo: 60 });
+  assert.deepEqual(b, { score: 0.7, stars: 2, tempo: 50 });
 });
