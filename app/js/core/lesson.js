@@ -214,7 +214,7 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         line(s.prompt, 'prompt');
         if (!Array.isArray(s.targets) || !s.targets.length || !s.targets.every(isStr)) err('targets: список sf');
         if (!(isInt(s.rounds) && s.rounds > 0)) err('rounds должно быть > 0');
-        if (!['string', 'note', 'color'].includes(s.note ?? s.label)) err('note (или label) должен быть string|note|color');
+        if (!['string', 'note', 'color'].includes(s.label)) err('label должен быть string|note|color');
         break;
       case 'record':
         line(s.prompt, 'prompt');

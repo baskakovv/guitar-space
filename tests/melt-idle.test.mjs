@@ -145,9 +145,9 @@ test('melt: label «note» (имя из валидатора) рисует со�
   const t = await setup({ targets: ['1-0'], label: 'note' });
   assert.equal(floeLabel(t), 'ми');
 });
-test('melt: поле `note` приоритетнее `label`', async () => {
+test('melt: подпись читается из поля `label` (по умолчанию string)', async () => {
   const { meltLabel } = await import('../app/js/steps/melt.js');
-  assert.equal(meltLabel({ note: 'color', label: 'string' }), 'color');
+  assert.equal(meltLabel({ note: 'color', label: 'string' }), 'string', 'поле note не читается');
   assert.equal(meltLabel({ label: 'color' }), 'color');
   assert.equal(meltLabel({}), 'string');
 });

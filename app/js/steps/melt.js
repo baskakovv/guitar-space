@@ -27,8 +27,8 @@ function floeSvg() {
   return svg;
 }
 
-/** Вид подписи льдинки: поле `note` (ветки контента), иначе `label` (текущие уроки); значения string|note|color. */
-export const meltLabel = (step) => step.note ?? step.label ?? 'string';
+/** Вид подписи льдинки: поле `label`, значения string|note|color. */
+export const meltLabel = (step) => step.label ?? 'string';
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
