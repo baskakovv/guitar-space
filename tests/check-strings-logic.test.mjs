@@ -67,16 +67,16 @@ test('summary и needsDad', () => {
 
 test('пять замеров дальше 300 центов подряд → off, а не silent', () => {
   const c = createStringCheck({ now: () => 0 });
-  const r = pluck(c, shifted(6, 450)); // 450 центов вверх: не октава
+  const r = pluck(c, shifted(6, 400)); // 450 центов вверх: не октава
   assert.equal(r.verdict, 'off');
   assert.equal(c.current(), 5);
   assert.equal(c.summary().off[0], 6);
 });
 test('далёкие замеры не копятся через паузу и сбрасываются нормальным', () => {
   const c = createStringCheck({ now: () => 0 });
-  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 450), tMs: i * 50 }).verdict, null);
+  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 400), tMs: i * 50 }).verdict, null);
   assert.equal(c.feed({ freq: shifted(6, 5), tMs: 250 }).verdict, null); // нормальный замер прервал серию
-  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 450), tMs: 3000 + i * 50 }).verdict, null);
+  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 400), tMs: 3000 + i * 50 }).verdict, null);
   assert.equal(c.current(), 6);
 });
 test('часы без now: tick без начала отсчёта не срабатывает сразу', () => {
@@ -100,6 +100,32 @@ test('звон прежней струны не засчитывается сл�
 test('звон не засчитывается и после паузы микрофона (звоночек), пока не прошло 2,5 с', () => {
   const c = createStringCheck({ now: () => 0 });
   assert.equal(pluck(c, shifted(6, 0)).verdict, 'ok'); // вердикт на 200 мс
-  for (let i = 0; i < 10; i++) assert.equal(c.feed({ freq: shifted(5, 450), tMs: 1000 + i * 50 }).verdict, null); // звон после паузы 800 мс
+  for (let i = 0; i < 10; i++) assert.equal(c.feed({ freq: shifted(5, 400), tMs: 1000 + i * 50 }).verdict, null); // звон после паузы 800 мс
   assert.equal(c.current(), 5);
+});
+test('сыграна пятая вместо шестой: verdict null + wrong:5, шестая не краснеет', () => {
+  const c = createStringCheck({ now: () => 0 });
+  let r;
+  for (let i = 0; i < 10; i++) r = c.feed({ freq: shifted(5, 10), tMs: i * 50 });
+  assert.equal(r.verdict, null); assert.equal(r.wrong, 5);
+  assert.equal(c.current(), 6);
+  assert.deepEqual(c.summary().off, []);
+});
+test('далёкая высота, не совпадающая ни с одной струной (+400 центов) остаётся off', () => {
+  const c = createStringCheck({ now: () => 0 });
+  const r = pluck(c, shifted(6, 400));
+  assert.equal(r.verdict, 'off'); assert.equal(r.wrong, undefined);
+});
+test('совпадение с чужой струной через октаву (ми первой при ожидании шестой) → wrong:1', () => {
+  const c = createStringCheck({ now: () => 0 });
+  const r = pluck(c, shifted(1, 0));
+  assert.equal(r.wrong, 1); assert.equal(r.verdict, null);
+});
+test('неясное совпадение (две чужие струны) не даёт ни off, ни wrong; тишина → silent', () => {
+  const c = createStringCheck({ now: () => 0, wrongCents: 400 });
+  let r;
+  for (let i = 0; i < 10; i++) r = c.feed({ freq: shifted(6, 500), tMs: i * 50 });
+  assert.equal(r.verdict, null); assert.equal(r.wrong, undefined);
+  assert.equal(c.current(), 6);
+  assert.equal(c.tick(9000), 'silent');
 });

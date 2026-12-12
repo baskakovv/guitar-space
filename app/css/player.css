@@ -298,3 +298,4 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
 @keyframes cs-pulse { from { box-shadow: 0 0 10px rgba(255, 255, 255, .4); } to { box-shadow: 0 0 26px rgba(255, 255, 255, .9); } }
 @media (prefers-reduced-motion: reduce) { .cs-str.cur { animation: none; } }
 @media (max-height: 640px) { .cs-n { font-size: 36px; } .cs-animal { font-size: 28px; } .cs-hint { font-size: 28px; } }
+.cs-cap { font-size: 24px; font-weight: 800; padding: 6px 16px; border-radius: 20px; background: rgba(10, 16, 48, .82); }

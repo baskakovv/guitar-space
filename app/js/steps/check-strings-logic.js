@@ -5,7 +5,7 @@ import { OPEN_STRINGS, midiToFreq } from '../core/notes.js';
 const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[(b.length - 1) >> 1]; }; // нижняя: всегда настоящий замер
 const freqOf = (s) => midiToFreq(OPEN_STRINGS[s - 1].midi);
 
-export function createStringCheck({ order = [6, 5, 4, 3, 2, 1], okCents = 20, warnCents = 60, silentMs = 8000, now, samples = 5, otherCents = 300, octaveFold = 150, gapMs = 400, ringMs = 2500 } = {}) {
+export function createStringCheck({ order = [6, 5, 4, 3, 2, 1], okCents = 20, warnCents = 60, silentMs = 8000, now, samples = 5, otherCents = 300, octaveFold = 150, gapMs = 400, ringMs = 2500, wrongCents = 50 } = {}) {
   let i = 0, hist = [], far = [], lastT = -Infinity, lastFar = -Infinity, lastAny = -Infinity, ringing = false, ringUntil = 0, since = now ? now() : null, silentSent = false; // since=null: часы запустит первый tick/feed, а не 0
   const verdicts = {}; // струна → 'ok'|'warn'|'off'|'silent'
   const next = (v, t) => { verdicts[order[i]] = v; i++; hist = []; far = []; lastT = lastFar = -Infinity; ringing = true; ringUntil = t + ringMs; since = Number.isFinite(t) ? t : null; silentSent = false; };
@@ -20,6 +20,12 @@ export function createStringCheck({ order = [6, 5, 4, 3, 2, 1], okCents = 20, wa
       let raw = 1200 * Math.log2(freq / freqOf(s));
       if (Math.abs(raw) > otherCents) for (const o of [1200, -1200]) if (Math.abs(raw - o) <= octaveFold) { raw -= o; break; }
       if (Math.abs(raw) > otherCents && ringing) return { string: s, cents: raw, verdict: null }; // тянется прежняя струна: это не ответ новой
+      if (Math.abs(raw) > otherCents) {
+        // сыграна другая открытая струна (с точностью ±wrongCents, с учётом октав)? это не «расстроена»: подсказка, цвет не меняем
+        const hits = order.filter((o) => o !== s && [0, 1200, -1200].some((k) => Math.abs(1200 * Math.log2(freq / freqOf(o)) - k) <= wrongCents));
+        if (hits.length === 1) { far = []; return { string: s, cents: raw, verdict: null, wrong: hits[0] }; }
+        if (hits.length > 1) { far = []; return { string: s, cents: raw, verdict: null }; } // неясно: не гадаем, дальше решит тишина (silent → папе)
+      }
       if (Math.abs(raw) > otherCents) { // далеко от струны: одиночный замер — чужая струна или шум, а пять подряд — струна совсем не в строю
         if (tMs - lastFar > gapMs) far = [];
         lastFar = tMs;

@@ -41,7 +41,7 @@ export async function run(stage, step, app, ui) {
   };
   paintCur();
 
-  let louderSaid = false, silentAt = null;
+  let wrongSaid = false, louderSaid = false, silentAt = null;
   let finish;
   const done = new Promise((r) => { finish = r; });
   const onVerdict = (s, v) => {
@@ -54,11 +54,16 @@ export async function run(stage, step, app, ui) {
 
   if (!micOk(app)) { // микрофона нет: включить или пропустить (проверка не блокирует урок)
     const en = micEnableButton(app, { onOk: () => setTimeout(() => en.remove(), 1500) });
-    actions.append(en, h('button', { class: 'btn btn-ghost cs-btn', onclick: () => finish('skip') }, 'Пропустить ▶'));
+    actions.append(en, h('div', { class: 'cs-cap' }, 'Папа может пропустить шаг: 👨 Для папы'));
   }
   const off = listen(app, ui, 'note', (ev) => {
     if (voiceTalking(app) || !(ev.freq > 0) || check.isDone()) return;
     const r = check.feed({ freq: ev.freq, tMs: ev.tMs ?? performance.now() });
+    if (r.wrong && !wrongSaid) { // сыграли не ту струну: мягкая подсказка один раз, цвет не меняем
+      wrongSaid = true;
+      hint.textContent = `Это ${r.wrong}-я. Нужна ${r.string}-я`;
+      ui.later(3500, paintCur);
+    }
     if (r.verdict) onVerdict(r.string, r.verdict);
   });
   const timer = setInterval(() => {
@@ -79,7 +84,6 @@ export async function run(stage, step, app, ui) {
   const end = await done;
   clearInterval(timer); off();
   if (!ui.alive()) return { score: null };
-  if (end === 'skip') return { score: null }; // без отметки «проверено сегодня»
 
   const sum = check.summary();
   const mark = () => app.progress.update((s) => markStringsChecked(s, today));
