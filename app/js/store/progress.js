@@ -12,7 +12,7 @@ export function emptyState() {
     planetColors: {},
     rewards: [],
     current: null,
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true },
   };
 }
 
@@ -119,6 +119,7 @@ function normalize(o) {
       voiceVolume: isNum(st.voiceVolume) ? st.voiceVolume : e.settings.voiceVolume,
       tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
+      explainTaps: typeof st.explainTaps === 'boolean' ? st.explainTaps : true,
     },
   };
 }
