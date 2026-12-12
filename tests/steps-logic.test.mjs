@@ -226,3 +226,39 @@ test('earMode: играть — при живом микрофоне и вари
   assert.equal(earMode({ micOk: true, options: ['1', 'low'] }), 'tap');
   assert.equal(earMode({ micOk: true, options: [] }), 'tap');
 });
+
+test('createThrottle: не чаще раза в интервал', async () => {
+  const { createThrottle } = await import('../app/js/steps/ear-logic.js');
+  let t = 0; const th = createThrottle(5000, () => t);
+  assert.equal(th.allow(), true);
+  t = 4999; assert.equal(th.allow(), false);
+  t = 5000; assert.equal(th.allow(), true);
+});
+
+test('ear (игра): через 12 с молчания «Сыграй…» повторяется и звучит подсказка; нераспознанная нота — намёк без голоса и без штрафа', async () => {
+  const { fakeDom } = await import('./fixtures/fake-dom.mjs');
+  const mk = fakeDom();
+  const { run } = await import('../app/js/steps/ear.js');
+  const subs = new Set(), said = [], played = [], timers = [];
+  let idle = 0;
+  const ui = { alive: () => true, layout() {}, pose() {}, showDadTip() {}, onCancel() {}, idleHint: async () => { idle++; },
+    later: (ms, fn) => { const t = { ms, fn }; timers.push(t); return ms < 1000 ? setTimeout(fn, 0) : 0; }, say: async (l) => { said.push(l.id); }, setNext: async () => {} };
+  const app = {
+    dev: true, silent: true, mic: { state: 'ok', on: (t, f) => { subs.add(f); return () => subs.delete(f); }, mute() {}, unmute() {}, listening() {} },
+    audio: { ctx: { currentTime: 0 }, synth: { pluck: (m) => played.push(m), chime() {}, bell() {} } }, akkordiy: { talking: false },
+    content: { common: { ear: {}, earLines: { listen: { id: 'l', text: 'l' }, touch: { id: 't', text: 't' }, play: { id: 'pl', text: 'pl' } }, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
+  };
+  const stage = mk('div');
+  run(stage, { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, strings: [1, 2, 3] }, app, ui);
+  for (let i = 0; i < 100 && !played.length; i++) await new Promise((r) => setTimeout(r, 20));
+  const before = said.length;
+  for (const f of subs) f({ freq: 110, tMs: 0 }); // чужая струна
+  for (const f of subs) f({ freq: 110, tMs: 0 });
+  assert.equal(timers.filter((t) => t.ms === 1800).length, 1, 'намёк «не расслышал» не чаще раза в 5 с');
+  assert.ok(!said.slice(before).includes('r'), 'не штраф и не голос');
+  const t12 = timers.filter((t) => t.ms === 12000).pop();
+  assert.ok(t12, 'таймер молчания на 12 с');
+  await t12.fn(); await new Promise((r) => setTimeout(r, 5));
+  assert.equal(said.slice(before).filter((x) => x === 'pl').length, 1);
+  assert.equal(idle, 1);
+});
