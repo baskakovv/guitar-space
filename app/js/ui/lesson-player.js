@@ -26,6 +26,7 @@
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
 import { closeExplain } from './explain.js';
+import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
@@ -147,8 +148,25 @@ async function run(lessonId, opts, app) {
     const a = againBtn.getBoundingClientRect(), d = dadBtn.hidden ? a : dadBtn.getBoundingClientRect();
     const left = b.right > 0 ? b.right : 0, right = vw - Math.min(a.left, d.left);
     document.body.style.setProperty('--lp-nav-w', `${Math.ceil(Math.max(left, right, l.right))}px`);
+    document.body.style.setProperty('--lp-nav-bottom', `${Math.ceil(Math.max(l.bottom, b.bottom, a.bottom, d.bottom))}px`);
   }
-  const onResize = () => { if (!el.isConnected) globalThis.window?.removeEventListener?.('resize', onResize); else measureNav(); };
+  // Реплика: по центру, а если там больше трёх строк и прогона нет — широкой полосой под верхним рядом (решаем по измеренной высоте)
+  const bubbleEl = document.querySelector?.('#akk .bubble');
+  function placeBubble() {
+    if (!bubbleEl || !bubbleEl.dataset) return;
+    if (el.dataset.layout !== 'wide' || bubbleEl.hidden) { delete bubbleEl.dataset.pos; return; }
+    bubbleEl.dataset.pos = 'center';
+    const text = bubbleEl.querySelector('.bubble-text') ?? bubbleEl;
+    const lh = parseFloat(getComputedStyle(text).lineHeight) || 32;
+    const lines = bubbleLines(text.offsetHeight, lh);
+    bubbleEl.dataset.pos = bubbleMode({ lines, running: document.body.dataset.run === '1' });
+  }
+  let bubbleObs = null;
+  if (bubbleEl && typeof MutationObserver === 'function') {
+    bubbleObs = new MutationObserver(() => { if (!el.isConnected) { bubbleObs.disconnect(); return; } placeBubble(); });
+    bubbleObs.observe(bubbleEl, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+  }
+  const onResize = () => { if (!el.isConnected) globalThis.window?.removeEventListener?.('resize', onResize); else { measureNav(); placeBubble(); } };
   globalThis.window?.addEventListener?.('resize', onResize);
   function setLayout(mode) {
     const m = mode === 'wide' ? 'wide' : 'normal';

@@ -182,3 +182,14 @@ test('clampTagX: метка рано/вовремя/поздно не вылез
   assert.equal(clampTagX(70, 100, 64, 640), 114);       // CLIP_X + w/2
   assert.equal(clampTagX(630, 100, 64, 640), 590);      // VB_W − w/2
 });
+
+import { bubbleLines, bubbleMode } from '../app/js/ui/bubble-pos.js';
+test('реплика: центр, пока влезает в три строки; иначе широкая полоса, но не во время прогона', () => {
+  assert.equal(bubbleLines(32, 32), 1);
+  assert.equal(bubbleLines(193, 32.2), 6);
+  assert.equal(bubbleLines(97, 32.2), 3);
+  assert.equal(bubbleMode({ lines: 3 }), 'center');
+  assert.equal(bubbleMode({ lines: 6 }), 'wide');
+  assert.equal(bubbleMode({ lines: 6, running: true }), 'center');
+  assert.equal(bubbleMode({ lines: 4, maxLines: 4 }), 'center');
+});

@@ -157,7 +157,7 @@ export async function run(stage, step, app, ui) {
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
   let transport = null, raf = 0, waitIv = 0, glideRaf = 0;
-  function teardown() { transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
+  function teardown() { delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   listen(app, ui, 'onset', (ev) => {
@@ -195,6 +195,7 @@ export async function run(stage, step, app, ui) {
     transport.start(items.map((it) => ({ beat: it.beat, play: (when) => playItem(it, when) })), lead);
     const startMs = performance.now() + lead * 1000;
     if (listenOnly) muteFor(app, tl.totalBeats * msPerBeat + lead * 1000 + 1500);
+    document.body.dataset.run = '1'; // активный прогон: реплика остаётся в центре и короткой
     app.akkordiy?.clear?.(); // во время прогона реплика не закрывает дорожку
     const fing = songFingers(tl.events, fingerSpec);
     const leaks = leakItems(items, startMs, msPerBeat);
@@ -203,7 +204,7 @@ export async function run(stage, step, app, ui) {
     const pass = cur;
     return new Promise((resolve) => {
       const end = (aborted) => {
-        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null);
+        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); delete document.body.dataset.run;
         let verdict = null;
         if (!aborted && judged) {
           verdict = judgeSong(tl.events, dropLeaks(pass.onsets, leaks, expected), { msPerBeat, startMs, windowMs: WINDOW_MS, latencyMs: 0 });

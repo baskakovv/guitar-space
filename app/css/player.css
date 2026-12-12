@@ -132,6 +132,8 @@ body[data-screen=lesson][data-layout=wide] #akk .bubble {
   max-width: calc(100vw - 2 * (var(--lp-nav-w, 340px) + 24px));
   z-index: 40; pointer-events: none; font-size: 28px; padding: 8px 20px; border-radius: 24px; text-align: center; line-height: 1.15;
 }
+/* длинная реплика без прогона: широкая полоса под верхним рядом, кнопок не закрывает */
+body[data-screen=lesson][data-layout=wide] #akk .bubble[data-pos=wide] { top: calc(var(--lp-nav-bottom, 92px) + 8px); left: 20px; right: 20px; margin: 0; width: auto; max-width: none; }
 body[data-screen=lesson][data-layout=wide] #akk .bubble .bubble-text { font-size: 28px; line-height: 1.15; }
 body[data-screen=lesson][data-layout=wide] #akk .bubble .term { pointer-events: auto; }
 body[data-screen=lesson][data-layout=wide] #akk .bubble::after { display: none; }
