@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - name: Build precache list
-        run: python3 tools/build_precache.py
+        run: python3 tools/build_precache.py --stamp-sw
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

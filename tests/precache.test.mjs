@@ -1,7 +1,7 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, readdirSync, mkdtempSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,9 @@ import { shouldRegister } from '../app/js/core/sw-register.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const TOOL = fileURLToPath(new URL('../tools/build_precache.py', import.meta.url));
-const out = join(mkdtempSync(join(tmpdir(), 'pc-')), 'precache.json');
+const tmpDir = mkdtempSync(join(tmpdir(), 'pc-'));
+after(() => rmSync(tmpDir, { recursive: true, force: true }));
+const out = join(tmpDir, 'precache.json');
 execFileSync('python3', [TOOL, '--out', out]);
 const pc = JSON.parse(readFileSync(out, 'utf8'));
 const set = new Set(pc.files);
@@ -24,7 +26,7 @@ function paths(o, acc = []) {
 test('precache: version и список', () => {
   assert.match(pc.version, /^[0-9a-f]{10}$/);
   for (const f of pc.files) assert.ok(existsSync(APP + f), `нет файла ${f}`);
-  for (const f of ['index.html', 'manifest.webmanifest', 'js/main.js', 'css/main.css']) assert.ok(set.has(f), f);
+  for (const f of ['index.html', 'manifest.webmanifest', 'js/main.js', 'css/main.css', 'sw-lib.js']) assert.ok(set.has(f), f);
 });
 
 test('precache: исключения', () => {

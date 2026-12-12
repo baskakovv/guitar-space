@@ -1,26 +1,38 @@
 #!/usr/bin/env python3
-"""Иконки PWA из app/assets/akkordiy/wave.webp на фоне #0b1030 (Pillow)."""
+"""Иконки PWA из app/assets/akkordiy/wave.webp на фоне #0b1030 (Pillow).
+
+В иконку идёт голова кота целиком (в полный рост лицо на 192 px слишком мелкое).
+Голова вырезается по дробям рамки видимой части спрайта; поднятая лапа слева и тело отсекаются,
+нижний край гасится плавным градиентом, чтобы не было жёсткой линии среза.
+Центрирование по рамке альфа-канала готовой головы.
+"""
 import os
-from PIL import Image
+from PIL import Image, ImageChops
 
 APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app')
 BG = (0x0b, 0x10, 0x30, 255)
-src = Image.open(os.path.join(APP, 'assets/akkordiy/wave.webp')).convert('RGBA')
-bbox = src.getchannel('A').point(lambda a: 255 if a > 20 else 0).getbbox()
-src = src.crop(bbox)
-# для иконки берём голову и плечи кота (в полный рост лицо на 192 px слишком мелкое)
-w, h = src.size
-src = src.crop((int(w * 0.27), 0, int(w * 0.98), int(h * 0.41)))
-# плавно гасим нижний край среза, чтобы не было жёсткой линии
-a = src.getchannel('A')
-fade = Image.linear_gradient('L').resize(src.size).transpose(Image.FLIP_TOP_BOTTOM)  # 255 сверху -> 0 снизу
-fade = fade.point(lambda v: 255 if v > 255 * 0.9 else int(v / 0.9))
-from PIL import ImageChops
-src.putalpha(ImageChops.multiply(a, fade))
+# доли рамки спрайта: слева, сверху, справа, снизу
+HEAD = (0.27, 0.0, 0.98, 0.44)
+FADE_START = 0.82  # с этой доли высоты среза начинается затухание вниз
 
 
-def make(size, pad):
-    inner = int(size * (1 - 2 * pad))
+def head_sprite():
+    src = Image.open(os.path.join(APP, 'assets/akkordiy/wave.webp')).convert('RGBA')
+    src = src.crop(src.getchannel('A').point(lambda a: 255 if a > 20 else 0).getbbox())
+    w, h = src.size
+    src = src.crop((int(w * HEAD[0]), int(h * HEAD[1]), int(w * HEAD[2]), int(h * HEAD[3])))
+    # затухание низа: 255 до FADE_START, дальше линейно к 0
+    ramp = Image.linear_gradient('L').resize(src.size)  # 0 сверху -> 255 снизу
+    cut = int(255 * FADE_START)
+    fade = ramp.point(lambda v: 255 if v <= cut else max(0, int(255 * (255 - v) / (255 - cut))))
+    src.putalpha(ImageChops.multiply(src.getchannel('A'), fade))
+    # рамка по видимым пикселям: центрируем именно голову
+    return src.crop(src.getchannel('A').point(lambda a: 255 if a > 20 else 0).getbbox())
+
+
+def make(src, size, margin):
+    """margin: доля каждой стороны, которую голова не занимает."""
+    inner = int(size * (1 - 2 * margin))
     s = min(inner / src.width, inner / src.height)
     im = src.resize((max(1, int(src.width * s)), max(1, int(src.height * s))), Image.LANCZOS)
     canvas = Image.new('RGBA', (size, size), BG)
@@ -28,8 +40,10 @@ def make(size, pad):
     return canvas.convert('RGB')
 
 
-out = os.path.join(APP, 'assets/icons')
-os.makedirs(out, exist_ok=True)
-make(192, 0.08).save(os.path.join(out, 'icon-192.png'), optimize=True)
-make(512, 0.08).save(os.path.join(out, 'icon-512.png'), optimize=True)
-make(512, 0.20).save(os.path.join(out, 'icon-maskable-512.png'), optimize=True)
+if __name__ == '__main__':
+    head = head_sprite()
+    out = os.path.join(APP, 'assets/icons')
+    os.makedirs(out, exist_ok=True)
+    make(head, 192, 0.08).save(os.path.join(out, 'icon-192.png'), optimize=True)
+    make(head, 512, 0.08).save(os.path.join(out, 'icon-512.png'), optimize=True)
+    make(head, 512, 0.20).save(os.path.join(out, 'icon-maskable-512.png'), optimize=True)  # голова в центральных 60%

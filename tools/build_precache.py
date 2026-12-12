@@ -23,9 +23,22 @@ def collect(root):
     return sorted(files)
 
 
+STAMP_RE = re.compile(r"const VERSION = '[^']*';")
+PLACEHOLDER = "const VERSION = '__VERSION__';"
+
+
+def sw_bytes(root):
+    p = os.path.join(root, 'sw.js')
+    if not os.path.exists(p):
+        return b''
+    with open(p, encoding='utf-8') as fh:
+        return STAMP_RE.sub(PLACEHOLDER, fh.read()).encode('utf-8')
+
+
 def build(root):
     files = collect(root)
     h = hashlib.sha1()
+    h.update(sw_bytes(root) + b'\0')  # логика воркера тоже меняет версию (sw.js нормализован без штампа)
     for f in files:
         h.update(f.encode('utf-8') + b'\0')
         with open(os.path.join(root, f), 'rb') as fh:
@@ -34,12 +47,25 @@ def build(root):
     return {'version': h.hexdigest()[:10], 'files': files}
 
 
+def stamp_sw(root, version):
+    p = os.path.join(root, 'sw.js')
+    with open(p, encoding='utf-8') as fh:
+        src = fh.read()
+    if not STAMP_RE.search(src):
+        raise SystemExit('sw.js: нет строки const VERSION')
+    with open(p, 'w', encoding='utf-8') as fh:
+        fh.write(STAMP_RE.sub(f"const VERSION = '{version}';", src, count=1))
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=os.path.join(ROOT, 'precache.json'))
     ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--stamp-sw', action='store_true', help='записать версию в sw.js (только в CI, не коммитить)')
     a = ap.parse_args()
     data = build(a.root)
     with open(a.out, 'w', encoding='utf-8') as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
+    if a.stamp_sw:
+        stamp_sw(a.root, data['version'])
     print(f"precache: {len(data['files'])} files, version {data['version']}", file=sys.stderr)
