@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аккордий: проверка звука</title>
+<style>
+  body { font: 20px system-ui, sans-serif; background: #12122a; color: #eee; padding: 16px; }
+  button { min-height: 72px; min-width: 120px; margin: 6px; font-size: 22px; border-radius: 14px; border: 0; background: #3a6df0; color: #fff; }
+  h2 { margin: 18px 0 4px; }
+  #log { white-space: pre-wrap; color: #9fd; }
+</style>
+</head>
+<body>
+<h1>Проверка звука</h1>
+<h2>Открытые струны (pluck)</h2>
+<div id="strings"></div>
+<h2>Метроном и эффекты</h2>
+<button id="metro">Метроном 60 × 8</button>
+<button id="stop">Стоп</button>
+<button id="clap">Хлопок</button>
+<div id="chimes"></div>
+<h2>Песня</h2>
+<button id="elochka">Ёлочка (green)</button>
+<h2>Голос</h2>
+<button id="voice">Сказать</button>
+<div id="log"></div>
+<script type="module">
+import { getAudioContext, unlockAudio } from '../js/audio/context.js';
+import { createSynth } from '../js/audio/synth.js';
+import { createTransport } from '../js/audio/scheduler.js';
+import { createVoice } from '../js/audio/voice.js';
+import { loadSong, timeline, orchestra } from '../js/core/song.js';
+
+const logEl = document.getElementById('log');
+const log = (m) => { logEl.textContent += m + '\n'; };
+let synth = null, transport = null, voice = null;
+
+async function ready() {
+  await unlockAudio();
+  const ctx = getAudioContext();
+  synth ??= createSynth(ctx);
+  return ctx;
+}
+const on = (id, fn) => document.getElementById(id).addEventListener('click', async () => {
+  try { await fn(await ready()); } catch (e) { console.error(e); log('Ошибка: ' + e.message); }
+});
+
+const STRINGS = [['1 (E4)', 64], ['2 (B3)', 59], ['3 (G3)', 55], ['4 (D3)', 50], ['5 (A2)', 45], ['6 (E2)', 40]];
+for (const [label, midi] of STRINGS) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.addEventListener('click', async () => {
+    try { const ctx = await ready(); synth.pluck(midi, ctx.currentTime + 0.02); } catch (e) { console.error(e); log('Ошибка: ' + e.message); }
+  });
+  document.getElementById('strings').append(b);
+}
+for (const kind of ['success', 'melt', 'oops', 'star']) {
+  const b = document.createElement('button');
+  b.textContent = kind;
+  b.addEventListener('click', async () => {
+    try { const ctx = await ready(); synth.chime(kind, ctx.currentTime + 0.02); } catch (e) { console.error(e); log('Ошибка: ' + e.message); }
+  });
+  document.getElementById('chimes').append(b);
+}
+
+function run(ctx, tempo, items) {
+  transport?.stop();
+  transport = createTransport(ctx, { tempo });
+  transport.start(items);
+}
+
+on('metro', (ctx) => {
+  const items = Array.from({ length: 8 }, (_, i) => ({ beat: i, play: (w) => synth.click(w, i % 4 === 0) }));
+  run(ctx, 60, items);
+});
+on('stop', () => { transport?.stop(); voice?.stop(); });
+on('clap', (ctx) => synth.clap(ctx.currentTime + 0.02));
+
+on('elochka', async (ctx) => {
+  const song = loadSong(await (await fetch('../content/songs/elochka.json')).json());
+  const tempo = song.tempo?.green ?? 60;
+  const items = [];
+  for (const o of orchestra(song, 'green')) {
+    if (o.voice === 'melody') items.push({ beat: o.beat, play: (w) => synth.bell(o.midi, w) });
+    else if (o.voice === 'bass') items.push({ beat: o.beat, play: (w) => synth.pluck(o.midi, w, { gain: 0.5 }) });
+    else if (o.voice === 'click') items.push({ beat: o.beat, play: (w) => synth.click(w, o.accent) });
+    else if (o.voice === 'pad') items.push({ beat: o.beat, play: (w) => synth.bell(o.midi, w, { gain: 0.06, dur: 1.5 }) });
+  }
+  for (const e of timeline(song, 'green').events)
+    for (const midi of e.midis) items.push({ beat: e.beat, play: (w) => synth.pluck(midi, w) });
+  log(`Ёлочка: темп ${tempo}, событий ${items.length}`);
+  run(ctx, tempo, items);
+});
+
+on('voice', async () => {
+  if (!voice) {
+    voice = createVoice({ base: '../audio/voice/', manifestUrl: '../audio/voice/manifest.json' });
+    voice.onSpeaking((s) => log('speaking: ' + s));
+    await voice.load();
+  }
+  await voice.say({ id: 'test', text: 'Привет, Фёдор! Я Аккордий.' });
+});
+</script>
+</body>
+</html>
