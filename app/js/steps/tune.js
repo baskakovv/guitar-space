@@ -1,6 +1,7 @@
 // Шаг tune: тот же тюнер, что и на экране «Тюнер», но со струнами урока и кнопкой «Папа настроил ✓».
 import { createTuner } from '../ui/tuner.js';
-import { ensureMic, voiceTalking } from './mic-util.js';
+import { h } from '../ui/screens.js';
+import { ensureMic, micOk, voiceTalking } from './mic-util.js';
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
@@ -21,7 +22,10 @@ export async function run(stage, step, app, ui) {
     },
   });
   ui.onCancel(() => tuner.destroy());
+  const noMic = !micOk(app);
+  if (noMic) stage.append(h('div', { class: 'panel tn-nomic' }, common.tuneNoMic.text));
   await ui.say(step.prompt);
+  if (noMic && ui.alive()) ui.say(common.tuneNoMic); // голосом один раз
   if (!ui.alive()) return { score: null };
   await done;
   if (!ui.alive()) return { score: null };

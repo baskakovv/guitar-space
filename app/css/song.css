@@ -57,6 +57,7 @@
 .mt-fb .fb { width: 100%; }
 .mt-fb[hidden] { display: none; }
 .mt-hint { font-size: 28px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000; text-align: center; }
+.mt-ctl { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .mt-ctl .btn { min-height: 72px; }
 @keyframes mt-melt { 0% { transform: scale(1); opacity: 1; } 55% { transform: scale(.92); opacity: .9; } 100% { transform: scale(.5) translateY(40px); opacity: 0; } }
 @keyframes mt-appear { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

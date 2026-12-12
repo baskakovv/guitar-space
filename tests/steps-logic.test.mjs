@@ -90,3 +90,55 @@ test('mic-util: stringFromOnset', () => {
   assert.equal(stringFromOnset(null), null); assert.equal(stringFromOnset({ freq: null }), null);
   assert.equal(stringFromOnset({ freq: 82.41 }), 6); assert.equal(stringFromOnset({ freq: 1000 }), null);
 });
+
+// ---------- микрофон: сокращение глушения ----------
+import { muteFor, holdMute, shortenMute } from '../app/js/steps/mic-util.js';
+test('shortenMute: сокращает глушение, не удлиняет и не снимает удержание объяснения', async () => {
+  const calls = [];
+  const mk = () => ({ mic: { mute: () => calls.push('mute'), unmute: () => calls.push('unmute') } });
+  // сокращает: 60 с → 40 мс, микрофон оживает быстро
+  let app = mk();
+  muteFor(app, 60000);
+  shortenMute(app, 40);
+  assert.ok(app.muteState.until - performance.now() <= 41);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(calls.at(-1), 'unmute');
+  // не удлиняет
+  app = mk(); muteFor(app, 30);
+  const before = app.muteState.until;
+  shortenMute(app, 5000);
+  assert.equal(app.muteState.until, before);
+  await new Promise((r) => setTimeout(r, 60));
+  // не снимает удержание
+  app = mk(); calls.length = 0;
+  holdMute(app); shortenMute(app, 10);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(app.muteState.until, Infinity);
+  assert.ok(!calls.includes('unmute'));
+  // без глушения — ничего
+  app = mk(); shortenMute(app, 10); assert.equal(app.muteState, undefined);
+  clearTimeout(app.muteState?.timer);
+});
+
+// ---------- ear: ответ вне вариантов ----------
+test('ear: ответ микрофона вне вариантов игнорируется без штрафа и без падения', async () => {
+  const { fakeDom, findAll } = await import('./fixtures/fake-dom.mjs');
+  const mk = fakeDom();
+  const { run } = await import('../app/js/steps/ear.js');
+  const subs = new Set();
+  const said = [];
+  const ui = { alive: () => true, layout() {}, pose() {}, showDadTip() {}, onCancel() {}, later: (ms, fn) => setTimeout(fn, ms), say: async (l) => { said.push(l); }, setNext: async () => {} };
+  const app = {
+    dev: true, silent: true, mic: { state: 'ok', on: (t, f) => { subs.add(f); return () => subs.delete(f); }, mute() {}, unmute() {}, listening() {} },
+    audio: { ctx: { currentTime: 0 }, synth: { pluck() {}, chime() {}, bell() {} } }, akkordiy: { talking: false },
+    content: { common: { ear: {}, praise: [{ id: 'p', text: 'p' }], retry: [{ id: 'r', text: 'r' }] } },
+  };
+  const step = { game: 'which-string', rounds: 1, prompt: { id: 'x', text: 'x' }, options: [1, 2, 3] };
+  const p = run(mk('div'), step, app, ui).catch(() => {});
+  await new Promise((r) => setTimeout(r, 30));
+  const errs = [];
+  for (const f of subs) { try { f({ freq: 110, tMs: 0 }); } catch (e) { errs.push(e); } } // A2 = 5-я струна, вне 1..3
+  assert.deepEqual(errs, []);
+  assert.ok(!said.some((l) => l.id === 'r'), 'реплика «попробуй ещё» не звучит');
+  void p;
+});

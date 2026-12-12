@@ -212,7 +212,7 @@ body[data-screen=tuner] { --akk-h: 22vh; }
   .tn-hint { font-size: 46px; min-height: 50px; }
   .tn-screen .tn-label { font-size: 34px; }
   .tn-screen .tn-hint { font-size: 46px; min-height: 52px; }
-  .tn-chip, .tn-screen .tn-chip { width: 76px; height: 66px; border-radius: 22px; }
+  .tn-chip, .tn-screen .tn-chip { width: 76px; height: 72px; border-radius: 22px; }
   .tn-chip-n { font-size: 28px; } .tn-chip-a { font-size: 22px; }
   .tn-cents { font-size: 24px; min-height: 26px; }
 }

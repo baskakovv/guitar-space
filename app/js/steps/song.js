@@ -12,11 +12,11 @@ import { baseTempo, startTempo } from '../core/tempo.js';
 import { fingerTerm } from '../core/terms.js';
 import { parseSF } from '../core/notes.js';
 import { recordSong } from '../store/progress.js';
-import { ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
+import { ensureMic, micOk, listen, voiceTalking, muteFor, shortenMute, micTime, createManual } from './mic-util.js';
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
-  dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan,
+  dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -171,7 +171,7 @@ export async function run(stage, step, app, ui) {
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
   let transport = null, raf = 0, waitIv = 0, glideRaf = 0;
-  function teardown() { delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
+  function teardown() { if (listenOnly) shortenMute(app, 1000); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   listen(app, ui, 'onset', (ev) => {
@@ -202,6 +202,7 @@ export async function run(stage, step, app, ui) {
     const tl = timeline(song, level, opts), orch = orchestra(song, level, opts);
     const ln = mountLane(tl, true, opts.bars);
     passTempo = tempo;
+    app.voice?.stop?.(); // реплики итога и совета не накладываются на счёт нового прогона
     const msPerBeat = 60000 / passTempo;
     const lead = 0.4;
     // «Сам»: приложение молчит, слышен только тихий метроном (если папа не включил «Оркестр в режиме «Сам»»)
@@ -221,6 +222,7 @@ export async function run(stage, step, app, ui) {
     return new Promise((resolve) => {
       const end = (aborted) => {
         cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); delete document.body.dataset.run;
+        if (listenOnly) shortenMute(app, 1000); // оркестр замолчал: микрофон оживает через секунду, а не через конец песни
         let verdict = null;
         if (!aborted && judged) {
           verdict = judgeSong(tl.events, dropLeaks(pass.onsets, leaks, expected), { msPerBeat, startMs, windowMs: WINDOW_MS, latencyMs: 0 });
@@ -397,7 +399,8 @@ export async function run(stage, step, app, ui) {
     } else if (practice === 'wait') {
       const out = await waitPass({ bars: step.bars, countInBars: 1 });
       setRunning(false);
-      if (out === 'done') { await ui.say(common.song.waitDone, 'celebrate'); }
+      const aw = afterWaitPass(out, runs, repeats);
+      if (aw.leaveWait) { runs = aw.runs; setPractice('song'); if (aw.showNext) showNext(); await ui.say(common.song.waitDone, 'celebrate'); }
       action = await waitAction();
     } else {
       if (!loopSel) { setRunning(false); ui.say(common.song.loop); action = await waitAction(); continue; }

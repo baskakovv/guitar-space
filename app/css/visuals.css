@@ -113,7 +113,7 @@
 .ex-card { padding: 10px 14px 12px; border-radius: 24px; background: rgba(10, 16, 48, .8); border: 2px solid rgba(255, 214, 10, .55); }
 .ex-card-text { font-size: 25px; font-weight: 900; color: #ffe27a; margin-bottom: 4px; line-height: 1.15; }
 .ex-steps { display: flex; flex-direction: column; gap: 6px; }
-.ex-step { display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 6px; border-radius: 18px; background: rgba(255, 255, 255, .06); border: 2px solid transparent; transition: background .2s, border-color .2s, transform .2s; }
+.ex-step { position: relative; display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 6px; border-radius: 18px; background: rgba(255, 255, 255, .06); border: 2px solid transparent; transition: background .2s, border-color .2s, transform .2s; }
 .ex-step-n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: #9fe8ff; color: #08112e; font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
 .ex-step-icon { flex: 0 0 40px; font-size: 32px; text-align: center; line-height: 1; }
 .ex-step-text { font-size: 24px; font-weight: 800; color: #eaf1ff; line-height: 1.15; }
@@ -188,3 +188,10 @@
 .lane-note.now .chip-r, .lane-note.now .chip-l { transform: scale(1.3); }
 .lane-note.now .chip .finger-badge circle, .lane-note.now .chip .finger-badge rect { stroke-width: 4.5; filter: drop-shadow(0 0 5px #fff); }
 .lane-note[data-state="hit"] .chips { opacity: .9; }
+
+/* строки «Что делать» нажимаются (объяснение): невидимая зона нажатия ≥44 px, вёрстку не растит */
+.ex-step::before { content: ""; position: absolute; inset: -6px 0; }
+.tn-nomic { margin: 8px auto; max-width: 640px; text-align: center; font-size: 26px; font-weight: 800; }
+.tn-nomic-bar { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.tn-nomic-cap { font-size: 24px; font-weight: 800; color: #ffd66b; }
+.tn-nomic-btn { min-height: 72px; font-size: 26px; }

@@ -166,5 +166,15 @@ export function applySongResult(state, { songId, level, solo, fullSong, verdict,
   return record(state, songId, level, { accuracy: verdict.accuracy, tempo });
 }
 
+/**
+ * Полный проход «Жду» — это тоже практика: считается как прогон, и если прогонов набралось на repeats, «Дальше» открывается.
+ * Режим ожидания после прохода снимается (leaveWait), чтобы следующая «Играть» была «Вместе»/«Сам», как обещает реплика. Звёзд и рекорда нет.
+ */
+export function afterWaitPass(out, runs, repeats) {
+  if (out !== 'done') return { runs, showNext: false, leaveWait: false };
+  const n = runs + 1;
+  return { runs: n, showNext: n >= repeats, leaveWait: true };
+}
+
 /** Карточка «звёзды появятся с микрофоном» после «Сам» без микрофона: на последнем прогоне «Дальше» урока показываем сразу, до ожидания выбора. */
 export function noStarsPlan(runs, repeats) { return { more: runs < repeats, showNext: runs >= repeats }; }

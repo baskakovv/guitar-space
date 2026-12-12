@@ -4,7 +4,7 @@ import { s, inkOn } from './visuals/svg.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS, STRING_NAMES } from './visuals/geometry.js';
 import { createTuneLogic } from '../steps/tune-logic.js';
-import { voiceTalking } from '../steps/mic-util.js';
+import { voiceTalking, micOk } from '../steps/mic-util.js';
 
 const ORD = { 1: 'Первая', 2: 'Вторая', 3: 'Третья', 4: 'Четвёртая', 5: 'Пятая', 6: 'Шестая' };
 const CX = 300, CY = 285, R = 235, MAX_DEG = 70, SPAN = 50;
@@ -133,9 +133,12 @@ let current = null;
 function tunerScreen(el, params, app) {
   const common = app.content.common;
   app.akkordiy.pose('guitar');
+  const noMicHint = !micOk(app); // микрофона нет: стрелка не двинется, говорим об этом прямо и ведём в проверку звука
   el.append(h('div', { class: 'topbar' },
     h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
-    h('h1', { class: 'screen-title' }, '🎸 Тюнер')));
+    h('h1', { class: 'screen-title' }, '🎸 Тюнер'),
+    noMicHint ? h('div', { class: 'tn-nomic-bar' }, h('span', { class: 'tn-nomic-cap' }, 'Микрофон выключен'),
+      h('button', { class: 'btn btn-teal tn-nomic-btn', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука')) : null));
   const box = h('div', { class: 'tn-screen' });
   el.append(box);
   if (app.dev) app.mic.start?.();
@@ -151,7 +154,7 @@ function tunerScreen(el, params, app) {
       else if (kind === 'done') say(common.tuner.done);
     },
   });
-  app.akkordiy.say(common.tuner.start);
+  app.akkordiy.say(noMicHint ? common.tunerNoMic : common.tuner.start);
 }
 export function registerTuner() {
   registerScreen('tuner', { mount: tunerScreen, unmount() { current?.destroy(); current = null; } });

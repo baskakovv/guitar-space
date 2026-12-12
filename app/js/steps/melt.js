@@ -9,6 +9,7 @@ import { createMelt, meltLeftFinger } from './melt-logic.js';
 import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
 
+export const IDLE_MS = 20000;
 const THAWED_BG = 'assets/bg/winter-thawed.webp';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DAD = 'Льдинка показывает, какую ноту сыграть. Верная нота растапливает лёд, и ёлка оживает. Если на льдинке цветное пятно, это цвет ноты.';
@@ -82,8 +83,12 @@ export async function run(stage, step, app, ui) {
   // с каждой льдинкой лёд на картинке теплеет: свечение растёт, с блока падают капли
   const setIce = () => { glow.style.opacity = String((melt.done() / rounds) * 0.85); };
 
+  // микрофон «ок», но нота не опознаётся (залепленная нота с ладом, расстройка): через ~20 с и после трёх промахов на одной льдинке — «Получилось ✓»
+  let idleT = 0, wrongs = 0;
+  const armIdle = () => { clearTimeout(idleT); idleT = ui.later(IDLE_MS, () => { manual.show(); ui.idleHint(); }); };
   let saidFretted = false;
   function showTarget() {
+    wrongs = 0; armIdle();
     const sf = melt.current();
     const { string, fret } = parseSF(sf);
     const midi = sfToMidi(sf);
@@ -126,8 +131,10 @@ export async function run(stage, step, app, ui) {
     const r = melt.feed(midi);
     if (r === 'wrong') {
       floeHost.classList.remove('shake'); void floeHost.offsetWidth; floeHost.classList.add('shake');
+      if (++wrongs >= 3) manual.show();
     } else if (r === 'melt') {
       busy = true;
+      clearTimeout(idleT);
       app.audio.synth.chime('melt');
       floeHost.className = 'mt-floe melting';
       drops(floeHost); iceDrops();

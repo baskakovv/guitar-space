@@ -328,3 +328,10 @@ test('карточка «нужен микрофон»: на последнем 
   assert.equal(after, s0);
   assert.deepEqual(after.songs, {});
 });
+
+import { afterWaitPass } from '../app/js/steps/song-logic.js';
+test('«Жду»: полный проход считается практикой, режим ожидания снимается, «Дальше» — когда прогонов набралось', () => {
+  assert.deepEqual(afterWaitPass('done', 0, 1), { runs: 1, showNext: true, leaveWait: true });
+  assert.deepEqual(afterWaitPass('done', 0, 2), { runs: 1, showNext: false, leaveWait: true });
+  assert.deepEqual(afterWaitPass('aborted', 0, 1), { runs: 0, showNext: false, leaveWait: false });
+});

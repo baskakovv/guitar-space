@@ -35,6 +35,7 @@ export async function run(stage, step, app, ui) {
   function answer(val) {
     if (!cur || locked) return;
     const card = [...opts.children].find((c) => c.dataset.v === val);
+    if (!card) return; // ответ микрофона вне вариантов (чужая струна, шум): не штрафуем и не падаем
     if (val === cur.answer) {
       locked = true;
       card.classList.add('right');
