@@ -111,6 +111,8 @@ export function createMic(ctx, deps = {}) {
     mute() { mic.muted = true; pending = null; },
     unmute() { mic.muted = false; },
     start() {
+      // после отказа или ошибки можно попробовать снова (кнопка «Включить микрофон»): иначе микрофон выключен до перезапуска
+      if (mic.state === 'denied' || mic.state === 'unavailable') startPromise = null;
       startPromise ??= doStart();
       return startPromise;
     },
@@ -143,6 +145,7 @@ export function createMic(ctx, deps = {}) {
       try { stream?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
       mic.stream = null;
       const name = e?.name;
+      mic.error = name || String(e?.message || e || ''); // причина для папы: нет разрешения, занят другим приложением, не найден
       return (mic.state = name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable');
     }
   }

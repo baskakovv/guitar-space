@@ -1,4 +1,5 @@
 // Тюнер: крупная стрелка центов, «Подтяни ↑» / «Ослабь ↓», зелёный ±10. Используется шагом tune и экраном «Тюнер».
+import { micEnableButton } from './mic-enable.js';
 import { h, registerScreen, showScreen } from './screens.js';
 import { s, inkOn } from './visuals/svg.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
@@ -138,6 +139,7 @@ function tunerScreen(el, params, app) {
     h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
     h('h1', { class: 'screen-title' }, '🎸 Тюнер'),
     noMicHint ? h('div', { class: 'tn-nomic-bar' }, h('span', { class: 'tn-nomic-cap' }, 'Микрофон выключен'),
+      micEnableButton(app, { onOk: () => el.querySelector('.tn-nomic-cap')?.remove() }),
       app.aecOn === false ? null : h('button', { class: 'btn btn-teal tn-nomic-btn', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука')) : null));
   const box = h('div', { class: 'tn-screen' });
   el.append(box);

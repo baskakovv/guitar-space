@@ -1,4 +1,5 @@
 // Папина панель: вход через умножение, настройки, сохранение/загрузка прогресса.
+import { micEnableButton } from './mic-enable.js';
 import { h, registerScreen, showScreen } from './screens.js';
 import { nextLesson, parse, serialize } from '../store/progress.js';
 import { hotkeys } from './hotkeys.js';
@@ -166,6 +167,8 @@ function panelScreen(el, app, note = '') {
         fileInput, msg, storageLine),
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Звук'),
+        h('div', { class: 'hint' }, app.mic?.state === 'ok' ? '🎤 Микрофон включён ✓' : '🎤 Микрофон выключен'),
+        app.mic?.state === 'ok' ? null : micEnableButton(app),
         vol, lat,
         app.aecOn === false ? null : h('button', { class: 'btn btn-teal sound-check-btn', style: 'min-height:72px', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука'),
         h('div', { class: 'panel-title' }, 'Темп'),

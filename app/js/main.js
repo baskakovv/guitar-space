@@ -23,6 +23,7 @@ import { registerSoundcheck } from './ui/soundcheck.js';
 import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
+import { installMicDebug } from './ui/mic-debug.js';
 
 const params = new URLSearchParams(location.search);
 const dev = params.has('dev') && params.get('dev') !== '0';
@@ -109,6 +110,7 @@ async function boot() {
   registerSongs();
   registerSoundcheck();
   globalThis.app = app; // для отладки и проверок в консоли
+  installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)
   // Только для разработки: ?dev=1&lesson=T1[&step=3] открывает урок сразу, без стартового экрана.
   const devLesson = dev ? params.get('lesson') : null;
   // ?dev=1&screen=soundcheck[&demo=good|bad] открывает экран сразу (проверка звука; с silent=1 — без звука).

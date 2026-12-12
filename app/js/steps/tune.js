@@ -2,6 +2,7 @@
 import { createTuner } from '../ui/tuner.js';
 import { h } from '../ui/screens.js';
 import { ensureMic, micOk, voiceTalking } from './mic-util.js';
+import { micEnableButton } from '../ui/mic-enable.js';
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
@@ -25,8 +26,9 @@ export async function run(stage, step, app, ui) {
   const noMic = !micOk(app);
   if (noMic) { // подпись внутри правой панели, под струнами и над кнопкой: колонок не прибавляется
     const cap = h('div', { class: 'tn-nomic' }, common.tuneNoMic.text);
+    const en = micEnableButton(app, { onOk: () => { cap.remove(); setTimeout(() => en.remove(), 1500); } });
     const dad = tuner.side?.querySelector?.('.tn-dad');
-    if (dad) dad.before(cap); else (tuner.side ?? stage).append(cap);
+    if (dad) dad.before(cap, en); else (tuner.side ?? stage).append(cap, en);
   }
   await ui.say(step.prompt);
   if (noMic && ui.alive()) ui.say(common.tuneNoMic); // голосом один раз

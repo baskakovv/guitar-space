@@ -14,6 +14,8 @@ function startScreen(el, params, app) {
     going = true;
     // всё по жесту ребёнка, но ничего не блокирует вход
     unlockAudio();
+    // на планшете — сразу на весь экран (по жесту; на компьютере с мышью не трогаем)
+    try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* ignore */ }
     Promise.resolve(app.mic.start()).catch((e) => console.warn('mic', e));
     // голос не должен подвесить старт: ждём манифест не дольше 2 секунд
     try {
