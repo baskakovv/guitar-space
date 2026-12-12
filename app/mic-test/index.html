@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Проверка микрофона — Аккордий</title>
+<style>
+  :root { --bg1:#0b1030; --bg2:#1b1f5e; --fg:#f3f5ff; --muted:#9aa3d6; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--fg);
+    background: radial-gradient(ellipse at 30% 20%, #2a2f8a 0%, var(--bg2) 35%, var(--bg1) 75%);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    padding: 24px 16px 40px; gap: 18px; text-align:center;
+  }
+  h1 { margin: 6px 0 0; font-size: clamp(22px, 4vw, 34px); }
+  p.hint { margin:0; color: var(--muted); font-size: 16px; max-width: 640px; }
+  button {
+    font-size: 22px; font-weight: 700; color:#08112e;
+    background: linear-gradient(180deg,#7ef0d9,#2cc7b0); border:0; border-radius: 999px;
+    padding: 18px 36px; box-shadow: 0 8px 30px rgba(44,199,176,.45); cursor:pointer;
+  }
+  button:active { transform: scale(.97); }
+  #noteCircle {
+    width: min(58vw, 300px); aspect-ratio: 1; border-radius: 50%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background: #2b3170; box-shadow: 0 0 0 6px rgba(255,255,255,.08), 0 0 60px rgba(0,0,0,.4);
+    transition: background .15s, box-shadow .15s;
+  }
+  #noteName { font-size: clamp(46px, 11vw, 84px); font-weight: 800; line-height:1; }
+  #noteLatin { font-size: 22px; opacity:.85; margin-top:6px; }
+  #cents { width: min(90vw, 520px); height: 26px; position:relative; border-radius: 13px;
+    background: linear-gradient(90deg,#ff6b6b 0%,#ffd166 35%,#06d6a0 50%,#ffd166 65%,#ff6b6b 100%); opacity:.9; }
+  #needle { position:absolute; top:-6px; width:6px; height:38px; background:#fff; border-radius:3px;
+    left: calc(50% - 3px); transition:left .08s; box-shadow:0 0 8px #fff; }
+  #stringRow { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .str { min-width: 64px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.08);
+    font-size: 18px; font-weight:700; transition: background .15s, transform .15s; }
+  .str small { display:block; font-weight:400; opacity:.75; font-size: 13px; }
+  .str.on { background: #06d6a0; color:#08112e; transform: scale(1.08); }
+  #level { width: min(90vw, 520px); height: 10px; border-radius: 5px; background: rgba(255,255,255,.1); overflow:hidden; }
+  #levelBar { height:100%; width:0; background: linear-gradient(90deg,#7ef0d9,#2cc7b0); transition: width .05s; }
+  #status { font-size: 15px; color: var(--muted); }
+  details { max-width: 640px; width:100%; text-align:left; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+  <h1>🐱🚀 Проверка микрофона</h1>
+  <p class="hint">Нажми кнопку, разреши микрофон и сыграй любую открытую струну. Аккордий скажет, какая это нота и какая струна.</p>
+  <button id="start">Включить микрофон</button>
+  <div id="noteCircle"><div id="noteName">—</div><div id="noteLatin">&nbsp;</div></div>
+  <div id="cents"><div id="needle"></div></div>
+  <div id="stringRow"></div>
+  <div id="level"><div id="levelBar"></div></div>
+  <div id="status">Микрофон выключен</div>
+  <details><summary>Техническая информация (для папы)</summary><pre id="diag"></pre></details>
+
+<script>
+(() => {
+  // Цвета нот (до–си): единая цветовая система курса
+  const SOLFEGE = ['до','до♯','ре','ре♯','ми','фа','фа♯','соль','соль♯','ля','ля♯','си'];
+  const LATIN   = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const COLORS  = { 0:'#ff4d4d', 2:'#ff9f1c', 4:'#ffd60a', 5:'#3ddc84', 7:'#4cc9f0', 9:'#3a6df0', 11:'#9b5de5' };
+  const STRINGS = [ // номер струны, имя, частота
+    { n:6, name:'Ми',   latin:'E2', f:82.41 },
+    { n:5, name:'Ля',   latin:'A2', f:110.00 },
+    { n:4, name:'Ре',   latin:'D3', f:146.83 },
+    { n:3, name:'Соль', latin:'G3', f:196.00 },
+    { n:2, name:'Си',   latin:'B3', f:246.94 },
+    { n:1, name:'Ми',   latin:'E4', f:329.63 },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const row = $('stringRow');
+  STRINGS.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'str'; d.id = 'str' + s.n;
+    d.innerHTML = `${s.n}<small>${s.name}</small>`;
+    row.appendChild(d);
+  });
+
+  const diag = $('diag');
+  const log = (k, v) => { diag.textContent += `${k}: ${v}\n`; };
+  log('Браузер', navigator.userAgent);
+  log('Защищённый контекст (нужен для микрофона)', window.isSecureContext);
+  log('mediaDevices есть', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+
+  // YIN: определение высоты тона
+  function yin(buf, sr, minF = 60, maxF = 1200, threshold = 0.12) {
+    const n = buf.length;
+    const tauMin = Math.floor(sr / maxF), tauMax = Math.min(Math.floor(sr / minF), Math.floor(n / 2));
+    const d = new Float32Array(tauMax + 1);
+    const W = n - tauMax;
+    for (let tau = 1; tau <= tauMax; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; }
+      d[tau] = s;
+    }
+    // cumulative mean normalized difference
+    let run = 0; d[0] = 1;
+    for (let tau = 1; tau <= tauMax; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+    let tau = -1;
+    for (let t = tauMin; t <= tauMax; t++) {
+      if (d[t] < threshold) { while (t + 1 <= tauMax && d[t + 1] < d[t]) t++; tau = t; break; }
+    }
+    if (tau < 0) return { f: 0, clarity: 0 };
+    // параболическая интерполяция
+    const a = d[tau - 1] ?? d[tau], b = d[tau], c = d[tau + 1] ?? d[tau];
+    const denom = a + c - 2 * b;
+    const shift = denom ? (a - c) / (2 * denom) : 0;
+    return { f: sr / (tau + shift), clarity: 1 - b };
+  }
+
+  let ctx, analyser, buf, running = false, smoothF = 0;
+
+  $('start').onclick = async () => {
+    if (running) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await ctx.resume();
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      src.connect(analyser);
+      buf = new Float32Array(analyser.fftSize);
+      running = true;
+      $('start').textContent = 'Микрофон включён ✓';
+      $('status').textContent = 'Слушаю… сыграй струну';
+      const tr = stream.getAudioTracks()[0];
+      log('Частота дискретизации', ctx.sampleRate + ' Гц');
+      log('Задержка (baseLatency)', ctx.baseLatency ?? 'н/д');
+      log('Микрофон', tr.label || 'н/д');
+      log('Настройки трека', JSON.stringify(tr.getSettings ? tr.getSettings() : {}));
+      loop();
+    } catch (e) {
+      $('status').textContent = '❌ Микрофон не включился: ' + e.name + ' — ' + e.message;
+      log('Ошибка', e.name + ': ' + e.message);
+    }
+  };
+
+  function loop() {
+    if (!running) return;
+    analyser.getFloatTimeDomainData(buf);
+    let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / buf.length);
+    $('levelBar').style.width = Math.min(100, rms * 600) + '%';
+
+    if (rms > 0.008) {
+      const { f, clarity } = yin(buf, ctx.sampleRate);
+      if (f > 60 && f < 1200 && clarity > 0.85) {
+        smoothF = smoothF && Math.abs(f - smoothF) / smoothF < 0.03 ? smoothF * 0.6 + f * 0.4 : f;
+        show(smoothF);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function show(f) {
+    const midi = 69 + 12 * Math.log2(f / 440);
+    const near = Math.round(midi);
+    const cents = Math.round((midi - near) * 100);
+    const pc = ((near % 12) + 12) % 12;
+    const octave = Math.floor(near / 12) - 1;
+    $('noteName').textContent = SOLFEGE[pc];
+    $('noteLatin').textContent = `${LATIN[pc]}${octave} · ${f.toFixed(1)} Гц`;
+    const color = COLORS[pc] || '#8d99ae';
+    const circle = $('noteCircle');
+    circle.style.background = color;
+    circle.style.boxShadow = `0 0 0 6px rgba(255,255,255,.15), 0 0 70px ${color}`;
+    $('noteName').style.color = $('noteLatin').style.color = ['#ffd60a','#4cc9f0','#3ddc84','#ff9f1c'].includes(color) ? '#08112e' : '#fff';
+    $('needle').style.left = `calc(${50 + Math.max(-50, Math.min(50, cents))}% - 3px)`;
+
+    // ближайшая открытая струна (в пределах ~полутона)
+    let best = null, bestC = 1e9;
+    for (const s of STRINGS) {
+      const c = Math.abs(1200 * Math.log2(f / s.f));
+      if (c < bestC) { bestC = c; best = s; }
+    }
+    STRINGS.forEach(s => $('str' + s.n).classList.toggle('on', best && s.n === best.n && bestC < 70));
+    const sc = best ? Math.round(1200 * Math.log2(f / best.f)) : 0; // отклонение от строя струны
+    $('status').textContent = best && bestC < 70
+      ? `Это ${best.n}-я струна «${best.name}» ${Math.abs(sc) <= 5 ? '— настроена! ✨' : sc > 0 ? '— чуть выше, ослабь' : '— чуть ниже, подтяни'}`
+      : 'Слышу ноту ' + SOLFEGE[pc];
+  }
+})();
+</script>
+</body>
+</html>
