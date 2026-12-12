@@ -109,5 +109,48 @@
  "finishAsk": { "id": "C-finishAsk-1", "text": "Что понравилось? Нажми на смайлик." },
  "finishThanks": { "id": "C-finishThanks-1", "text": "Спасибо, что сказал! Мне очень приятно." },
  "stepFailed": { "id": "C-stepFailed-1", "text": "Ой, тут что-то сломалось. Полетим дальше!" },
- "soonStep": { "id": "C-soonStep-1", "text": "Это задание ещё строится. Пока пропустим его." }
+ "soonStep": { "id": "C-soonStep-1", "text": "Это задание ещё строится. Пока пропустим его." },
+ "howTo": {
+  "p": [
+   { "id": "C-howTo-p-1", "text": "Большой палец на струну" },
+   { "id": "C-howTo-p-2", "text": "Толкни к кочке" },
+   { "id": "C-howTo-p-3", "text": "Сядь на кочку" }
+  ],
+  "fingers": [
+   { "id": "C-howTo-fingers-1", "text": "Пальчик спит на своей струне" },
+   { "id": "C-howTo-fingers-2", "text": "Дёрни к ладошке" },
+   { "id": "C-howTo-fingers-3", "text": "Вернись в кроватку" }
+  ]
+ },
+ "play": {
+   "together": { "id": "C-play-together", "text": "Теперь вместе! Играй, когда струна загорится. Спешить не надо." },
+  "solo": { "id": "C-play-solo", "text": "Теперь сам! Я подожду, пока ты сыграешь нужную струну." },
+  "again": { "id": "C-play-again", "text": "Смотри ещё раз. Я играю помедленнее." },
+  "half": { "id": "C-play-half", "text": "Уже половина! Так держать, космонавт." }
+ },
+ "tempoSlower": { "id": "C-tempoSlower", "text": "Давай медленнее, как черепашка?" },
+ "tempoBack": { "id": "C-tempoBack", "text": "Отлично! Попробуем в настоящем темпе?" },
+ "tempoSlow": { "id": "C-tempoSlow", "text": "Хорошо, потихоньку. Так даже лучше слышно." },
+ "tempoFast": { "id": "C-tempoFast", "text": "Ух ты, быстрее! Держись за штурвал." },
+ "tuner": {
+  "start": { "id": "C-tuner-start", "text": "Играй струну. Стрелка покажет, в какую сторону крутить колок." },
+  "other": { "id": "C-tuner-other", "text": "Это другая струна. Сыграй ту, которая светится." },
+  "done": { "id": "C-tuner-done", "text": "Вся гитара настроена. Теперь она поёт дружно!" },
+  "dad": { "id": "C-tuner-dad", "text": "Если колки крутил папа, нажми кнопку, и пойдём дальше." }
+ },
+ "earLines": {
+  "listen": { "id": "C-earLines-listen", "text": "Слушай внимательно." },
+  "touch": { "id": "C-earLines-touch", "text": "Нажми на ответ. Можно и сыграть эту струну на гитаре." },
+  "again": { "id": "C-earLines-again", "text": "Хорошо, послушаем ещё раз." }
+ },
+ "echoLines": {
+  "listen": { "id": "C-echoLines-listen", "text": "Слушай, как я играю." },
+  "turn": { "id": "C-echoLines-turn", "text": "Твой ход! Повтори так же." },
+  "yes": { "id": "C-echoLines-yes", "text": "Эхо получилось! Один в один." },
+  "again": { "id": "C-echoLines-again", "text": "Почти эхо. Послушай ещё разок." }
+ },
+ "pulseLines": {
+  "steady": { "id": "C-pulseLines-steady", "text": "Ровно, как настоящее сердце корабля!" },
+  "again": { "id": "C-pulseLines-again", "text": "Давай ещё разок. Слушай сердце и не торопись." }
+ }
 }

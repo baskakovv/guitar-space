@@ -59,6 +59,16 @@ test('общие реплики: id с C-, ≤140 символов, нужное
     assert.ok(!/\p{Extended_Pictographic}/u.test(l.text), `${l.id}: эмодзи в реплике`);
   }
 });
+test('общие реплики задачи 10: howTo (формулировки как в карточке пульта), этапы, темп, тюнер, слух, эхо, пульс', () => {
+  assert.deepEqual(common.howTo.p.map(l => l.text), ['Большой палец на струну', 'Толкни к кочке', 'Сядь на кочку']);
+  assert.deepEqual(common.howTo.fingers.map(l => l.text), ['Пальчик спит на своей струне', 'Дёрни к ладошке', 'Вернись в кроватку']);
+  assert.deepEqual(Object.keys(common.play), ['together', 'solo', 'again', 'half']);
+  for (const k of ['tempoSlower', 'tempoBack', 'tempoSlow', 'tempoFast']) assert.match(common[k]?.id, /^C-tempo/, k);
+  assert.deepEqual(Object.keys(common.tuner), ['start', 'other', 'done', 'dad']);
+  assert.deepEqual(Object.keys(common.earLines), ['listen', 'touch', 'again']);
+  assert.deepEqual(Object.keys(common.echoLines), ['listen', 'turn', 'yes', 'again']);
+  assert.deepEqual(Object.keys(common.pulseLines), ['steady', 'again']);
+});
 test('wrongString и stringNames: по одной на струну', () => {
   const wo = ['первая', 'вторая', 'третья', 'четвёртая', 'пятая', 'шестая'];
   common.wrongString.forEach((l, i) => assert.ok(l.text.toLowerCase().includes(`${wo[i]} струна`), l.id));
