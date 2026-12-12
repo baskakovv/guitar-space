@@ -1,5 +1,6 @@
 // Чистая геометрия грифа и дорожки (без DOM).
 import { OPEN_STRINGS } from '../../core/notes.js';
+import { fingerStyle, RIGHT_KEYS, LEFT_KEYS } from './finger-style.js';
 const TT = n => 1 - Math.pow(2, -n / 12);
 
 /** x n-го лада по правилу 12-TET; порожек = 0, лад `frets` = width. */
@@ -44,14 +45,9 @@ export const ANIMALS = {
 };
 export const STRING_NAMES = { 1: 'ми', 2: 'си', 3: 'соль', 4: 'ре', 5: 'ля', 6: 'ми' };
 
-// Цвета пальцев не совпадают с цветами струн (жёлтый, фиолетовый, голубой, оранжевый, синий).
-export const RIGHT_FINGERS = {
-  p: { letter: 'p', name: 'Большой', color: '#3ddc84', emoji: '🐸' },
-  i: { letter: 'i', name: 'Указка', color: '#ff6fb5', emoji: '👆' },
-  m: { letter: 'm', name: 'Средняк', color: '#2cc7b0', emoji: '✌️' },
-  a: { letter: 'a', name: 'Колечко', color: '#e8e0ff', emoji: '💍' },
-};
-export const LEFT_FINGERS = { 1: 'Указка', 2: 'Средняк', 3: 'Колечко', 4: 'Малыш' };
+// Совместимость: цвета пальцев живут в finger-style.js (единый источник).
+export const RIGHT_FINGERS = Object.fromEntries(RIGHT_KEYS.map(k => { const st = fingerStyle(k); return [k, { letter: st.label, name: st.name, color: st.color, emoji: st.emoji }]; }));
+export const LEFT_FINGERS = Object.fromEntries(LEFT_KEYS.map(k => [k, fingerStyle(k).name]));
 
 /** Какой палец правой руки берёт струну (закрепление R3). */
 export function fingerForString(s) { return s >= 4 ? 'p' : s === 3 ? 'i' : s === 2 ? 'm' : 'a'; }

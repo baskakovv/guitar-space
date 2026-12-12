@@ -2,10 +2,11 @@
 // Струны нарисованы так же, как на грифе: 1-я сверху, 6-я снизу, цвет и номер у каждой.
 // Рука подходит справа (там зона щипка), стрелка показывает путь персонажа к своей струне.
 import { stringColor } from '../../core/notes.js';
-import { stringWidth, RIGHT_FINGERS, restString } from './geometry.js';
+import { stringWidth, restString } from './geometry.js';
+import { fingerStyle } from './finger-style.js';
 import { s, tween, reduceMotion } from './svg.js';
 
-const W = 360, H = 204;
+const W = 360, H = 196;
 const Y = n => 24 + (n - 1) * 31;
 const LX0 = 58, LX1 = 200;        // линии струн
 const HOME_X = 266;               // «кроватка»: где персонаж ждёт
@@ -65,9 +66,9 @@ export function createTechnique(el, { finger = 'p' } = {}) {
   function makeFrog() {
     const g = s('g', { class: 'tech-frog' });
     g.append(
-      s('ellipse', { cx: 0, cy: 4, rx: 23, ry: 18, fill: '#3ddc84', stroke: '#1a8a52', 'stroke-width': 3 }),
-      s('circle', { cx: -13, cy: -11, r: 9, fill: '#3ddc84', stroke: '#1a8a52', 'stroke-width': 3 }),
-      s('circle', { cx: 13, cy: -11, r: 9, fill: '#3ddc84', stroke: '#1a8a52', 'stroke-width': 3 }),
+      s('ellipse', { cx: 0, cy: 4, rx: 23, ry: 18, fill: fingerStyle('p').color, stroke: '#1a8a52', 'stroke-width': 3 }),
+      s('circle', { cx: -13, cy: -11, r: 9, fill: fingerStyle('p').color, stroke: '#1a8a52', 'stroke-width': 3 }),
+      s('circle', { cx: 13, cy: -11, r: 9, fill: fingerStyle('p').color, stroke: '#1a8a52', 'stroke-width': 3 }),
       s('circle', { cx: -13, cy: -12, r: 6, fill: '#fff' }), s('circle', { cx: 13, cy: -12, r: 6, fill: '#fff' }),
       s('circle', { cx: -12, cy: -11, r: 3.2, fill: '#0b1030' }), s('circle', { cx: 14, cy: -11, r: 3.2, fill: '#0b1030' }),
       s('path', { d: 'M-10 3 Q0 13 10 3', fill: 'none', stroke: '#0f5a34', 'stroke-width': 3, 'stroke-linecap': 'round' }));
@@ -79,10 +80,10 @@ export function createTechnique(el, { finger = 'p' } = {}) {
 
   const fingers = {};
   function makeFinger(f) {
-    const info = RIGHT_FINGERS[f];
+    const info = fingerStyle(f);
     const g = s('g', { class: 'tech-finger' });
     g.append(
-      s('circle', { r: 19, fill: '#ffd7b5', stroke: stringColor(HOME[f]), 'stroke-width': 5 }),
+      s('circle', { r: 19, fill: '#ffd7b5', stroke: info.color, 'stroke-width': 5 }),
       s('path', { class: 'eyes-sleep', d: 'M-10 -3 q4 5 8 0 M2 -3 q4 5 8 0 M-6 9 q6 4 12 0', fill: 'none', stroke: '#6b3b1d', 'stroke-width': 2.8, 'stroke-linecap': 'round' }),
       s('g', { class: 'eyes-awake' },
         s('circle', { cx: -6, cy: -3, r: 4.2, fill: '#fff' }), s('circle', { cx: 6, cy: -3, r: 4.2, fill: '#fff' }),

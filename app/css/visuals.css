@@ -85,7 +85,7 @@
 .ex-order { flex: 1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 14px 24px 12px; border-radius: 26px; background: rgba(10, 16, 48, .74); border: 2px solid rgba(126, 240, 217, .38); min-height: 84px; }
 .ex-chip { --c: #fff; position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--c); color: var(--ink, #0b1030); border: 4px solid rgba(255, 255, 255, .85); opacity: .85; transform: scale(.92); transition: transform .25s cubic-bezier(.2, 1.5, .4, 1), opacity .2s; }
 .ex-chip-n { font-size: 38px; font-weight: 900; line-height: 1; position: relative; }
-.ex-chip-f { position: absolute; left: 50%; bottom: -13px; transform: translateX(-50%); min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 13px; background: var(--f, #fff); color: #0b1030; border: 2px solid #fff; font-size: 17px; font-weight: 900; line-height: 22px; text-align: center; z-index: 1; }
+.ex-chip-f { position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); min-width: 30px; height: 30px; padding: 0 5px; box-sizing: border-box; border-radius: 15px; background: var(--f, #fff); color: #0b1030; border: 2px solid #fff; font-size: 22px; font-weight: 900; line-height: 26px; text-align: center; z-index: 1; }
 .ex-chip-glow { position: absolute; inset: -6px; border-radius: 50%; background: var(--c); opacity: 0; z-index: -1; }
 .ex-chip.on { opacity: 1; transform: scale(1.16); }
 .ex-chip.on .ex-chip-glow { animation: ex-glow 1.2s ease-in-out infinite; }
@@ -139,17 +139,39 @@
 .ex-compact .ex-chip.done::after { width: 30px; height: 30px; font-size: 23px; line-height: 30px; right: -9px; top: -11px; }
 .ex-compact .ex-arrow { font-size: 28px; margin: 0 2px; }
 .ex-compact .ex-round { font-size: 24px; margin-left: 10px; }
-.ex-compact .ex-counter { flex-basis: 230px; padding: 4px 14px 8px; gap: 2px; border-radius: 22px; }
+.ex-compact .ex-counter { flex-basis: 230px; padding: 2px 14px 6px; gap: 2px; border-radius: 22px; }
 .ex-compact .ex-num { font-size: 32px; }
 .ex-compact .ex-fuel { height: 18px; margin-top: 8px; }
 .ex-compact .ex-rocket { font-size: 30px; top: -10px; }
 .ex-compact .ex-mode { font-size: 24px; min-height: 32px; top: 6px; }
 .ex-compact .ex-main { gap: 8px; }
 .ex-compact .ex-left, .ex-compact .ex-right { gap: 6px; }
-.ex-compact .ex-card { padding: 8px 10px; border-radius: 20px; }
+.ex-compact .ex-card { padding: 6px 10px; border-radius: 20px; }
 .ex-compact .ex-steps { gap: 6px; }
-.ex-compact .ex-step { padding: 4px 8px 4px 6px; }
+.ex-compact .ex-step { padding: 3px 8px 3px 6px; }
 .ex-compact .ex-step-text { font-size: 23px; white-space: nowrap; }
 .ex-compact .ex-main { grid-template-columns: minmax(0, 1fr) 356px; }
 .ex-compact .ex-fb { border-radius: 22px; padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .fb-string.is-target .glow, .fb-finger-halo, .lane-note.next .ring, .ex-chip.on .ex-chip-glow, .tech-rest, .tech-z { animation: none; } .fb-string.is-target .glow { opacity: .8; } }
+
+/* ---------- легенда пальцев (Task 9c) ---------- */
+.fl { display: flex; flex-direction: column; gap: 4px; }
+.fl-row { display: flex; gap: 8px; flex-wrap: nowrap; }
+.fl-chip { --c: #fff; display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 3px; min-height: 38px; border-radius: 22px; background: rgba(10, 16, 48, .85); border: 2px solid var(--c); color: #fff; font-family: inherit; font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer; transition: opacity .2s, transform .2s; }
+.fl-badge { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #0b1030; font-size: 22px; font-weight: 900; border-radius: 50%; }
+.fl-square .fl-badge { border-radius: 9px; }
+.fl-ring .fl-badge { background: transparent; border: 2px solid #fff; color: #fff; }
+.fl-emoji { font-size: 24px; margin-left: 6px; }
+.fl-chip.dim { opacity: .42; }
+.fl-chip.on { opacity: 1; }
+.fl-chip.play { animation: fl-pulse .7s ease-in-out infinite; background: color-mix(in srgb, var(--c) 35%, rgba(10, 16, 48, .85)); }
+@keyframes fl-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+.ex-legend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ex-legend-row .ex-mode { position: static; margin-left: auto; flex: none; }
+.ex-compact .fl-chip { min-height: 34px; padding-right: 10px; }
+.ex-compact .fl-badge { width: 30px; height: 30px; }
+.ex-compact .ex-legend-row .ex-mode-t { display: none; }
+.ex-mode-e { font-size: 28px; }
+.ex-mode-t { margin-left: 8px; }
+.ex-compact { gap: 5px; }
+@media (prefers-reduced-motion: reduce) { .fl-chip.play { animation: none; } }

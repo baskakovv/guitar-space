@@ -1,6 +1,8 @@
 // Гриф: деревянный, с ладами, цветными струнами, пальцем правой руки и метками левой.
 import { OPEN_STRINGS, stringColor, midiToName, sfToMidi, parseSF } from '../../core/notes.js';
-import { fretX, noteCenterX, stringY, stringWidth, ANIMALS, RIGHT_FINGERS, restString } from './geometry.js';
+import { fretX, noteCenterX, stringY, stringWidth, ANIMALS, restString } from './geometry.js';
+import { fingerStyle } from './finger-style.js';
+import { fingerBadge } from './finger-badge.js';
 import { s, inkOn, tween } from './svg.js';
 
 const NECK_Y = 18;
@@ -21,7 +23,8 @@ let uid = 0;
 export function renderFretboard(el, opts = {}) {
   const id = `fb${++uid}`;
   const compact = !!opts.compact;
-  const HEAD = compact ? 48 : 58;                 // шапка над грифом: имя пальца
+  const namePill = opts.namePill !== false;
+  const HEAD = !namePill ? 10 : compact ? 48 : 58;                 // шапка над грифом: имя пальца
   const NECK_H = compact ? 232 : 284;
   const VB_H = HEAD + NECK_Y + NECK_H + (compact ? 52 : 64);
   const Y = n => NECK_Y + stringY(n, NECK_H, compact ? 30 : 40);
@@ -155,7 +158,7 @@ export function renderFretboard(el, opts = {}) {
     for (const [n, st] of Object.entries(strings)) st.g.classList.toggle('is-target', target?.string === Number(n));
     if (!target) return;
     const y = Y(target.string);
-    const f = target.finger ? RIGHT_FINGERS[target.finger] : null;
+    const f = target.finger ? fingerStyle(target.finger) : null;
     const discR = compact ? 24 : 30;
     if (rest != null) {
       // стоп-метка на соседней струне рядом с зоной щипка (не под диском пальца): куда большой палец останавливается после толчка
@@ -168,9 +171,8 @@ export function renderFretboard(el, opts = {}) {
       tagLayer.append(
         s('g', { class: 'fb-finger', style: `transform: translate(${ZONE_C - 6}px, ${y}px)` },
           s('circle', { class: 'fb-finger-halo', r: discR + 8, fill: f.color, opacity: .35 }),
-          s('circle', { r: discR, fill: f.color, stroke: '#fff', 'stroke-width': 4 }),
-          s('text', { class: 'fb-finger-letter', 'text-anchor': 'middle', y: compact ? 13 : 15, fill: inkOn(f.color), text: f.letter })),
-        pill(ZONE_C, -HEAD / 2 + 4, `${f.emoji ?? '👆'} ${f.name}`, 'rgba(10,16,48,.95)', '#fff'));
+          fingerBadge(target.finger, { r: discR, fontSize: compact ? 36 : 44 })),
+        ...(namePill ? [pill(ZONE_C, -HEAD / 2 + 4, `${f.emoji ?? '👆'} ${f.name}`, 'rgba(10,16,48,.95)', '#fff')] : []));
     }
   }
 
@@ -187,16 +189,15 @@ export function renderFretboard(el, opts = {}) {
       const x1 = fret === 0 ? NUT_X - 8 : NUT_X + fretX(fret, frets, NECK_W);
       cells.append(s('rect', { x: x0 + 4, y: y - 24, width: x1 - x0 - 8, height: 48, rx: 14, fill: nm.color, opacity: .24 }));
       const g = s('g', { class: 'fb-mark', transform: `translate(${x} ${y})` });
-      const inner = s('g', { class: 'fb-mark-in' },
-        s('circle', { r: 26, fill: '#000', opacity: .35, cy: 3 }),
-        s('circle', { r: 25, fill: nm.color, stroke: '#fff', 'stroke-width': 4 }));
+      // левая рука — скруглённый квадрат цвета пальца с цифрой (рамка — цвет ноты); открытая — пустой кружок «0»
+      const inner = s('g', { class: 'fb-mark-in' }, s('circle', { r: 27, fill: '#000', opacity: .3, cy: 3 }));
+      if (fret === 0) inner.append(fingerBadge(0, { r: 25, ring: nm.color, strokeW: 5, fontSize: 34 }));
+      else if (m.finger) inner.append(fingerBadge(m.finger, { r: 24, ring: nm.color, strokeW: 6, fontSize: 36 }));
+      else inner.append(s('circle', { r: 25, fill: nm.color, stroke: '#fff', 'stroke-width': 4 }));
       if (labels === 'notes') {
-        // сольфеджио в кружке, номер пальца — значком в углу
-        inner.append(s('text', { class: 'fb-mark-note', 'text-anchor': 'middle', y: 9, fill: inkOn(nm.color), 'font-size': nm.solfege.length > 2 ? 24 : 32, text: nm.solfege }));
-        if (m.finger) inner.append(s('circle', { cx: -20, cy: -20, r: 15, fill: '#fff', stroke: '#0b1030', 'stroke-width': 2.5 }),
-          s('text', { class: 'fb-mark-badge', 'text-anchor': 'middle', x: -20, y: -11, text: m.finger }));
-      } else if (m.finger) {
-        inner.append(s('text', { class: 'fb-mark-text', 'text-anchor': 'middle', y: 13, fill: inkOn(nm.color), text: m.finger }));
+        const w = nm.solfege.length * 17 + 22;
+        inner.append(s('rect', { x: 32, y: -19, width: w, height: 38, rx: 19, fill: 'rgba(8,12,44,.92)', stroke: nm.color, 'stroke-width': 3 }),
+          s('text', { class: 'fb-mark-note', 'text-anchor': 'middle', x: 32 + w / 2, y: 9, fill: '#fff', 'font-size': 30, text: nm.solfege }));
       }
       g.append(inner);
       markLayer.append(g);

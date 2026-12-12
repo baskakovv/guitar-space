@@ -3,6 +3,7 @@ import { renderFretboard } from '../js/ui/visuals/fretboard.js';
 import { createLane } from '../js/ui/visuals/lane.js';
 import { createExerciseView } from '../js/ui/visuals/exercise-view.js';
 import { sequenceToEvents } from '../js/ui/visuals/geometry.js';
+import { createFingerLegend } from '../js/ui/visuals/finger-legend.js';
 import { loadSong, timeline } from '../js/core/song.js';
 
 const silent = new URLSearchParams(location.search).has('silent');
@@ -85,6 +86,7 @@ const EX = {
   R1: { targets: [6], count: 8, finger: 'p', title: 'R1 · лягушка на 6-й' },
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
+  R5: { targets: [3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · {3:p, 1:im}' },
   R5: { targets: [3, 1, 3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · н-в: {3:p, 1:im}' },
 };
 const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👇', text: 'Толкни струну к полу', short: 'Толкни к полу' }, { icon: '✋', text: 'Остановись на соседней струне', short: 'Стоп на соседней' }]];
@@ -142,3 +144,14 @@ for (const [id, i] of [['fr1', 1], ['fr5-stage', 2], ['fr3', 3], ['fr4', 4], ['f
   f.addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 6) { ctrls[i].key(n); e.stopPropagation(); e.preventDefault(); } });
 }
 window.__ctrls = ctrls;
+
+// ---------- 5. левая рука: гриф с метками 1–4 и легенда с левым рядом
+{
+  const host = $('lh-host');
+  const fbEl = document.createElement('div'); const lgEl = document.createElement('div');
+  host.append(lgEl, fbEl);
+  const marks = [{ sf: '2-1', finger: 1 }, { sf: '3-2', finger: 2 }, { sf: '4-3', finger: 3 }, { sf: '5-4', finger: 4 }, { sf: '1-0' }];
+  renderFretboard(fbEl, { frets: 5, labels: 'notes', marks, namePill: false, compact: true });
+  const lg = createFingerLegend(lgEl, { left: true, active: [1, 2, 3, 4], onExplain: k => { $('lh-info').textContent = `onExplain(${k})`; } });
+  lg.setPlaying(2);
+}

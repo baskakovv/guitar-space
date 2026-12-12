@@ -17,8 +17,8 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
-  const R = compact ? 18 : 21;
-  const rowGap = compact ? 35 : 52;
+  const R = compact ? 17 : 21;
+  const rowGap = compact ? 32 : 52;
   const TOP = compact ? 28 : 40;
   const BOT = TOP + (rowList.length - 1) * rowGap;
   const SYL_Y = BOT + (compact ? 50 : 66);

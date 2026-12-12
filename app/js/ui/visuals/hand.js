@@ -3,13 +3,13 @@
 import { stringColor } from '../../core/notes.js';
 import { stringY, stringWidth, RIGHT_FINGERS, LEFT_FINGERS } from './geometry.js';
 import { s } from './svg.js';
+import { fingerStyle } from './finger-style.js';
 
 const W = 1000, H = 460;
 const OUTLINE = '#a8623c';
 let uid = 0;
 
 const RIGHT_ROWS = [['a', 90, 515], ['m', 172, 548], ['i', 254, 530]]; // сверху вниз как струны
-const LEFT_COLORS = { 1: '#ff6fb5', 2: '#ffa94d', 3: '#3ddc84', 4: '#4cc9f0' };
 const LEFT_ROWS = [[1, 80, 530], [2, 156, 555], [3, 232, 530], [4, 306, 505]];
 
 function taper(x0, y, L, w0, w1) {
@@ -62,7 +62,8 @@ export function renderHand(el, opts = {}) {
     if (badge !== null) {
       const bx = xt + 38;
       g.append(
-        s('circle', { cx: bx, cy: y, r: 30, fill: color, stroke: '#fff', 'stroke-width': 5 }),
+        right ? s('circle', { cx: bx, cy: y, r: 30, fill: color, stroke: '#fff', 'stroke-width': 5 })
+          : s('rect', { x: bx - 30, y: y - 30, width: 60, height: 60, rx: 16, fill: color, stroke: '#fff', 'stroke-width': 5 }),
         s('text', { x: bx, y: y + 13, 'text-anchor': 'middle', 'font-size': 38, 'font-weight': 900, fill: '#0b1030', text: showLetters ? badge : '' }));
       ends[key] = { x: bx + 30, y };
     }
@@ -90,7 +91,7 @@ export function renderHand(el, opts = {}) {
   if (right) {
     for (const [key, y, xt] of RIGHT_ROWS) { const f = RIGHT_FINGERS[key]; finger(key, y, xt, f.color, f.name, f.letter); }
   } else {
-    for (const [key, y, xt] of LEFT_ROWS) finger(key, y, xt, LEFT_COLORS[key], LEFT_FINGERS[key], String(key));
+    for (const [key, y, xt] of LEFT_ROWS) finger(key, y, xt, fingerStyle(key).color, LEFT_FINGERS[key], String(key));
   }
   svg.append(g);
 
@@ -125,8 +126,8 @@ export function renderHand(el, opts = {}) {
     for (const [f, [str, fr]] of Object.entries(place)) {
       const cx = FX0 + ((fr - 0.5) * FW) / frets, cy = sy(str);
       const e = ends[f];
-      if (e) svg.append(s('path', { d: `M${e.x} ${e.y} C ${e.x + 40} ${e.y}, ${cx - 90} ${cy}, ${cx - 28} ${cy}`, stroke: LEFT_COLORS[f], 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: .9 }));
-      svg.append(s('circle', { cx, cy, r: 26, fill: LEFT_COLORS[f], stroke: '#fff', 'stroke-width': 4 }),
+      if (e) svg.append(s('path', { d: `M${e.x} ${e.y} C ${e.x + 40} ${e.y}, ${cx - 90} ${cy}, ${cx - 28} ${cy}`, stroke: fingerStyle(f).color, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: .9 }));
+      svg.append(s('rect', { x: cx - 26, y: cy - 26, width: 52, height: 52, rx: 14, fill: fingerStyle(f).color, stroke: '#fff', 'stroke-width': 4 }),
         s('text', { x: cx, y: cy + 12, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 900, fill: '#0b1030', text: showLetters ? f : '' }));
     }
   }

@@ -1,9 +1,11 @@
 // Пульт упражнения: порядок струн, счётчик-«топливо», карточка «Что делать», гриф, дорожка, анимация приёма.
 import { OPEN_STRINGS, stringColor } from '../../core/notes.js';
-import { ANIMALS, RIGHT_FINGERS, fingerFor, fingersUsed, sequenceToEvents, demoSequence, fitScale } from './geometry.js';
+import { ANIMALS, fingerFor, fingersUsed, sequenceToEvents, demoSequence, fitScale } from './geometry.js';
 import { renderFretboard } from './fretboard.js';
 import { createLane } from './lane.js';
 import { createTechnique } from './technique.js';
+import { createFingerLegend } from './finger-legend.js';
+import { fingerStyle } from './finger-style.js';
 import { inkOn } from './svg.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -18,11 +20,13 @@ export const DEFAULT_STEPS = {
  * createExerciseView(el, {targets, count, finger, labels}) →
  *  {setProgress(done,total), expect(string|null), feedback(kind, string),
  *   demo({tempo, pluck?, ctx?, rounds?}), together(on), setInstruction(text, steps:[{icon,text,short?}]), destroy()}
+ * Опции: legend (по умолчанию true; настройка папы settings.fingerLegend) — полоска «Пальцы» p i m a с цветом и именем,
+ * onExplain(key) — нажатие на палец в легенде (Task 13d), compact — см. ниже.
  * Опция compact (по умолчанию matchMedia('(max-height:700px)')) — режим для сцены плеера 1024×510.
  * demo(): играет целые круги targets, минимум 4 ноты (у одной струны — 4 щипка); rounds — явное число кругов.
  * Звук только если даны и pluck, и ctx (без ctx звук не планируется).
  */
-export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers', compact }) {
+export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers', compact, legend: showLegend = true, onExplain }) {
   compact ??= typeof matchMedia === 'function' && matchMedia('(max-height:700px)').matches;
   const multi = targets.length > 1;
   const total = targets.length * count;
@@ -75,20 +79,18 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   card.append(cardText, stepsEl);
   const techBox = h('div', 'ex-tech');
   const techHost = h('div', 'ex-tech-svg');
-  const legend = h('div', 'ex-legend');
-  techBox.append(techHost, legend);
+  techBox.append(techHost);
   right.append(card, techBox);
   main.append(left, right);
-  root.append(top, main);
+  // легенда пальцев: своя строка между порядком и грифом (не перекрывает дорожку и кружки)
+  let legendComp = null;
+  const legendRow = h('div', 'ex-legend-row');
+  if (showLegend) { legendComp = createFingerLegend(legendRow, { onExplain, active: used }); legendRow.append(mode); }
+  root.append(top, ...(showLegend ? [legendRow] : []), main);
   el.replaceChildren(root);
 
-  legend.append(...(mapMode ? used : finger === 'p' ? ['p'] : [...finger]).map(f => {
-    const r = RIGHT_FINGERS[f];
-    return h('span', 'ex-leg', `${r.emoji} ${r.letter} ${r.name}`);
-  }));
-
-  const fb = renderFretboard(fbHost, { frets: 5, labels, compact });
-  fbHost.append(mode);
+  const fb = renderFretboard(fbHost, { frets: 5, labels, compact, namePill: !showLegend });
+  if (!showLegend) fbHost.append(mode);
   // приём: у карты — по одному персонажу на палец (лягушка для p, пальчик для i/m/a), меняем, когда цель сменила палец
   let tech = createTechnique(techHost, { finger: mapMode ? allFingers[0] : finger });
   let techFinger = mapMode ? allFingers[0] : null;
@@ -135,6 +137,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     activeStep = idx;
     [...stepsEl.children].forEach((c, i) => c.classList.toggle('on', i === idx));
     fb.highlightRest(curFinger === 'p' && idx === 2);
+    legendComp?.setPlaying(t == null ? null : curFinger);
   }
   const play = st => tech.play(st, { onProgress: stepProgress });
 
@@ -158,7 +161,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       if (!f) return;
       const letter = fingerAt(r * targets.length + i);
       f.textContent = letter;
-      f.style.setProperty('--f', RIGHT_FINGERS[letter].color);
+      f.style.setProperty('--f', fingerStyle(letter).color);
     });
   }
   if (mapMode || used.length > 1) paintChipFingers(0);
@@ -182,7 +185,8 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   }
   function setMode(kind) {
     root.dataset.mode = kind ?? '';
-    mode.textContent = { demo: 'Смотри 👀', together: 'Вместе 🤝', you: 'Твой ход 🎸' }[kind] ?? '';
+    const m = { demo: ['👀', 'Смотри'], together: ['🤝', 'Вместе'], you: ['🎸', 'Твой ход'] }[kind];
+    mode.replaceChildren(...(m ? [h('span', 'ex-mode-e', m[0]), h('span', 'ex-mode-t', m[1])] : []));
   }
   function stopLoop() { clearInterval(loopTimer); loopTimer = 0; }
   function markLane() { for (let i = 0; i < total; i++) lane.mark(i, i < done ? 'hit' : null); }
@@ -290,7 +294,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       destroyed = true; demoToken++; stopLoop(); cancelAnimationFrame(laneRaf);
       for (const t of timers) clearTimeout(t); timers.clear();
       ro?.disconnect();
-      tech.destroy(); fb.destroy(); lane.destroy(); root.remove();
+      tech.destroy(); fb.destroy(); lane.destroy(); legendComp?.destroy(); root.remove();
     },
   };
 }
