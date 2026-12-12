@@ -5,7 +5,7 @@ import { s, inkOn } from './visuals/svg.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS, STRING_NAMES } from './visuals/geometry.js';
 import { createTuneLogic } from '../steps/tune-logic.js';
-import { voiceTalking, micOk } from '../steps/mic-util.js';
+import { voiceTalking, micOk, muteFor } from '../steps/mic-util.js';
 
 const ORD = { 1: 'Первая', 2: 'Вторая', 3: 'Третья', 4: 'Четвёртая', 5: 'Пятая', 6: 'Шестая' };
 const CX = 300, CY = 285, R = 235, MAX_DEG = 70, SPAN = 50;
@@ -20,7 +20,16 @@ const colorOf = (a) => (a <= 10 ? COL.ok : a <= 30 ? COL.mid : COL.bad);
  * dadButton — показать «Папа настроил ✓» (skip). onDone — все струны пройдены (или skip).
  * isTalking() — true, пока говорит Аккордий: его голос не должен читаться как звук струны (микрофон без эхоподавления).
  */
-export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 1000, isTalking }) {
+/** Лёгкий звоночек «струна принята»: два высоких колокольчика; микрофон на это время глушим, чтобы звон не сошёл за струну. */
+export function tunerDing(app) {
+  const a = app?.audio; if (!a?.synth || !a.ctx) return;
+  try { muteFor(app, 700); } catch { /* без микрофона — просто звон */ }
+  const t = a.ctx.currentTime + 0.02;
+  a.synth.bell(88, t, { gain: 0.16, dur: 0.55 });
+  a.synth.bell(95, t + 0.1, { gain: 0.13, dur: 0.6 });
+}
+
+export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDone, holdMs = 1000, isTalking, ding }) {
   const logic = createTuneLogic({ strings, holdMs });
   const root = h('div', { class: 'tn' });
   const label = h('div', { class: 'tn-label' });
@@ -103,17 +112,20 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
     const r = logic.feed({ freq: ev.freq, tMs: ev.tMs ?? performance.now() });
     clearTimeout(quietTimer);
     quietTimer = setTimeout(() => { if (!dead) idle(); }, 3200);
-    const col = setNeedle(r.state === 'other' ? 0 : r.cents, r.state === 'other' ? 'idle' : 'on');
+    const quiet = r.state === 'other' || r.state === 'prev';
+    const col = setNeedle(quiet ? 0 : r.cents, quiet ? 'idle' : 'on');
     const c = Math.round(r.cents);
     hint.style.color = col;
     if (r.state === 'ok') { hint.textContent = 'Зелёный! Держи'; cents.textContent = ''; }
     else if (r.state === 'low') { hint.textContent = 'Подтяни ↑'; cents.textContent = `${c} центов`; }
     else if (r.state === 'high') { hint.textContent = 'Ослабь ↓'; cents.textContent = `+${c} центов`; }
+    else if (r.state === 'prev') { hint.textContent = `✓ ${ORD[r.prev]} уже настроена`; hint.style.color = COL.ok; cents.textContent = ''; }
     else { hint.textContent = 'Это другая струна'; hint.style.color = COL.mid; cents.textContent = ''; }
     const now = performance.now();
     if (r.state !== lastState || (now - since > 6000 && r.state !== 'ok')) { lastState = r.state; since = now; fire(r.state, r.string); }
     if (logic.current() !== wasCur) { // держали зелёную зону достаточно долго
       doneSet.add(wasCur);
+      try { ding?.(); } catch { /* звук не обязателен */ }
       fire('advance', wasCur);
       lastState = null;
       paintLabel();
@@ -147,7 +159,7 @@ function tunerScreen(el, params, app) {
   let lastSay = -1e9;
   const say = (l) => { const now = performance.now(); if (now - lastSay > 8000) { lastSay = now; app.akkordiy.say(l); } };
   current = createTuner(box, {
-    strings: [6, 5, 4, 3, 2, 1], mic: app.mic, isTalking: () => voiceTalking(app),
+    strings: [6, 5, 4, 3, 2, 1], mic: app.mic, isTalking: () => voiceTalking(app), ding: () => tunerDing(app),
     onEvent: ({ kind }) => {
       if (kind === 'low') say(common.tuneUp);
       else if (kind === 'high') say(common.tuneDown);

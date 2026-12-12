@@ -1,5 +1,5 @@
 // Шаг tune: тот же тюнер, что и на экране «Тюнер», но со струнами урока и кнопкой «Папа настроил ✓».
-import { createTuner } from '../ui/tuner.js';
+import { createTuner, tunerDing } from '../ui/tuner.js';
 import { h } from '../ui/screens.js';
 import { ensureMic, micOk, voiceTalking } from './mic-util.js';
 import { micEnableButton } from '../ui/mic-enable.js';
@@ -14,7 +14,7 @@ export async function run(stage, step, app, ui) {
   let lastSay = -1e9;
   const say = (l, pose) => { const now = performance.now(); if (now - lastSay > 8000) { lastSay = now; ui.say(l, pose); } };
   const tuner = createTuner(stage, {
-    strings: step.strings, mic: app.mic, dadButton: true, isTalking: () => voiceTalking(app), onDone: () => finish(),
+    strings: step.strings, mic: app.mic, dadButton: true, isTalking: () => voiceTalking(app), onDone: () => finish(), ding: () => tunerDing(app),
     onEvent: ({ kind }) => {
       if (kind === 'low') say(common.tuneUp);
       else if (kind === 'high') say(common.tuneDown);
