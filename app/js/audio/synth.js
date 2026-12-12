@@ -46,6 +46,32 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
   out.gain.value = 0.8;
   out.connect(limiter);
   const pluckCache = new Map();
+  // Запущенные и запланированные источники: чтобы шаг, который закрылся (или новая демонстрация), мог оборвать «хвост из будущего».
+  // {node, start, gain}: gain — узел, которым гасим уже звучащий источник.
+  const live = new Set();
+  function track(node, start, gain = null) {
+    const rec = { node, start, gain };
+    live.add(rec);
+    const done = () => live.delete(rec);
+    if (typeof node.addEventListener === 'function') node.addEventListener('ended', done); else node.onended = done;
+    return rec;
+  }
+  /** Оборвать всё, что стартует не раньше `after` (по умолчанию сейчас); уже звучащее гасится за 30 мс. */
+  function cancel(after = ctx.currentTime) {
+    const now = ctx.currentTime;
+    for (const rec of [...live]) {
+      try {
+        if (rec.start >= after) { rec.node.stop(); live.delete(rec); continue; }
+        if (rec.gain?.gain) {
+          const gp = rec.gain.gain;
+          gp.cancelScheduledValues?.(now);
+          gp.setValueAtTime(Math.max(0.0001, gp.value ?? 0.0001), now);
+          gp.linearRampToValueAtTime(0.0001, now + 0.03);
+          rec.node.stop(now + 0.04);
+        } else rec.node.stop(now + 0.04);
+      } catch { live.delete(rec); }
+    }
+  }
   let noiseBuf = null;
 
   function noise() {
@@ -86,6 +112,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     src.connect(g).connect(out);
     src.start(when);
     src.stop(when + dur + 0.02);
+    track(src, when, g);
     playlog?.note(midiToFreq(midi), when, dur);
   }
 
@@ -104,6 +131,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
       o.connect(gg).connect(g);
       o.start(when);
       o.stop(when + dur + 0.02);
+      track(o, when, g);
     });
   }
 
@@ -117,6 +145,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     o.connect(g).connect(out);
     o.start(when);
     o.stop(when + 0.07);
+    track(o, when, g);
   }
 
   function clap(when) {
@@ -131,6 +160,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     s.connect(bp).connect(g).connect(out);
     s.start(when);
     s.stop(when + 0.1);
+    track(s, when, g);
   }
 
   const CHIMES = {
@@ -162,6 +192,7 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     g.gain.value = gain;
     s.connect(g).connect(out);
     s.start(when);
+    track(s, when, g);
     return whooshBuf.duration;
   }
 
@@ -175,5 +206,5 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     return m;
   }
 
-  return { pluck, bell, click, clap, chime, whoosh, lead, setMasterGain };
+  return { pluck, bell, click, clap, chime, whoosh, lead, setMasterGain, cancel };
 }

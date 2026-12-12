@@ -1,7 +1,8 @@
 // Аккордий: офлайн. VERSION подставляет CI (build_precache.py --stamp-sw); локально остаётся '__VERSION__' (dev).
 const VERSION = '__VERSION__';
 importScripts('sw-lib.js');
-const { PREFIX, cacheKey, rangeResponse, pool } = self.SWLIB;
+const { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall } = self.SWLIB;
+const SHA_KEY = 'precache-sha.json'; // внутри самого кэша: какой файл какого хэша там лежит
 const DEV = VERSION === '__VERSION__';
 
 function scopeUrl(path) { return new URL(path, self.registration.scope).href; }
@@ -21,18 +22,41 @@ async function myCache() {
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const { version, files } = await loadList();
+    const list = await loadList();
+    const { version, files } = list;
     if (!DEV && version !== VERSION) throw new Error(`версия списка ${version} != ${VERSION}`);
+    const entries = list.entries ?? files.map((url) => ({ url, sha: null }));
     const name = PREFIX + version;
+    // прежний кэш (самый новый из чужих): оттуда берём файлы, которые не менялись, и не качаем их заново
+    const olds = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== name);
+    let oldCache = null; let oldShas = null;
+    if (olds.length) {
+      try {
+        oldCache = await caches.open(olds[olds.length - 1]);
+        const r = await oldCache.match(scopeUrl(SHA_KEY));
+        oldShas = r ? await r.json() : null;
+      } catch { oldCache = null; oldShas = null; }
+    }
     await caches.delete(name);
     const cache = await caches.open(name);
     try {
-      // Всё или ничего: любая ошибка роняет установку и удаляет неполный кэш.
-      await pool(files, 5, async (f) => {
-        const res = await fetch(scopeUrl(f), { cache: 'reload' });
-        if (!res.ok) throw new Error(f + ': ' + res.status);
-        await cache.put(scopeUrl(f), res);
+      const { copy, fetchList } = planInstall(entries, oldCache ? oldShas : null);
+      const have = {};
+      const rest = [...fetchList];
+      for (const e of copy) {
+        const hit = await oldCache.match(scopeUrl(e.url));
+        if (hit) { await cache.put(scopeUrl(e.url), hit); have[e.url] = e.sha; } else rest.push(e);
+      }
+      // Всё или ничего: после повторов любая ошибка роняет установку и удаляет неполный кэш (прежний остаётся рабочим).
+      await pool(rest, 5, async (e) => {
+        await withRetry(async () => {
+          const res = await fetch(scopeUrl(e.url), { cache: 'reload' });
+          if (!res.ok) { const err = new Error(e.url + ': ' + res.status); err.permanent = res.status >= 400 && res.status < 500; throw err; }
+          await cache.put(scopeUrl(e.url), res);
+        });
+        if (e.sha) have[e.url] = e.sha;
       });
+      await cache.put(scopeUrl(SHA_KEY), new Response(JSON.stringify(have), { headers: { 'Content-Type': 'application/json' } }));
     } catch (e) {
       await caches.delete(name);
       throw e;

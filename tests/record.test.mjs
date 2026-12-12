@@ -224,3 +224,20 @@ test('record: двойной тап «Сохранить в альбом» со�
   assert.equal(t.adds.length, 1);
   t.next()();
 });
+
+test('record: M4 — onstop не пришёл: через ~3 с сторожок открывает прослушивание, повторно не открывает', async () => {
+  const t = await harness({ seconds: 5 });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('⏹ Стоп'));
+  await sleep(2300); // минимальная длина записи (2 с)
+  const rec = t.FakeRecorder.made[0];
+  rec.stop = function () { this.stops++; this.state = 'inactive'; }; // как на Android: onstop молчит
+  t.btn('⏹ Стоп').click();
+  assert.equal(t.has('Сохранить в альбом'), false, 'сразу прослушивания нет');
+  await until(() => t.has('Сохранить в альбом'), 5000);
+  rec.onstop?.(); // запоздалый onstop не должен ничего сломать
+  await sleep(30);
+  assert.ok(t.has('Сохранить в альбом'));
+  t.cancel();
+});

@@ -5,9 +5,10 @@ import { getAudioContext, getMaster } from './context.js';
 
 const CACHE_SIZE = 8; // столько расшифрованных фраз держим в памяти (LRU): каждая — до нескольких МБ PCM
 const RESUME_WAIT_MS = 1500; // контекст не проснулся — говорим через speechSynthesis
+const FETCH_TIMEOUT_MS = 4000; // mp3 не пришёл за это время (первый запуск, пока кэш ещё качается): говорим через speechSynthesis
 const SAFETY_EXTRA_S = 1.5; // onended не пришёл — завершаем по длительности + запас
 
-export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/manifest.json', ctx = null, output = null } = {}) {
+export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/manifest.json', ctx = null, output = null, fetchTimeoutMs = FETCH_TIMEOUT_MS } = {}) {
   let manifest = {};
   let volume = 1;
   let current = null; // {src?, gain?, source, done(), clear?}
@@ -50,9 +51,18 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       cache.set(url, b);
       return b;
     }
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`voice ${r.status}`);
-    const data = await r.arrayBuffer();
+    // таймаут на всю загрузку: зависший запрос не должен оставлять шаг с немым Аккордием
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer;
+    const timedOut = new Promise((_, rej) => { timer = setTimeout(() => { ac?.abort(); rej(new Error('voice timeout')); }, fetchTimeoutMs); });
+    let data;
+    try {
+      data = await Promise.race([(async () => {
+        const r = await fetch(url, ac ? { signal: ac.signal } : undefined);
+        if (!r.ok) throw new Error(`voice ${r.status}`);
+        return r.arrayBuffer();
+      })(), timedOut]);
+    } finally { clearTimeout(timer); }
     const buf = await new Promise((resolve, reject) => {
       const p = c.decodeAudioData(data, resolve, reject); // старый Safari — только колбэки
       if (p && p.then) p.then(resolve, reject);
@@ -114,6 +124,11 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       entry.source = 'speech';
       // Android Chrome иногда не присылает onend: не виснем навсегда
       const limit = Math.min(25000, Math.max(4000, 120 * text.length));
+      if (volume === 0) { // тихий режим: движок мог бы не послушаться громкости, поэтому не говорим вовсе, а выдерживаем примерную длительность
+        const t = setTimeout(() => resolve(), Math.min(limit, Math.max(600, 70 * text.length)));
+        entry.clear = () => clearTimeout(t);
+        return;
+      }
       const timer = setTimeout(() => resolve(), limit);
       const end = () => { clearTimeout(timer); resolve(); };
       entry.clear = () => clearTimeout(timer);
@@ -146,9 +161,22 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     return finished;
   }
 
+  /** Заранее скачать и расшифровать озвучку ближайших реплик урока (первые сеансы, пока кэш ещё догружается). До 3 штук, ошибки молча. */
+  async function prefetch(lines) {
+    const c = audioCtx();
+    if (!c) return;
+    for (const line of (lines ?? []).filter((l) => l?.id).slice(0, 3)) {
+      try {
+        const hash = await textHash(line.tts ?? line.text);
+        if (manifest[line.id] === hash) await decode(c, base + line.id + '.mp3');
+      } catch { /* без озвучки не страшно: say() сам решит */ }
+    }
+  }
+
   return {
     load,
     say,
+    prefetch,
     stop,
     onSpeaking(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setVolume(v) {

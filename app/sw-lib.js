@@ -51,5 +51,22 @@
     if (failed) throw failed;
   }
 
-  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool };
+  // Повтор с паузами: сеть на планшете моргает (смена Wi-Fi, роутер). Постоянные ошибки (err.permanent, например 404) не повторяем.
+  async function withRetry(fn, { retries = 2, delays = [500, 1500], sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await fn(attempt); } catch (e) {
+        if (e && e.permanent || attempt >= retries) throw e;
+        await sleep(delays[Math.min(attempt, delays.length - 1)]);
+      }
+    }
+  }
+
+  // Что копировать из прежнего кэша, а что качать: entries [{url, sha}] новый список, oldShas {url: sha} прежний. Без sha — качаем.
+  function planInstall(entries, oldShas) {
+    const copy = []; const fetchList = [];
+    for (const e of entries) (oldShas && e.sha && oldShas[e.url] === e.sha ? copy : fetchList).push(e);
+    return { copy, fetchList };
+  }
+
+  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall };
 })(typeof self !== 'undefined' ? self : globalThis);

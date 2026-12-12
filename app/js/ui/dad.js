@@ -2,6 +2,7 @@
 import { h, registerScreen, showScreen } from './screens.js';
 import { nextLesson, parse, serialize } from '../store/progress.js';
 import { hotkeys } from './hotkeys.js';
+import { storageText } from '../store/persist.js';
 
 const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
 
@@ -121,6 +122,8 @@ function panelScreen(el, app, note = '') {
   const msg = h('div', { class: 'msg', role: 'status' });
   const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
   if (note) say(note);
+  const storageLine = h('p', { class: 'hint', role: 'status' }, 'Хранилище: проверяю…');
+  storageText().then((s) => { storageLine.textContent = s; });
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   fileInput.addEventListener('change', async () => {
     const f = fileInput.files?.[0];
@@ -160,7 +163,7 @@ function panelScreen(el, app, note = '') {
           onclick: () => { download(`akkordiy-progress-${app.today()}.json`, serialize(get())); say('Файл сохранён ✓'); },
         }, '💾 Сохранить в файл'),
         h('button', { class: 'btn btn-teal', onclick: () => fileInput.click() }, '📂 Загрузить из файла'),
-        fileInput, msg),
+        fileInput, msg, storageLine),
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Звук'),
         vol, lat,

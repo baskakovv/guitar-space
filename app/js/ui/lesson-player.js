@@ -281,6 +281,8 @@ async function run(lessonId, opts, app, hooks) {
     stageBox.append(stage);
     const c = ctl = makeCtl();
     const ui = makeUi(c, stage, i);
+    // следующие реплики качаем заранее: в первые сеансы кэш ещё догружается, и голос не должен опаздывать
+    try { app.voice?.prefetch?.([steps[i + 1]?.prompt, steps[i + 2]?.prompt, steps[i + 3]?.prompt].filter((l) => l?.id)); } catch { /* ignore */ }
     c.onCancel(() => { app.explainHooks = null; closeExplain(); }); // сначала снимаем хуки: умирающий шаг не получит resume()
     scores[i] = undefined; // «Ещё раз» и «Назад» переоценивают шаг заново
     let ev = 'done';
@@ -304,6 +306,8 @@ async function run(lessonId, opts, app, hooks) {
     }
     const aborted = Boolean(signal?.aborted);
     c.cancel();
+    // недоигранные щипки шага (демо, образец) не должны звучать на следующем экране; при обычном «готово» хвост колокольчика не режем
+    try { const sy = app.audio?.synth; if (sy?.cancel) sy.cancel(ev === 'done' ? (app.audio.ctx?.currentTime ?? 0) + 0.4 : undefined); } catch { /* ignore */ }
     if (!aborted) { app.voice.stop(); akk.clear(); }
     stage.remove();
     if (ev === 'done' && scores[i] === undefined) scores[i] = null;
@@ -363,9 +367,12 @@ async function lessonScreen(el, params, app) {
   const lessonId = params.lessonId;
   const dev = app.dev && /^T\d+$/.test(lessonId ?? '');
   const file = dev ? `_${lessonId}` : lessonId;
+  abort = new AbortController(); // до await: уход с экрана, пока файл грузится, должен видеть этот abort
+  const mine = abort;
   try {
     await app.content.lesson(file);
   } catch (e) {
+    if (mine.signal.aborted) return;
     console.warn('Урок не загрузился', e);
     app.akkordiy.pose('oops');
     el.append(h('div', { class: 'panel center-panel' },
@@ -373,10 +380,9 @@ async function lessonScreen(el, params, app) {
       h('button', { class: 'btn btn-teal', onclick: () => showScreen('map') }, '🗺️ На карту')));
     return;
   }
-  abort = new AbortController();
-  const mine = abort;
+  if (mine.signal.aborted) return; // экран сменился, пока грузился файл урока: не запускаем плеер на чужом экране
   app.akkordiy.pose('wave');
-  const res = await playLesson(lessonId, { fromStep: params.step, el, file, dev, signal: abort.signal }, app);
+  const res = await playLesson(lessonId, { fromStep: params.step, el, file, dev, signal: mine.signal }, app);
   if (mine.signal.aborted) return; // экран уже сменился (например, уход через unmount)
   abort = null;
   if (res.left) return showScreen('home');

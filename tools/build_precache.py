@@ -39,12 +39,17 @@ def build(root):
     files = collect(root)
     h = hashlib.sha1()
     h.update(sw_bytes(root) + b'\0')  # логика воркера тоже меняет версию (sw.js нормализован без штампа)
+    entries = []
     for f in files:
         h.update(f.encode('utf-8') + b'\0')
         with open(os.path.join(root, f), 'rb') as fh:
-            h.update(fh.read())
+            data = fh.read()
+        h.update(data)
         h.update(b'\0')
-    return {'version': h.hexdigest()[:10], 'files': files}
+        # sha каждого файла: воркер при обновлении копирует из прежнего кэша то, что не изменилось, и качает только остальное
+        entries.append({'url': f, 'sha': hashlib.sha1(data).hexdigest()[:16]})
+    # files оставлен для совместимости (старый воркер и тесты); entries — то же самое с хэшами
+    return {'version': h.hexdigest()[:10], 'files': files, 'entries': entries}
 
 
 def stamp_sw(root, version):

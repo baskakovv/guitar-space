@@ -55,7 +55,7 @@ export async function run(stage, step, app, ui) {
   const mime = pickMime((m) => MediaRecorder.isTypeSupported?.(m));
   const timer = createRecTimer({ seconds });
   const minSec = Math.min(2, seconds);
-  let recorder = null, chunks = [], blob = null, tickIv = 0, dead = false, discard = false, countToken = 0, resumeTimer = 0;
+  let recorder = null, chunks = [], blob = null, tickIv = 0, dead = false, discard = false, countToken = 0, resumeTimer = 0, stopWd = 0, reviewed = false;
   let saved = false, skipped = false, finishRun = () => {};
   const lessonId = ui.lesson?.id ?? '';
   const finished = new Promise((r) => { finishRun = r; });
@@ -76,7 +76,7 @@ export async function run(stage, step, app, ui) {
   const skipBtn = () => btn('Пропустить', 'btn-ghost rec-skip', () => { skipped = true; cleanup(); finishRun(); });
   const stopRecorder = () => { discard = true; if (recorder && recorder.state !== 'inactive') safe(() => recorder.stop()); };
   function cleanup() {
-    dead = true; clearInterval(tickIv); clearTimeout(resumeTimer);
+    dead = true; clearInterval(tickIv); clearTimeout(resumeTimer); clearTimeout(stopWd);
     player.stop(); release(); stopRecorder(); src.release();
   }
   ui.onCancel(cleanup);
@@ -121,10 +121,10 @@ export async function run(stage, step, app, ui) {
 
   function startRecording() {
     try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { console.warn('MediaRecorder', e); return failed(); }
-    discard = false;
+    discard = false; reviewed = false;
     const rec = recorder;
     rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-    rec.onstop = () => { if (!discard && !dead) review(); };
+    rec.onstop = () => { clearTimeout(stopWd); if (!discard && !dead) review(); };
     rec.onerror = () => { if (!dead && rec === recorder) failed(); };
     const time = h('div', { class: 'rec-time' }), dot = h('div', { class: 'rec-dot' }, '● идёт запись');
     const paint = () => { time.textContent = `${durationText(timer.elapsedSec())} / ${durationText(seconds)}`; };
@@ -138,12 +138,19 @@ export async function run(stage, step, app, ui) {
       if (timer.done()) stop();
     }, 200);
   }
+  const STOP_WATCHDOG_MS = 3000;
   function stop() {
     clearInterval(tickIv);
-    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    const rec = recorder;
+    if (rec && rec.state !== 'inactive') rec.stop();
+    // у части Android MediaRecorder.onstop не приходит: через 3 с идём дальше сами, а не остаёмся на экране записи
+    clearTimeout(stopWd);
+    stopWd = setTimeout(() => { if (!dead && !discard && !reviewed && recorder === rec) review(); }, STOP_WATCHDOG_MS);
   }
 
   function review() {
+    if (reviewed) return; // onstop и сторожок не должны открыть прослушивание дважды
+    reviewed = true;
     if (timer.elapsedSec() < minSec || !chunks.length) { timer.reset(); ui.say(L.again, 'think'); idle(); return; }
     blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
     player.load(blob);

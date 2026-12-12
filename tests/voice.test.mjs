@@ -182,3 +182,42 @@ test('кэш расшифрованных фраз: не больше 8 (LRU)', 
   assert.equal(mp3(), 11, 'вытесненная фраза качается заново');
   v.stop();
 });
+
+test('зависший fetch mp3: через таймаут abort и ответ через speechSynthesis', async () => {
+  const text = 'Привет';
+  const { spoken, make, ctx, output } = install({ manifest: { a: await textHash(text) } });
+  let aborted = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => (String(url).endsWith('.mp3')
+    ? new Promise((_, rej) => { opts?.signal?.addEventListener('abort', () => { aborted = true; rej(new Error('aborted')); }); })
+    : origFetch(url, opts));
+  const v = createVoice({ ctx, output, fetchTimeoutMs: 60 });
+  await v.load();
+  const p = v.say({ id: 'a', text });
+  await until(() => spoken.length === 1, 1500);
+  assert.equal(aborted, true, 'запрос оборван AbortController');
+  spoken[0].onend?.();
+  await p;
+});
+
+test('тихий режим (громкость 0): speechSynthesis не вызывается, say всё равно завершается', async () => {
+  const { spoken, make } = install({ manifest: {} });
+  const v = make();
+  await v.load();
+  v.setVolume(0);
+  const t0 = Date.now();
+  await v.say({ id: 'zz', text: 'Привет' });
+  assert.equal(spoken.length, 0);
+  assert.ok(Date.now() - t0 >= 500, 'выдержана примерная длительность');
+});
+
+test('prefetch: расшифровывает до 3 реплик из манифеста, остальные и без озвучки пропускает', async () => {
+  const lines = await Promise.all(['Раз', 'Два', 'Три', 'Четыре'].map(async (t, i) => ({ id: `p${i}`, text: t, h: await textHash(t) })));
+  const { fetched, make } = install({ manifest: Object.fromEntries(lines.map((l) => [l.id, l.h])) });
+  const v = make();
+  await v.load();
+  fetched.length = 0;
+  await v.prefetch([...lines.map(({ id, text }) => ({ id, text })), { text: 'без id' }]);
+  assert.deepEqual(fetched.filter((u) => u.endsWith('.mp3')).length, 3);
+  await v.prefetch([{ id: 'nope', text: 'нет в манифесте' }]); // не падает
+});

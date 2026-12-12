@@ -153,8 +153,10 @@ import vm from 'node:vm';
 const ORIGIN = 'https://x.github.io';
 const SC = ORIGIN + '/guitar-space/';
 
-function loadSw({ version = 'v1', files = {}, existing = [], net = {} } = {}) {
+function loadSw({ version = 'v1', files = {}, existing = [], net = {}, entries = null, seed = {}, failFirst = {} } = {}) {
   const stores = new Map(existing.map((n) => [n, new Map()]));
+  for (const [n, m] of Object.entries(seed)) stores.set(n, new Map(Object.entries(m).map(([k, v]) => [k.startsWith('http') ? k : SC + k, new Response(v)])));
+  const attempts = {};
   const mkCache = (m) => ({
     put: async (k, r) => { m.set(typeof k === 'string' ? k : k.url, r); },
     match: async (k) => { const r = m.get(typeof k === 'string' ? k : k.url); return r ? r.clone() : undefined; },
@@ -168,8 +170,10 @@ function loadSw({ version = 'v1', files = {}, existing = [], net = {} } = {}) {
   const fetchStub = async (req) => {
     const url = typeof req === 'string' ? req : req.url;
     netCalls.push(url);
-    if (url.endsWith('precache.json')) return new Response(JSON.stringify({ version, files: Object.keys(files) }));
+    if (url.endsWith('precache.json')) return new Response(JSON.stringify({ version, files: Object.keys(files), ...(entries ? { entries } : {}) }));
     const path = url.replace(SC, '');
+    attempts[path] = (attempts[path] ?? 0) + 1;
+    if (failFirst[path] && attempts[path] <= failFirst[path]) throw new TypeError('network');
     if (path in net) return net[path];
     if (path in files) return files[path] === 404 ? new Response('no', { status: 404 }) : new Response(files[path]);
     return new Response('net:' + url);
@@ -182,7 +186,7 @@ function loadSw({ version = 'v1', files = {}, existing = [], net = {} } = {}) {
   };
   const src = readFileSync(SW, 'utf8').replace("const VERSION = '__VERSION__';", `const VERSION = '${version}';`);
   const sandbox = {
-    self, caches, fetch: fetchStub, URL, Response, Request, Headers, console,
+    self, caches, fetch: fetchStub, URL, Response, Request, Headers, console, setTimeout: (f) => setTimeout(f, 0),
     importScripts: (f) => vm.runInContext(readFileSync(fileURLToPath(new URL('../app/' + f, import.meta.url)), 'utf8'), sandbox),
   };
   vm.createContext(sandbox);
@@ -193,7 +197,7 @@ function loadSw({ version = 'v1', files = {}, existing = [], net = {} } = {}) {
     handlers.fetch({ request: { url, method: 'GET', mode, headers: { get: (h) => (h === 'range' ? range ?? null : null) } }, respondWith: (x) => { handled = true; p = x; } });
     return handled ? p : null;
   };
-  return { stores, run, doFetch, netCalls };
+  return { stores, run, doFetch, netCalls, attempts };
 }
 
 test('sw install: 404 -> reject, чужого кэша не остаётся', async () => {
@@ -204,7 +208,8 @@ test('sw install: 404 -> reject, чужого кэша не остаётся', a
 test('sw install: успех кладёт все файлы', async () => {
   const w = loadSw({ files: { 'index.html': 'i', 'js/a.js': 'a' } });
   await w.run('install');
-  assert.deepEqual([...w.stores.get('akkordiy-v1').keys()].sort(), [SC + 'index.html', SC + 'js/a.js']);
+  // плюс служебная запись с хэшами файлов (для копирования из кэша при следующем обновлении)
+  assert.deepEqual([...w.stores.get('akkordiy-v1').keys()].sort(), [SC + 'index.html', SC + 'js/a.js', SC + 'precache-sha.json']);
 });
 test('sw activate: удаляет чужие akkordiy-*, не трогает остальное, без сети', async () => {
   const w = loadSw({ existing: ['akkordiy-old', 'akkordiy-v1', 'akkordiy-older', 'other-cache'] });
@@ -225,4 +230,61 @@ test('sw fetch: кэш, навигация с query, сеть, Range', async () 
   assert.equal(await text(w.doFetch(SC + 'video/v.mp4')), 'net:' + SC + 'video/v.mp4'); // не в кэше -> сеть
   assert.equal(await w.doFetch('https://other.example/x.js'), null); // чужой origin: SW не вмешивается
   assert.equal(await w.doFetch(SC + 'sw.js'), null);
+});
+
+// ---------- обновление: копия неизменённого, повторы ----------
+const SHA = 'precache-sha.json';
+test('sw install: неизменённые файлы копируются из прежнего кэша, качается только изменённое', async () => {
+  const w = loadSw({
+    version: 'v2', files: { 'index.html': 'NEW', 'js/a.js': 'A', 'js/b.js': 'B2' },
+    entries: [{ url: 'index.html', sha: 'i2' }, { url: 'js/a.js', sha: 'a1' }, { url: 'js/b.js', sha: 'b2' }],
+    seed: { 'akkordiy-v1': { 'index.html': 'OLD', 'js/a.js': 'A', 'js/b.js': 'B1', [SHA]: JSON.stringify({ 'index.html': 'i1', 'js/a.js': 'a1', 'js/b.js': 'b1' }) } },
+  });
+  await w.run('install');
+  const got = w.netCalls.filter((u) => !u.endsWith('precache.json')).map((u) => u.replace(SC, '')).sort();
+  assert.deepEqual(got, ['index.html', 'js/b.js'], 'js/a.js взят из старого кэша');
+  const n = w.stores.get('akkordiy-v2');
+  assert.equal(await n.get(SC + 'js/a.js').text(), 'A');
+  assert.equal(await n.get(SC + 'js/b.js').text(), 'B2');
+  assert.deepEqual(JSON.parse(await n.get(SC + SHA).text()), { 'index.html': 'i2', 'js/a.js': 'a1', 'js/b.js': 'b2' });
+});
+test('sw install: без sha в списке (старый формат) качает всё, как раньше', async () => {
+  const w = loadSw({ version: 'v2', files: { 'index.html': 'i', 'js/a.js': 'a' }, seed: { 'akkordiy-v1': { 'js/a.js': 'old' } } });
+  await w.run('install');
+  assert.equal(w.netCalls.filter((u) => !u.endsWith('precache.json')).length, 2);
+});
+test('sw install: сбой сети повторяется (дважды), потом успех', async () => {
+  const w = loadSw({ files: { 'index.html': 'i', 'js/a.js': 'a' }, failFirst: { 'js/a.js': 2 } });
+  await w.run('install');
+  assert.equal(w.attempts['js/a.js'], 3);
+  assert.equal(await w.stores.get('akkordiy-v1').get(SC + 'js/a.js').text(), 'a');
+});
+test('sw install: три сбоя подряд — установка падает, неполного кэша нет, прежний цел', async () => {
+  const w = loadSw({ version: 'v2', files: { 'index.html': 'i', 'js/a.js': 'a' }, failFirst: { 'js/a.js': 99 }, seed: { 'akkordiy-v1': { 'index.html': 'old' } } });
+  await assert.rejects(w.run('install'));
+  assert.equal(w.stores.has('akkordiy-v2'), false);
+  assert.equal(w.stores.has('akkordiy-v1'), true);
+  assert.equal(w.attempts['js/a.js'], 3, 'исходная попытка и два повтора');
+});
+test('sw install: 404 не повторяется', async () => {
+  const w = loadSw({ files: { 'index.html': 'i', 'js/a.js': 404 } });
+  await assert.rejects(w.run('install'));
+  assert.equal(w.attempts['js/a.js'], 1);
+});
+test('SWLIB.planInstall и withRetry', async () => {
+  const { planInstall, withRetry } = globalThis.SWLIB;
+  const p = planInstall([{ url: 'a', sha: '1' }, { url: 'b', sha: '2' }, { url: 'c' }], { a: '1', b: 'x', c: 'z' });
+  assert.deepEqual(p.copy.map((e) => e.url), ['a']);
+  assert.deepEqual(p.fetchList.map((e) => e.url), ['b', 'c']);
+  assert.deepEqual(planInstall([{ url: 'a', sha: '1' }], null).fetchList.length, 1);
+  let n = 0; const slept = [];
+  assert.equal(await withRetry(async () => { if (++n < 3) throw new Error('x'); return 'ok'; }, { sleep: async (ms) => slept.push(ms) }), 'ok');
+  assert.deepEqual(slept, [500, 1500]);
+});
+test('build_precache: entries с sha для каждого файла, files для совместимости', () => {
+  const a = run(tree('one')); const b = run(tree('two'));
+  assert.deepEqual(a.entries.map((e) => e.url), a.files);
+  for (const e of a.entries) assert.match(e.sha, /^[0-9a-f]{16}$/);
+  const change = b.entries.filter((e, i) => a.entries[i]?.url === e.url && a.entries[i].sha !== e.sha);
+  assert.ok(change.length >= 1, 'sha меняется вместе с файлом');
 });

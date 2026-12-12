@@ -23,3 +23,47 @@ test('renderPluck нормирован и не NaN', () => {
   for (const x of b) { assert.ok(Number.isFinite(x)); peak = Math.max(peak, Math.abs(x)); }
   assert.ok(Math.abs(peak - 1) < 1e-6);
 });
+
+// ---- synth.cancel: запланированные звуки обрываются, звучащие гаснут за 30 мс
+import { createSynth } from '../app/js/audio/synth.js';
+function fakeCtx() {
+  const srcs = [], gains = [];
+  const param = () => ({ value: 1, cancels: 0, ramps: [], setValueAtTime() {}, linearRampToValueAtTime(v, t) { this.ramps.push([v, t]); }, exponentialRampToValueAtTime() {}, cancelScheduledValues() { this.cancels++; } });
+  const node = (extra = {}) => ({ connect(n) { return n; }, disconnect() {}, ...extra });
+  const ctx = {
+    currentTime: 10, sampleRate: 8000, destination: node(),
+    createGain: () => { const g = node({ gain: param() }); gains.push(g); return g; },
+    createDynamicsCompressor: () => node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }),
+    createBuffer: (c, n) => ({ duration: n / 8000, getChannelData: () => new Float32Array(n) }),
+    createBufferSource: () => { const s = node({ buffer: null, stops: [], started: null, start(w) { this.started = w; }, stop(w) { this.stops.push(w); }, addEventListener(t, f) { if (t === 'ended') this.end = f; } }); srcs.push(s); return s; },
+    createOscillator: () => { const s = node({ frequency: param(), stops: [], started: null, start(w) { this.started = w; }, stop(w) { this.stops.push(w); }, addEventListener(t, f) { if (t === 'ended') this.end = f; } }); srcs.push(s); return s; },
+    createBiquadFilter: () => node({ frequency: param(), Q: param() }),
+  };
+  return { ctx, srcs, gains };
+}
+
+test('synth.cancel: будущие щипки останавливаются, звучащий гаснет за 30 мс, закончившиеся не трогаем', () => {
+  const { ctx, srcs } = fakeCtx();
+  const synth = createSynth(ctx, { output: { connect() {} } });
+  synth.pluck(52, 10.5);           // впереди
+  synth.pluck(55, 9.9);            // уже звучит
+  synth.pluck(57, 9.0);            // уже закончился
+  srcs[2].end();
+  const before = srcs.map((s) => s.stops.length);
+  synth.cancel();
+  assert.equal(srcs[0].stops.length, before[0] + 1, 'будущий: stop() вызван');
+  assert.equal(srcs[0].stops.at(-1), undefined, 'сразу, без отсрочки');
+  assert.equal(srcs[1].stops.length, before[1] + 1);
+  assert.ok(Math.abs(srcs[1].stops.at(-1) - 10.04) < 1e-9, 'звучащий: stop через ~40 мс');
+  assert.equal(srcs[2].stops.length, before[2], 'закончившийся не трогаем');
+  synth.cancel(); // повтор безопасен
+});
+
+test('synth.cancel(after): ноты раньше after не обрываются целиком', () => {
+  const { ctx, srcs } = fakeCtx();
+  const synth = createSynth(ctx, { output: { connect() {} } });
+  synth.bell(60, 10.2); synth.click(10.3);
+  synth.cancel(10.25);
+  const o = srcs.filter((s) => s.stops.at(-1) === undefined);
+  assert.equal(o.length, 1, 'click (10.3) оборван сразу, колокольчик (10.2) гасится');
+});

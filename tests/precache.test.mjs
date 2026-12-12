@@ -82,3 +82,8 @@ test('sw-register: shouldRegister', () => {
   assert.equal(shouldRegister(L('localhost', '?dev=1&sw=1')), true);
   assert.equal(shouldRegister(L('baskakovv.github.io')), true);
 });
+
+test('precache: entries {url, sha} совпадают со списком files', () => {
+  assert.equal(pc.entries.length, pc.files.length);
+  pc.entries.forEach((e, i) => { assert.equal(e.url, pc.files[i]); assert.match(e.sha, /^[0-9a-f]{16}$/); });
+});

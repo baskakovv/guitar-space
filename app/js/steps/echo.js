@@ -72,6 +72,7 @@ export async function run(stage, step, app, ui) {
 
   async function playSample(pattern, cs, nodes, total) {
     phase = 'sample';
+    app.audio?.synth?.cancel?.();
     muteFor(app, 400 + total * mpb() + 1000); // хвост образца не должен попасть в микрофон, даже если шаг прервут
     const spb = 60 / tempo;
     const t0 = app.audio.ctx.currentTime + 0.4;

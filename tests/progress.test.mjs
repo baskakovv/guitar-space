@@ -105,3 +105,31 @@ test('settings.tempoFactor: по умолчанию 1, допускается 0.
   const mk = v => parse(JSON.stringify({ ...emptyState(), settings: { tempoFactor: v } })).settings.tempoFactor;
   assert.equal(mk(0.8), 0.8); assert.equal(mk(1), 1); assert.equal(mk(0.3), 1); assert.equal(mk('x'), 1);
 });
+
+// ---- M9 / M11 / M12
+function richStorage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+}
+test('M9: latencyMs зажат в 0–300, имена планет — строки не длиннее 24', () => {
+  const mk = (o) => parse(JSON.stringify({ schemaVersion: 1, ...o }));
+  assert.equal(mk({ settings: { latencyMs: 5000 } }).settings.latencyMs, 300);
+  assert.equal(mk({ settings: { latencyMs: -40 } }).settings.latencyMs, 0);
+  assert.equal(mk({ settings: { latencyMs: 120 } }).settings.latencyMs, 120);
+  const names = mk({ planetNames: { a: 'x'.repeat(100), b: 42, c: { evil: 1 }, d: null, e: 'Лунa' } }).planetNames;
+  assert.equal(names.a.length, 24); assert.equal(names.b, '42'); assert.equal(names.e, 'Лунa');
+  assert.ok(!('c' in names) && !('d' in names));
+});
+test('M11: вторая порча не стирает первую копию; хранится не больше трёх', () => {
+  const st = richStorage();
+  for (let i = 1; i <= 5; i++) { st.m.set('akkordiy:progress', `{bad${i}`); load(st); }
+  const keys = [...st.m.keys()].filter((k) => k.startsWith('akkordiy:progress:broken-') && !k.endsWith('index'));
+  assert.equal(keys.length, 3);
+  assert.deepEqual(keys.map((k) => st.m.get(k)).sort(), ['{bad3', '{bad4', '{bad5']);
+  assert.equal(st.m.get('akkordiy:progress:broken'), '{bad5');
+});
+test('M12: unlockAll открывает любой id, даже неизвестный', () => {
+  const s = { ...emptyState(), settings: { ...emptyState().settings, unlockAll: true } };
+  assert.ok(isUnlocked(s, 'NOPE', order));
+  assert.ok(!isUnlocked(emptyState(), 'NOPE', order));
+});

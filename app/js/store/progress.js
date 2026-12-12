@@ -61,9 +61,10 @@ export function completeLesson(s, lessonId, stars, dateISO) {
 }
 
 export function isUnlocked(s, lessonId, order) {
+  if (s.settings.unlockAll) return true; // папа открыл всё: любой id, даже которого нет в порядке
   const i = order.indexOf(lessonId);
   if (i <= 0) return i === 0;
-  return s.settings.unlockAll || Boolean(s.done[order[i - 1]]);
+  return Boolean(s.done[order[i - 1]]);
 }
 
 export function nextLesson(s, order) {
@@ -137,14 +138,14 @@ function normalize(o) {
     done,
     days,
     xp: isNum(o.xp) && o.xp >= 0 ? o.xp : 0,
-    planetNames: isObj(o.planetNames) ? { ...o.planetNames } : {},
+    planetNames: cleanNames(o.planetNames),
     planetColors: colors(o.planetColors),
     rewards: Array.isArray(o.rewards) ? o.rewards.filter((r) => typeof r === 'string') : [],
     current: c,
     songs: cleanSongs(o.songs),
     settings: {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
-      latencyMs: isNum(st.latencyMs) ? st.latencyMs : e.settings.latencyMs,
+      latencyMs: isNum(st.latencyMs) ? Math.min(300, Math.max(0, st.latencyMs)) : e.settings.latencyMs, // как у степпера папы: 0–300 мс
       voiceVolume: isNum(st.voiceVolume) ? st.voiceVolume : e.settings.voiceVolume,
       tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
@@ -154,6 +155,16 @@ function normalize(o) {
       aec: cleanAec(st.aec), // итог последней проверки звука
     },
   };
+}
+
+/** Имена планет: только строки (числа приводим), не длиннее 24 символов. */
+function cleanNames(n) {
+  const out = {};
+  if (!isObj(n)) return out;
+  for (const [k, v] of Object.entries(n)) {
+    if (typeof v === 'string' || isNum(v)) out[k] = String(v).slice(0, 24);
+  }
+  return out;
 }
 
 /** Итог проверки звука (экран soundcheck): {delayMs, erleDb, falseEvents, heard, ok, at} или null. */
@@ -171,6 +182,22 @@ function cleanAec(a) {
   };
 }
 
+const BROKEN_KEEP = 3;
+/** Копия испорченного файла для папы: последняя в `:broken`, плюс до трёх штук `:broken-<время>` (вторая порча не стирает первую). */
+function keepBroken(raw, storage) {
+  try {
+    storage.setItem(KEY + ':broken', raw);
+    let idx = [];
+    try { const a = JSON.parse(storage.getItem(KEY + ':broken-index') ?? '[]'); if (Array.isArray(a)) idx = a.filter((x) => typeof x === 'string'); } catch { /* ignore */ }
+    let id = `${Date.now()}`;
+    while (idx.includes(id)) id += 'x';
+    storage.setItem(`${KEY}:broken-${id}`, raw);
+    idx.push(id);
+    while (idx.length > BROKEN_KEEP) { const old = idx.shift(); try { storage.removeItem(`${KEY}:broken-${old}`); } catch { /* ignore */ } }
+    storage.setItem(KEY + ':broken-index', JSON.stringify(idx));
+  } catch { /* ignore */ }
+}
+
 export function load(storage = globalThis.localStorage) {
   let raw = null;
   try { raw = storage.getItem(KEY); } catch { return emptyState(); }
@@ -178,7 +205,7 @@ export function load(storage = globalThis.localStorage) {
   try {
     return parse(raw);
   } catch {
-    try { storage.setItem(KEY + ':broken', raw); } catch { /* ignore */ }
+    keepBroken(raw, storage);
     return emptyState();
   }
 }

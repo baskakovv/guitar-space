@@ -25,6 +25,7 @@ export async function run(stage, step, app, ui) {
   let label = '', cur = null, locked = false, firstTry = true, correct = 0, resolveRound;
 
   function playRound(r) {
+    app.audio?.synth?.cancel?.(); // повторное «Ещё раз» не накладывает раунды
     const base = app.audio.ctx.currentTime + 0.15;
     muteFor(app, 150 + r.play.length * 1000 + 1400); // один общий таймер: повторное нажатие «Ещё раз» продлевает глушение
     r.play.forEach((st, i) => app.audio.synth.pluck(OPEN_STRINGS[st - 1].midi, base + i * 1.0, { dur: 1.2 }));

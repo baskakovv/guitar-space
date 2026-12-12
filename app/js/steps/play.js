@@ -118,6 +118,7 @@ export async function run(stage, step, app, ui) {
   async function runDemo(tempo, speak) {
     const prev = phase;
     demoing = true; phase = 'demo';
+    app.audio?.synth?.cancel?.(); // прежняя демонстрация (R/D нажали посреди неё) не должна звучать поверх новой
     // микрофон глухой, пока звучит демо и хвост последней струны
     muteFor(app, demoSequence(targets).length * (60000 / tempo) + 450 + 1200);
     const tasks = [view.demo({ tempo, pluck: (m, w) => app.audio.synth.pluck(m, w), ctx: app.audio.ctx })];

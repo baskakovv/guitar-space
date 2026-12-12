@@ -2,6 +2,7 @@
 import { h, registerScreen, showScreen } from './screens.js';
 import { unlockAudio } from '../audio/context.js';
 import { akkordiyLevel, nextLesson } from '../store/progress.js';
+import { installPersistOnGesture } from '../store/persist.js';
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
@@ -98,6 +99,7 @@ function homeScreen(el, params, app) {
 }
 
 export function registerHome() {
+  installPersistOnGesture(); // первое касание: просим постоянное хранилище (прогресс и записи не сотрёт Chrome)
   registerScreen('start', { mount: startScreen });
   registerScreen('home', { mount: homeScreen });
 }
