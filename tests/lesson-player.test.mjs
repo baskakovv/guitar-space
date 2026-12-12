@@ -205,3 +205,19 @@ test('inline: упавший шаг — left, прогресс цел', async ()
   assert.equal(res.left, true);
   assert.equal(snap(app), before);
 });
+
+test('«Аккордий настраивает уши»: «вжух» перед шагом с микрофоном, если фильтр не сошёлся; не перед «say» и не в наушниках', async () => {
+  const run = async (aec, types) => {
+    const app = makeApp(lesson(types));
+    const log = [];
+    app.content.common.tuneEars = line('Секунду!');
+    app.mic = { aecState: () => aec, isListening: false };
+    app.audio = { ctx: { currentTime: 0 }, synth: { whoosh: () => { log.push('whoosh'); aec.converged = true; return 0.01; } } };
+    const loadStep = (type) => ({ run: async () => { log.push(type); return { score: 1 }; } });
+    await playLesson('X1', { el: new FakeEl('div'), loadStep }, app);
+    return log;
+  };
+  assert.deepEqual(await run({ active: true, converged: false }, ['say', 'play', 'echo']), ['say', 'whoosh', 'play', 'echo'], 'один раз: после «вжуха» фильтр сошёлся');
+  assert.deepEqual(await run({ active: true, converged: true }, ['play']), ['play'], 'сошёлся — без «вжуха»');
+  assert.deepEqual(await run({ active: false, converged: false }, ['play']), ['play'], 'наушники/без микрофона — без «вжуха»');
+});

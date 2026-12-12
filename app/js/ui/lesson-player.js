@@ -27,10 +27,14 @@
 import { h, registerScreen, showScreen } from './screens.js';
 import { hotkeys } from './hotkeys.js';
 import { shortenMute } from '../steps/mic-util.js';
+import { tuneEars } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
+
+// шаги, где микрофон слушает игру ребёнка: перед таким шагом, если фильтр эха ещё не сошёлся, один раз звучит «вжух»
+const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song']);
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
 export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record'];
@@ -266,7 +270,7 @@ async function run(lessonId, opts, app, hooks) {
   // ---------- внешняя отмена (уход с экрана): showScreen сам остановит голос и уберёт Аккордия ----------
   signal?.addEventListener('abort', () => ctl?.trigger('exit'));
 
-  // ---------- основной цикл ----------
+    // ---------- основной цикл ----------
   let result = null;
   while (!ended) {
     if (signal?.aborted) { result = LEFT; break; }
@@ -289,6 +293,8 @@ async function run(lessonId, opts, app, hooks) {
     let ev = 'done';
     let crashed = false;
     try {
+      // «Аккордий настраивает уши»: no-op, если микрофон выключен, наушники или фильтр уже сошёлся (в т.ч. восстановлен)
+      if (EAR_STEPS.has(step.type) && !step.listenOnly) { try { await tuneEars(app, { say: (l) => ui.say(l) }); } catch { /* ignore */ } }
       const mod = await (opts.loadStep ?? loadStepModule)(step.type);
       const out = await Promise.race([
         mod.run(stage, step, app, ui).then((r) => ({ kind: 'done', r }), (e) => ({ kind: 'error', e })),
