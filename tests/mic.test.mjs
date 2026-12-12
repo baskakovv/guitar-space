@@ -335,6 +335,22 @@ test('aec: повторная «атака» той же высоты сразу
   assert.equal(s.ev.onset.length, 2);
 });
 
+test('aec: эха нет (наушники; приложение молчит) — та же струна дважды быстрее 250 мс: обе ноты', async () => {
+  const twice = (s, echoDb) => {
+    s.step({ res: quiet(), raw: quiet() }); s.step({ res: quiet(), raw: quiet() });
+    for (let i = 0; i < 3; i++) s.step({ res: sine(110, 0.1), raw: sine(110, 0.1), echoDb }); // первая нота
+    for (let i = 0; i < 2; i++) s.step({ res: sine(110, 0.04), raw: sine(110, 0.04), echoDb });
+    for (let i = 0; i < 3; i++) s.step({ res: sine(110.5, 0.3), raw: sine(110.5, 0.3), echoDb }); // снова через 150 мс
+    for (let i = 0; i < 8; i++) s.step({ res: quiet(), raw: quiet() });
+  };
+  const hp = setupAec({ headphones: true }); await hp.mic.start();
+  twice(hp, null);
+  assert.equal(hp.ev.onset.length, 2, `наушники: ${JSON.stringify(hp.ev.onset)}`);
+  const silent = setupAec(); await silent.mic.start();
+  twice(silent, null); // AEC включён, но оценка эха нулевая: приложение молчит
+  assert.equal(silent.ev.onset.length, 2, `без эха: ${JSON.stringify(silent.ev.onset)}`);
+});
+
 test('aec: атака без высоты — только с запасом ≥ 15 дБ', async () => {
   const s = setupAec(); await s.mic.start();
   s.step({ res: quiet() }); s.step({ res: quiet() });

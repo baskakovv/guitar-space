@@ -364,8 +364,10 @@ export function createMic(ctx, deps = {}) {
     if (m < (freq ? EMIT_PITCH_GATE_DB : EMIT_GATE_DB)) return;
     if (!freq && pd.appNote) return; // высота совпадала с нотой приложения — это она и была
     if (freq && (pd.plMargin ?? pd.margin) < G.pitch && isAppNote(freq)) return;
-    // та же высота сразу после принятой ноты: остаток снова вырос (пришло эхо приложения) — это та же нота
-    if (freq && lastEmit.freq && pd.t0 - lastEmit.t < DEDUPE_MS && Math.abs(1200 * Math.log2(freq / lastEmit.freq)) <= DEDUPE_CENTS) return;
+    // та же высота сразу после принятой ноты: остаток снова вырос (пришло эхо приложения) — это та же нота. Только
+    // когда эхо есть (запас конечен): в наушниках, на сыром запасном пути и в тишине приложения это ребёнок бьёт
+    // ту же струну быстро — каждая нота его
+    if (freq && Number.isFinite(pd.margin) && lastEmit.freq && pd.t0 - lastEmit.t < DEDUPE_MS && Math.abs(1200 * Math.log2(freq / lastEmit.freq)) <= DEDUPE_CENTS) return;
     if (freq) lastEmit = { t: pd.t0, freq };
     bus.emit('onset', { tMs: pd.t0, freq, rms: pd.rms });
   }
