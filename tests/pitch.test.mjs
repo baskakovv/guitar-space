@@ -59,18 +59,22 @@ test('одна атака', () => {
   assert.equal(series.filter((v, i) => d(v, i * 25)).length, 1);
 });
 
+// Базовый шум ~0.002 каждые 25 мс; пики 0.08 в произвольные моменты (не обязательно на сетке).
 function countOnsets(spikesAt) {
+  const events = [];
+  for (let t = 0; t <= 800; t += 25) events.push([t, 0.002]);
+  for (const t of spikesAt) events.push([t, 0.08]);
+  events.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   const d = createOnsetDetector();
   let n = 0;
-  for (let t = 0; t <= 800; t += 25) {
-    const v = spikesAt.includes(t) ? 0.08 : 0.002;
-    if (d(v, t)) n++;
-  }
+  for (const [t, v] of events) if (d(v, t)) n++;
   return n;
 }
 
 test('две атаки через 300 мс → 2', () => assert.equal(countOnsets([250, 550]), 2));
 test('две атаки через 80 мс → 1', () => assert.equal(countOnsets([250, 330]), 1));
+test('пауза 100 мс (< 120) → 1', () => assert.equal(countOnsets([250, 350]), 1));
+test('пауза ровно 120 мс → 2', () => assert.equal(countOnsets([250, 370]), 2));
 
 test('ровный гул не даёт серии атак', () => {
   const d = createOnsetDetector();
