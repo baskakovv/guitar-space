@@ -38,13 +38,8 @@ export async function run(stage, step, app, ui) {
   stage.append(host, ctlBar);
   const settingsNow = () => app.progress.get().settings;
   let phase = 'init'; // init | demo | together | solo | done
-  // «Нажми — объясню»: в фазах Вместе и Сам микрофон слушает, поэтому объяснение показываем БЕЗ голоса (текст и картинка остаются);
-  // откладывать до конца фазы не стали: ребёнок нажал, потому что хочет понять сейчас, а голос Аккордия попал бы в микрофон и засчитался как игра.
-  const openExplain = (item) => {
-    if (settingsNow().explainTaps === false) return Promise.resolve();
-    app.listening = phase === 'together' || phase === 'solo';
-    return explain(item, { app }).finally(() => { app.listening = false; });
-  };
+  // «Нажми — объясню»: голос звучит всегда; пока карточка открыта, микрофон глух, шаг стоит (см. ui.onExplain ниже)
+  const openExplain = (item) => (settingsNow().explainTaps === false ? Promise.resolve() : explain(item, { app }));
   const view = createExerciseView(host, {
     targets, count, finger, labels: 'numbers',
     legend: settingsNow().fingerLegend !== false,
@@ -169,7 +164,7 @@ export async function run(stage, step, app, ui) {
     }
   });
   const iv = setInterval(() => {
-    if (!ui.alive() || phase !== 'solo' || demoing) return;
+    if (!ui.alive() || phase !== 'solo' || demoing || app.explainPaused) return;
     if (logic.tick(performance.now()) === 'idle') { manual.show(); ui.idleHint(); }
   }, 1000);
   ui.onCancel(() => clearInterval(iv));
@@ -184,6 +179,20 @@ export async function run(stage, step, app, ui) {
 
   // ---------- Смотри ----------
   let togetherCur = null, togetherHits = 0, tToken = 0;
+  // Объяснение открыто: подсказка о бездействии и засчитывание стоят, круг «Вместе» останавливается;
+  // «Понятно» — отсчёт бездействия заново, ожидаемая струна на месте, круг «Вместе» идёт с начала.
+  let resumeRound = null;
+  ui.onExplain({
+    pause() {
+      logic.pause();
+      if (phase === 'together') { tToken++; againP = new Promise((r) => { resumeRound = r; }); }
+    },
+    resume() {
+      logic.resume(performance.now());
+      if (phase === 'solo') view.expect(logic.expected());
+      resumeRound?.(); resumeRound = null;
+    },
+  });
   if (first) {
     await ui.say(step.prompt, 'explain');
     if (!ui.alive()) return { score: null };

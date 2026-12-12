@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildTermMatcher, splitTerms, termLine, stepLine, fingerTerm } from '../app/js/core/terms.js';
+import { buildTermMatcher, splitTerms, termLine, stepLine, fingerTerm, termRegExp } from '../app/js/core/terms.js';
+import { createPlayLogic } from '../app/js/steps/play-logic.js';
+import { holdMute, releaseMute } from '../app/js/steps/mic-util.js';
+import { explain, closeExplain } from '../app/js/ui/explain.js';
+import { createAkkordiy } from '../app/js/ui/akkordiy.js';
 import { emptyState, parse } from '../app/js/store/progress.js';
 
 const read = p => JSON.parse(readFileSync(p, 'utf8'));
@@ -17,11 +21,10 @@ test('у каждого шага howTo есть explain: буквальный, �
       assert.ok(s.explain.length <= 140, `${s.id}: ${s.explain.length}`);
       assert.ok(!/\p{Extended_Pictographic}/u.test(s.explain), `${s.id}: эмодзи`);
       assert.ok(!/кочк/i.test(s.explain), `${s.id}: кочка`);
-      assert.ok(/ладон|рук|струн|палец|пальц/i.test(s.explain), `${s.id}: буквальное действие`);
+      assert.ok(/правой руки|правая рука/i.test(s.explain), `${s.id}: назвать руку`);
     }
   }
-  assert.match(common.howTo.p[1].explain, /правой руки/);
-  assert.equal(common.howTo.fingers[1].explain, 'Кончик пальца цепляет струну и тянет её к ладони. Потом отпускает.');
+  assert.equal(common.howTo.fingers[1].explain, 'Кончик пальца правой руки цепляет струну и тянет её к ладони. Потом отпускает.');
 });
 test('quiz finger-is-p: большой палец правой руки, лягушка только картинка', () => {
   const l = common.quiz.finger.is.p;
@@ -47,12 +50,26 @@ test('splitTerms: находит словоформы, регистр и ё/е �
   assert.deepEqual(splitTerms('Ёлка', m), [{ text: 'Ёлка' }]);
   assert.deepEqual(splitTerms('', m), []);
 });
-test('splitTerms на настоящем словарике: каждое слово словаря находится', () => {
+test('splitTerms на настоящем словарике: каждая форма находится, у основы с * — реальное склонённое слово', () => {
   const m = buildTermMatcher(terms);
-  for (const t of terms) {
-    const seg = splitTerms(`Тут ${t.forms[0]} есть.`, m);
-    assert.ok(seg.some(s => s.term), `${t.id}: форма «${t.forms[0]}» не найдена`);
+  const STEM = { 'верх*': 'верхний', 'нижн*': 'нижний' }; // основа «слово*» = любое слово, начинающееся с неё
+  const stems = terms.flatMap(t => t.forms).filter(f => f.endsWith('*'));
+  assert.deepEqual(stems.filter(f => !STEM[f]), [], 'для каждой основы с * нужен пример в STEM');
+  for (const t of terms) for (const f of t.forms) {
+    const word = f.endsWith('*') ? STEM[f] : f;
+    const seg = splitTerms(`Тут ${word} есть.`, m);
+    assert.ok(seg.some(s => s.term?.id === t.id), `${t.id}: форма «${word}» не найдена`);
   }
+  assert.ok(!terms.flatMap(t => t.forms).some(f => f.includes('*') && !f.endsWith('*')));
+  assert.ok(termRegExp(['верх*']).test('Верхний лад'));
+  assert.ok(!termRegExp(['верх*']).test('Переверх'));
+});
+test('splitTerms: подчёркивается только первое вхождение каждого термина в реплике', () => {
+  const m = buildTermMatcher([{ id: 'struna', forms: ['струна', 'струну'] }, { id: 'lad', forms: ['лад'] }]);
+  const seg = splitTerms('Струна, лад и снова струну.', m);
+  assert.deepEqual(seg.filter(s => s.term).map(s => s.text), ['Струна', 'лад']);
+  assert.equal(seg.map(s => s.text).join(''), 'Струна, лад и снова струну.');
+  assert.equal(splitTerms('Струна, струну.', m, { once: false }).filter(s => s.term).length, 2);
 });
 
 test('голосовые строки: терм T-<id> (tts если есть), шаг howTo <id>-explain, палец — готовая «is»-строка', () => {
@@ -73,4 +90,102 @@ test('settings.explainTaps: по умолчанию true, булево сохр�
   assert.equal(mk(false), false);
   assert.equal(mk(true), true);
   assert.equal(mk('нет'), true);
+});
+
+// ---------- пауза шага на время объяснения ----------
+test('play-logic: пока открыта карточка — ни подсказки о бездействии, ни засчитывания; после — сброс', () => {
+  const lg = createPlayLogic({ targets: [1, 2], count: 1, idleMs: 1000, startMs: 0 });
+  lg.pause();
+  assert.equal(lg.tick(50000), null, 'нет idle на паузе');
+  assert.equal(lg.feed({ string: 1, tMs: 100 }).kind, 'ignored', 'нет засчитывания на паузе');
+  assert.equal(lg.done(), 0); assert.equal(lg.expected(), 1);
+  lg.resume(60000);
+  assert.equal(lg.tick(60500), null, 'отсчёт бездействия начат заново');
+  assert.equal(lg.tick(61500), 'idle');
+  assert.equal(lg.feed({ string: 1, tMs: 61600 }).kind, 'hit');
+});
+test('mic-util: holdMute держит микрофон глухим, releaseMute размыкает после хвоста', async () => {
+  const app = { mic: { muted: false, mute() { this.muted = true; }, unmute() { this.muted = false; } } };
+  holdMute(app);
+  assert.equal(app.mic.muted, true);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(app.mic.muted, true);
+  releaseMute(app, 40);
+  assert.equal(app.mic.muted, true, 'хвост голоса ещё идёт');
+  await new Promise(r => setTimeout(r, 90));
+  assert.equal(app.mic.muted, false);
+});
+
+// ---------- подделка DOM ----------
+function fakeDom() {
+  const docL = {};
+  const mk = tag => {
+    const cl = new Set();
+    const e = { tag, children: [], dataset: {}, attrs: {}, listeners: {}, className: '', textContent: '', parent: null, style: { setProperty() {} },
+      classList: { add: c => cl.add(c), remove: c => cl.delete(c), toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: c => cl.has(c) },
+      append(...k) { for (const x of k) { if (typeof x === 'object') x.parent = e; e.children.push(x); } },
+      replaceChildren(...k) { e.children = []; e.append(...k); },
+      remove() { if (e.parent) e.parent.children = e.parent.children.filter(c => c !== e); e.parent = null; removed.push(e); },
+      setAttribute(k, v) { e.attrs[k] = v; }, getAttribute: k => e.attrs[k],
+      addEventListener(t, f) { (e.listeners[t] ??= []).push(f); },
+      focus() { globalThis.document.activeElement = e; }, querySelector: () => null };
+    Object.defineProperty(e, 'onclick', { set(f) { (e.listeners.click ??= []).push(f); } });
+    return e;
+  };
+  const removed = [];
+  const body = mk('body');
+  globalThis.document = { createElement: mk, createTextNode: text => ({ text, textContent: text }), body, activeElement: null,
+    addEventListener(t, f) { (docL[t] ??= []).push(f); }, removeEventListener(t, f) { docL[t] = (docL[t] ?? []).filter(x => x !== f); } };
+  return { mk, body, docL, removed, click: e => (e.listeners.click ?? []).forEach(f => f({ target: e, stopPropagation() {} })) };
+}
+const find = (e, cls) => { if (e.className?.split?.(' ').includes(cls)) return e; for (const c of e.children ?? []) { const r = typeof c === 'object' && find(c, cls); if (r) return r; } return null; };
+
+test('explain.js: открытие глушит микрофон, ставит шаг на паузу, останавливает речь и озвучивает; фон не закрывает; «Понятно» и Esc закрывают', async () => {
+  const dom = fakeDom();
+  const log = [];
+  const app = { mic: { muted: false, mute() { this.muted = true; log.push('mute'); }, unmute() { this.muted = false; } },
+    voice: { stop: () => log.push('stop'), say: l => { log.push(`say:${l.id}`); return Promise.resolve(); } },
+    akkordiy: { pose() {}, clear: () => log.push('clear') },
+    explainHooks: { pause: () => log.push('pause'), resume: () => log.push('resume') } };
+  const trigger = dom.mk('button'); globalThis.document.activeElement = trigger;
+  const done = explain({ id: 'grif', short: 'Гриф', explain: 'Гриф — ручка.' }, { app });
+  assert.equal(app.explainPaused, true);
+  assert.equal(app.mic.muted, true);
+  assert.deepEqual(log.slice(0, 4), ['mute', 'pause', 'stop', 'say:T-grif']);
+  const back = dom.body.children.at(-1);
+  assert.equal(find(back, 'xp-card').attrs['aria-modal'], 'true');
+  dom.click(back); // тап по фону — не закрывает
+  assert.equal(app.explainPaused, true);
+  assert.ok(dom.body.children.includes(back));
+  dom.docL.keydown.forEach(f => f({ key: 'Escape' }));
+  await done;
+  assert.equal(app.explainPaused, false);
+  assert.ok(!dom.body.children.includes(back));
+  assert.equal(log.at(-1), 'resume');
+  assert.equal(globalThis.document.activeElement, trigger, 'фокус вернулся на то, что нажали');
+  assert.equal(app.mic.muted, true, 'хвост голоса ещё глушится');
+  // повторное объяснение закрывает прежнее и снова говорит
+  const d2 = explain({ id: 'lad', short: 'Лад', explain: 'Лад.' }, { app });
+  dom.click(find(dom.body.children.at(-1), 'xp-ok'));
+  await d2;
+  assert.equal(app.explainPaused, false);
+  closeExplain(); delete globalThis.document;
+});
+
+test('akkordiy: в реплике подчёркнуто только первое вхождение термина, спан нажимается', async () => {
+  const dom = fakeDom();
+  globalThis.Image = class {};
+  const el = dom.mk('div');
+  const asked = [];
+  const matcher = buildTermMatcher([{ id: 'struna', forms: ['струна', 'струну'] }]);
+  const akk = createAkkordiy(el, { say: () => Promise.resolve() }, { matcher, onTerm: t => asked.push(t.id), termsOn: () => true });
+  const p = akk.say({ id: 'x', text: 'Тронь струну. Ещё струну.' });
+  const text = find(el, 'bubble-text');
+  const spans = text.children.filter(c => c.className?.includes('term'));
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0].textContent, 'струну');
+  assert.equal(spans[0].attrs.role, 'button');
+  dom.click(spans[0]);
+  assert.deepEqual(asked, ['struna']);
+  akk.clear(); await p; delete globalThis.document;
 });

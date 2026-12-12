@@ -152,7 +152,13 @@ async function run(lessonId, opts, app) {
       info: { index: idx, count: n, from: fromStep, stars: () => starsFromScores(scores) },
       showDadTip(text) { dadTip = text; dadBtn.hidden = false; },
       onCancel: (fn) => c.onCancel(fn),
-      later(ms, fn) { const t = setTimeout(() => { if (alive()) fn(); }, ms); c.onCancel(() => clearTimeout(t)); return t; },
+      /** Отложенный вызов. Пока открыто объяснение («нажми — объясню»), сработавший вызов ждёт «Понятно» и выполняется после него. */
+      later(ms, fn) {
+        const run = () => { if (!alive()) return; if (app.explainPaused) { app.explainHold?.then(run); return; } fn(); };
+        const t = setTimeout(run, ms); c.onCancel(() => clearTimeout(t)); return t;
+      },
+      /** Шаг сообщает, как встать на паузу на время объяснения и как продолжить: {pause(), resume()}. Микрофон и засчитывание общие. */
+      onExplain(hooks) { app.explainHooks = hooks; c.onCancel(() => { if (app.explainHooks === hooks) app.explainHooks = null; }); },
       pose(p) { if (alive()) akk.pose(p); },
       /** Аккордий говорит; в `?silent=1` не ждём озвучку дольше секунды. */
       async say(line, pose) {
@@ -196,8 +202,7 @@ async function run(lessonId, opts, app) {
     stageBox.append(stage);
     const c = ctl = makeCtl();
     const ui = makeUi(c, stage, i);
-    app.listening = ['tune', 'ear', 'echo', 'pulse'].includes(step.type); // микрофон слушает: объяснения без голоса (play ставит флаг по фазам)
-    c.onCancel(() => { closeExplain(); app.listening = false; });
+    c.onCancel(() => { closeExplain(); app.explainHooks = null; });
     scores[i] = undefined; // «Ещё раз» и «Назад» переоценивают шаг заново
     let ev = 'done';
     let crashed = false;

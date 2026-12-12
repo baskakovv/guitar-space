@@ -96,6 +96,11 @@ export async function run(stage, step, app, ui) {
       const finish = () => { clearTimeout(timer); clearTimeout(grace); clearTimeout(idleT); pending = null; resolve(ons); };
       const arm = () => { idleT = setTimeout(() => { manual.show(); ui.idleHint(); }, 14000); };
       arm();
+      // объяснение открыто: все таймеры окна стоят; «Понятно» — собранное сбрасываем и ждём повтор заново
+      ui.onExplain({
+        pause() { clearTimeout(timer); clearTimeout(grace); clearTimeout(idleT); },
+        resume() { if (!pending) return; ons.length = 0; you.el.querySelectorAll?.('.you-dot').forEach((d) => d.remove()); arm(); },
+      });
       ui.onCancel(() => { clearTimeout(timer); clearTimeout(grace); clearTimeout(idleT); });
       pending = {
         finish,

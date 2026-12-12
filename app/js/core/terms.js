@@ -4,26 +4,46 @@ const norm = (s) => s.toLowerCase().replaceAll('ё', 'е');
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const L = '[\\p{L}\\p{N}]';
 
-/** buildTermMatcher(terms) → {re, byForm}. Формы любого регистра, е и ё не различаются, длинные формы раньше коротких. */
-export function buildTermMatcher(terms) {
-  const byForm = new Map();
-  for (const t of terms) for (const f of t.forms ?? []) byForm.set(norm(f).replace(/\s+/g, ' '), t);
-  const forms = [...byForm.keys()].sort((a, b) => b.length - a.length);
-  if (!forms.length) return { re: null, byForm };
-  const alt = forms.map((f) => esc(f).replaceAll('е', '[её]').replace(/ /g, '\\s+')).join('|');
-  return { re: new RegExp(`(?<!${L})(?:${alt})(?!${L})`, 'giu'), byForm };
+/** Шаблон одной формы: «слово*» — любое слово, начинающееся с основы; е и ё не различаются; пробел = любые пробелы. */
+export function formPattern(form) {
+  const stem = form.endsWith('*');
+  const base = norm(stem ? form.slice(0, -1) : form).replace(/\s+/g, ' ');
+  return esc(base).replaceAll('е', '[её]').replace(/ /g, '\\s+') + (stem ? `${L}*` : '');
+}
+/**
+ * termRegExp(forms) — ЕДИНЫЙ поиск терминов для приложения и для теста «объяснено до использования»
+ * (tests/terms.test.mjs). Целые слова, регистр не важен, длинные формы раньше коротких, «основа*» = любое окончание.
+ */
+export function termRegExp(forms, flags = 'iu', { exact = false } = {}) {
+  const sorted = [...forms].sort((a, b) => b.length - a.length);
+  const alt = sorted.map(formPattern).join('|');
+  return new RegExp(exact ? `^(?:${alt})$` : `(?<!${L})(?:${alt})(?!${L})`, flags);
 }
 
-/** splitTerms(text, matcher) → [{text, term?}]: куски исходного текста, термины помечены. */
-export function splitTerms(text, matcher) {
+/** buildTermMatcher(terms) → {re, entries}: общая регулярка по всем формам и точная проверка «чей это термин». */
+export function buildTermMatcher(terms) {
+  const all = terms.flatMap((t) => (t.forms ?? []).map((f) => [f, t]));
+  if (!all.length) return { re: null, entries: [] };
+  return {
+    re: termRegExp(all.map(([f]) => f), 'giu'),
+    entries: terms.filter((t) => t.forms?.length).map((t) => ({ term: t, re: termRegExp(t.forms, 'iu', { exact: true }) })),
+  };
+}
+
+/**
+ * splitTerms(text, matcher, {once=true}) → [{text, term?}]: куски исходного текста, термины помечены.
+ * once: подчёркивается только первое вхождение каждого термина в реплике.
+ */
+export function splitTerms(text, matcher, { once = true } = {}) {
   if (!text) return [];
   if (!matcher?.re) return [{ text }];
-  const out = [];
+  const out = [], seen = new Set();
   let last = 0;
   matcher.re.lastIndex = 0;
   for (const m of text.matchAll(matcher.re)) {
-    const term = matcher.byForm.get(norm(m[0]).replace(/\s+/g, ' '));
-    if (!term) continue;
+    const term = matcher.entries.find((e) => e.re.test(m[0]))?.term;
+    if (!term || (once && seen.has(term.id))) continue;
+    seen.add(term.id);
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
     out.push({ text: m[0], term });
     last = m.index + m[0].length;

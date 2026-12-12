@@ -42,8 +42,7 @@
 .gr-str-t small { font-size: 22px; opacity: .85; }
 .gr-str-l { font-size: 52px; font-weight: 900; color: var(--c); text-shadow: 0 0 2px #000, 0 0 2px #000; flex: none; width: 56px; text-align: center; }
 .gr-note-ru { font-size: clamp(22px, 2.4vw, 38px); max-width: 100%; white-space: nowrap; }
-.gr-note-en { max-width: 100%; }
-.gr-note-en { font-size: 40px; opacity: .85; }
+.gr-note-en { font-size: 40px; opacity: .85; max-width: 100%; }
 .gr-notes { max-height: none; margin-left: var(--akk-gap); margin-right: 16px; width: auto; }
 .gr-caption { flex: none; margin-left: var(--akk-gap); margin-right: 16px; min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 28px; font-weight: 800; background: rgba(10, 16, 48, .85); border: 2px solid var(--edge); border-radius: 28px; padding: 6px 20px; }
 .gr-caption.pop { animation: pop .3s ease-out; }

@@ -16,7 +16,7 @@ export const micOk = (app) => app.mic.state === 'ok' || (app.dev && app.mic.stat
 
 /** Подписка на события микрофона с автоотпиской при отмене шага. */
 export function listen(app, ui, type, fn) {
-  const off = app.mic.on(type, (ev) => { if (ui.alive()) fn(ev); });
+  const off = app.mic.on(type, (ev) => { if (ui.alive() && !app.explainPaused) fn(ev); }); // пока открыто объяснение, ничего не засчитываем
   ui.onCancel(off);
   return off;
 }
@@ -36,6 +36,20 @@ export function muteFor(app, ms) {
   st.until = until;
   clearTimeout(st.timer);
   st.timer = setTimeout(() => { st.until = 0; app.mic.unmute?.(); }, ms);
+}
+
+/** Объяснение открыто: микрофон глух, пока карточка на экране (никакие таймеры его не размыкают). */
+export function holdMute(app) {
+  const st = (app.muteState ??= { until: 0, timer: 0 });
+  clearTimeout(st.timer);
+  st.until = Infinity;
+  app.mic.mute?.();
+}
+/** Карточку закрыли: микрофон размыкается после хвоста голоса. */
+export function releaseMute(app, tailMs = 900) {
+  const st = (app.muteState ??= { until: 0, timer: 0 });
+  st.until = 0;
+  muteFor(app, tailMs);
 }
 
 /** Поправка на задержку микрофона (папина настройка): время события минус latencyMs. */

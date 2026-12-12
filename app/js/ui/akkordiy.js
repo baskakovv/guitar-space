@@ -46,9 +46,12 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
     const my = ++sayToken;
     clearTimeout(hideTimer);
     const segs = matcher && onTerm && termsOn() ? splitTerms(l.text, matcher) : null;
-    if (segs?.some((s) => s.term)) {
+    const hasTerms = Boolean(segs?.some((s) => s.term));
+    if (hasTerms) {
+      const tap = (term) => (ev) => { ev.stopPropagation?.(); onTerm(term); };
       text.replaceChildren(...segs.map((s) => (s.term
-        ? h('span', { class: 'term', role: 'button', tabindex: '0', onclick: (ev) => { ev.stopPropagation(); onTerm(s.term); } }, s.text)
+        ? h('span', { class: 'term', role: 'button', tabindex: '0', text: s.text, onclick: tap(s.term),
+          onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault?.(); tap(s.term)(ev); } } })
         : document.createTextNode(s.text))));
     } else text.textContent = l.text;
     bubble.hidden = false;
@@ -59,7 +62,9 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
     if (my !== sayToken) return;
     // Текст остаётся ещё подольше: ребёнок читает по слогам.
     const wide = document.body?.dataset?.layout === 'wide'; // облачко-тост над сценой не должно висеть долго
-    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, wide ? 1800 : Math.max(8000, l.text.length * 180));
+    // реплика с подчёркнутыми словами висит не меньше 6 с: ребёнок читает по слогам и должен успеть нажать
+    const hold = wide ? 1800 : Math.max(8000, l.text.length * 180);
+    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, hasTerms ? Math.max(6000, hold) : hold);
   }
 
   return {

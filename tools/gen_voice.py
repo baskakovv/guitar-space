@@ -44,7 +44,13 @@ def collect_lines(content_dir):
     common = os.path.join(content_dir, 'common.json')
     if os.path.exists(common):
         with open(common, encoding='utf-8') as f:
-            _walk(json.load(f), out)
+            data = json.load(f)
+        _walk(data, out)
+        # длинные объяснения шагов карточки: у шага есть id и text (короткая реплика), а explain отдельное поле; id как у stepLine в JS
+        for group in (data.get('howTo') or {}).values():
+            for step in group if isinstance(group, list) else []:
+                if isinstance(step.get('id'), str) and isinstance(step.get('explain'), str):
+                    out.append({'id': step['id'] + '-explain', 'text': step['explain']})
     return out
 
 

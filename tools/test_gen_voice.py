@@ -21,6 +21,33 @@ class GenVoiceTests(unittest.TestCase):
             self.assertEqual(lines[1]['tts'], 'Смо-три')
             self.assertNotIn('tts', lines[0])
 
+    def test_collect_terms_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            terms = [{'id': 'grif', 'word': 'гриф', 'explain': 'Гриф — ручка.'},
+                     {'id': 'lad', 'word': 'лад', 'explain': 'Лад — порожек.', 'tts': 'Лад — по-рожек.'}]
+            json.dump(terms, open(os.path.join(d, 'terms.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            lines = g.collect_lines(d)
+            self.assertEqual([l['id'] for l in lines], ['T-grif', 'T-lad'])
+            self.assertEqual(lines[0]['text'], 'Гриф — ручка.')
+            self.assertNotIn('tts', lines[0])
+            self.assertEqual(g.spoken(lines[1]), 'Лад — по-рожек.')
+
+    def test_collect_howto_explain(self):
+        with tempfile.TemporaryDirectory() as d:
+            common = {'howTo': {'p': [{'id': 'C-howTo-p-1', 'text': 'Короткая', 'explain': 'Длинное объяснение.'}]}}
+            json.dump(common, open(os.path.join(d, 'common.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            lines = g.collect_lines(d)
+            self.assertEqual(sorted(l['id'] for l in lines), ['C-howTo-p-1', 'C-howTo-p-1-explain'])
+            ex = [l for l in lines if l['id'].endswith('-explain')][0]
+            self.assertEqual(ex['text'], 'Длинное объяснение.')
+
+    def test_real_content_has_all_explains(self):
+        lines = {l['id']: l for l in g.collect_lines(g.CONTENT)}
+        for grp in ('p', 'fingers'):
+            for n in (1, 2, 3):
+                self.assertIn('C-howTo-%s-%d-explain' % (grp, n), lines)
+        self.assertTrue(any(i.startswith('T-') for i in lines))
+
     def test_plan_jobs(self):
         with tempfile.TemporaryDirectory() as d:
             a = {'id': 'a', 'text': 'Один'}

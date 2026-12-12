@@ -21,6 +21,7 @@ import { buildTermMatcher } from './core/terms.js';
 const params = new URLSearchParams(location.search);
 const dev = params.has('dev') && params.get('dev') !== '0';
 const silent = params.get('silent') === '1';
+globalThis.__akkSlowDemo = dev && params.get('slowDemo') === '1'; // только для проверок, вне dev не работает
 
 async function getJson(url) {
   const r = await fetch(url);

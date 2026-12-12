@@ -156,7 +156,7 @@
 
 /* ---------- легенда пальцев (Task 9c) ---------- */
 .fl { display: flex; flex-direction: column; gap: 4px; }
-.fl-row { display: flex; gap: 8px; flex-wrap: nowrap; }
+.fl-row { display: flex; gap: 6px 8px; flex-wrap: wrap; min-width: 0; flex: 1 1 0; } /* тесно — пальцы переносятся, а не обрезаются */
 .fl-chip { --c: #fff; display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 3px; min-height: 38px; border-radius: 22px; background: rgba(10, 16, 48, .85); border: 2px solid var(--c); color: #fff; font-family: inherit; font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer; transition: opacity .2s, transform .2s; }
 .fl-badge { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #0b1030; font-size: 22px; font-weight: 900; border-radius: 50%; }
 .fl-square .fl-badge { border-radius: 9px; }
