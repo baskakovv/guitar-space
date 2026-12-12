@@ -217,3 +217,14 @@ test("дорожка: режим по умолчанию 'fingers', всегда
   }
   assert.equal(typeof createLane, 'function');
 });
+test('show.tab: finger проверяется', () => {
+  const t = finger => validateLesson(lesson({ kind: 'tab', song: 'pozyvnye', level: 'green', finger }));
+  assert.deepEqual(t({ 3: 'p', 1: 'im' }), []);
+  assert.ok(t({ 3: 'x' }).length > 0);
+  assert.ok(t('zz').length > 0);
+});
+test('палец аккорда стоит над верхней нотой', () => {
+  const ch = { sf: ['3-0', '1-0'] };
+  assert.equal(noteChips(ch, 1, 'i').right, 'i');
+  assert.equal(noteChips(ch, 0, 'i').right, null);
+});

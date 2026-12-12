@@ -274,3 +274,20 @@ test('dropLeaks: окно утечки равно WINDOW_MS (170 мс рано �
   assert.equal(dropLeaks(on, leaks, [{ tSec: 1.17, midis: [60] }]).length, 1);
   assert.equal(dropLeaks([{ tMs: 1000 + 185, freq: midiToFreq(60) }], leaks, [{ tSec: 5, midis: [40] }]).length, 1);
 });
+
+test('dropLeaks: утечка в 165 мс от звука приложения отбрасывается (различает 180 и 150)', () => {
+  const leaks = [{ tSec: 1, midi: 60 }];
+  assert.equal(dropLeaks([{ tMs: 1165, freq: midiToFreq(60) }], leaks, [{ tSec: 5, midis: [40] }]).length, 0);
+  assert.equal(dropLeaks([{ tMs: 1185, freq: midiToFreq(60) }], leaks, [{ tSec: 5, midis: [40] }]).length, 1);
+});
+test('settings.orchestraSolo: по умолчанию false, true переживает normalize, мусор → false', () => {
+  assert.equal(emptyState().settings.orchestraSolo, false);
+  const mk = v => parse(JSON.stringify({ ...emptyState(), settings: { orchestraSolo: v } })).settings.orchestraSolo;
+  assert.equal(mk(true), true);
+  assert.equal(mk('yes'), false);
+  assert.equal(mk(false), false);
+});
+test('defaultFinger песни и карта пальцев дорожки — одна функция', async () => {
+  const g = await import('../app/js/ui/visuals/geometry.js');
+  assert.equal(defaultFinger, g.defaultFingerMap);
+});

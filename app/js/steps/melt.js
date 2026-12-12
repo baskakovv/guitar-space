@@ -153,7 +153,7 @@ export async function run(stage, step, app, ui) {
 
   // ---------- ёлка оттаяла ----------
   glow.style.opacity = '1';
-  const fade = ui.crossfadeBg(THAWED_BG, 2400); // если файла нет, остаются огоньки, свечение и искры поверх нарисованной ёлки
+  const fade = ui.crossfadeBg(THAWED_BG, 2500, { keep: true }); // если файла нет, остаются огоньки, свечение и искры поверх нарисованной ёлки
   const cx = (TREE_BOX.x0 + TREE_BOX.x1) / 2, cy = (TREE_BOX.y0 + TREE_BOX.y1) / 2;
   treeLightPoints().forEach((pt, i) => {
     const colors = ['#ff4d4d', '#ffd60a', '#4cc9f0', '#ff9f1c', '#9b5de5', '#3ddc84'];
@@ -168,6 +168,13 @@ export async function run(stage, step, app, ui) {
   iceDrops(8);
   app.audio.synth.chime('star');
   ui.pose('celebrate');
+  // на оттаявшей картинке свои огоньки и звезда: наши огоньки и свечение к концу смены гаснут и убираются, чтобы не лежали вторым слоем
+  fade.then((ok) => {
+    if (!ok || !ui.alive()) return;
+    glow.style.transition = 'opacity .9s'; glow.style.opacity = '0';
+    placed.forEach((p) => { if (p.el.classList?.contains('mt-light')) { p.el.style.animation = 'none'; p.el.style.transition = 'opacity .9s'; p.el.style.opacity = '0'; } });
+    ui.later(1000, () => placed.forEach((p) => { if (p.el.classList?.contains('mt-light')) p.el.remove(); }));
+  });
   await Promise.all([ui.say(pick(common.meltDone), 'celebrate'), fade]);
   const score = melt.score();
   await ui.setNext();

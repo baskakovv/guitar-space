@@ -74,6 +74,11 @@ function checkShow(show, err, sprites) {
       if (!['green', 'yellow', 'red'].includes(show.level)) err('show.tab: level должен быть green|yellow|red');
       if (show.bars !== undefined && !(Array.isArray(show.bars) && show.bars.length === 2 && show.bars.every(isInt) && show.bars[0] <= show.bars[1])) err('show.tab: bars [from,to]');
       if (show.labels !== undefined && !['fingers', 'fret', 'notes', 'animals'].includes(show.labels)) err('show.tab: labels должен быть fingers|fret|notes|animals');
+      if (show.finger !== undefined) {
+        const okF = v => typeof v === 'string' && ['p', 'i', 'm', 'a', 'im', 'ima'].includes(v);
+        const f = show.finger;
+        if (!(okF(f) || (f && typeof f === 'object' && !Array.isArray(f) && Object.entries(f).every(([k, v]) => /^[1-6]$/.test(k) && okF(v))))) err('show.tab: finger — p|i|m|a|im|ima или карта {струна: палец}');
+      }
       break;
     case 'exercise':
       if (!stringList(show.targets)) err('show.exercise: targets — номера струн 1–6');

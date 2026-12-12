@@ -81,7 +81,7 @@ export function renderShow(el, show, app, opts = {}) {
         Promise.all([safeImport('./visuals/lane.js'), app.content.song(show.song)]).then(([m, song]) => {
           if (dead || !m?.createLane) return;
           const tl = timeline(song, show.level, { bars: show.bars });
-          const lane = m.createLane(holder, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: 0, labels: show.labels ?? 'fingers', fingers: show.finger });
+          const lane = m.createLane(holder, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: 0, labels: show.labels ?? 'fingers', finger: show.finger });
           lane.update?.(0);
           adopt(lane);
         }).catch((e) => console.warn('Табы не показались', e));

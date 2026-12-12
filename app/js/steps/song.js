@@ -329,7 +329,7 @@ export async function run(stage, step, app, ui) {
       setRunning(false);
       if (out.aborted) { action = await afterAbort(); continue; }
       if (!solo) { // тренировка: метки на дорожке есть, итога нет
-        const c = await Promise.race([(ui.say(common.song.nowSolo), showTogetherDone()), finished]);
+        const c = await Promise.race([(ui.say(settingsNow().orchestraSolo ? common.song.nowSoloBand : common.song.nowSolo), showTogetherDone()), finished]);
         if (c === 'solo') { setTogether(false); action = 'play'; } else if (c === 'again') action = 'play'; else if (c === 'stop' || !ui.alive()) break; else action = 'finish';
         continue;
       }

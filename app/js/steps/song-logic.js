@@ -3,7 +3,7 @@ import { WINDOW_MS } from '../core/judge.js';
 import { judgeExpected } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
-import { fingerFor, fingerForString } from '../ui/visuals/geometry.js';
+import { fingerFor, defaultFingerMap } from '../ui/visuals/geometry.js';
 
 // ---------- рано / вовремя / поздно ----------
 /** Ошибка errMs = момент атаки − момент ноты (минус — рано). Окно то же, что у judgeSong; «вовремя» — внутри трети окна. */
@@ -82,11 +82,7 @@ export function bestRecord(prev, { accuracy, tempo }) {
 // ---------- пальцы и подписи ----------
 const stringOf = (e) => parseSF(e.sf[0]).string;
 /** Карта пальцев по струнам. Только открытые «в/н» (1-я и 3-я) → {3:'p', 1:'im'}; иначе по струне, как в R3. */
-export function defaultFinger(events) {
-  const strs = [...new Set(events.map(stringOf))];
-  if (strs.every(s => s === 1 || s === 3)) return { 3: 'p', 1: 'im' };
-  return Object.fromEntries(strs.map(s => [s, fingerForString(s)]));
-}
+export const defaultFinger = defaultFingerMap; // одна карта пальцев для песни и для дорожки (geometry.js)
 /** Подписи кружков дорожки у песен: номер лада с пальцами (стандарт табулатуры + подсказки поверх). */
 export const SONG_LABELS = 'fingers';
 /** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */

@@ -71,12 +71,14 @@ const LEFT = { stars: null, left: true, planetId: null, level: null };
  * `dev:true` — тестовая фикстура: после выхода из прогресса убираются done/current/xp/days этого урока.
  */
 export async function playLesson(lessonId, opts, app) {
+  const hooks = {};
   const snap = opts.dev ? app.progress.get() : null;
   try {
-    return await run(lessonId, opts, app);
+    return await run(lessonId, opts, app, hooks);
   } finally {
+    hooks.stop?.(); // слушатели верха снимаем при любом выходе, и при ошибке тоже
     if (document.body?.dataset) delete document.body.dataset.layout;
-    document.body?.style?.removeProperty('--lp-nav-w');
+    document.body?.style?.removeProperty('--lp-nav-w'); document.body?.style?.removeProperty('--lp-nav-bottom');
     if (snap) {
       app.progress.update((s) => {
         const done = { ...s.done };
@@ -87,7 +89,7 @@ export async function playLesson(lessonId, opts, app) {
   }
 }
 
-async function run(lessonId, opts, app) {
+async function run(lessonId, opts, app, hooks) {
   const { el, signal } = opts;
   const lesson = await app.content.lesson(opts.file ?? lessonId);
   const steps = lesson.steps;
@@ -140,6 +142,7 @@ async function run(lessonId, opts, app) {
   }
 
   const fromStep = state.i;
+  let keptBg = null; // оттаявший фон: живёт до конца урока, в другой урок не переходит
   // Реплика Аккордия в широкой раскладке стоит между группами кнопок вверху: узнаём, сколько места они занимают с краёв
   function measureNav() {
     if (!document.body?.style?.setProperty || !homeBtn.getBoundingClientRect) return;
@@ -174,12 +177,13 @@ async function run(lessonId, opts, app) {
     navObs = new ResizeObserver(() => measureNav());
     for (const b of [homeBtn, backBtn, againBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
   }
-  const stopNavWatch = () => { globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
+  hooks.stop = () => stopNavWatch();
+  const stopNavWatch = () => { keptBg?.remove(); keptBg = null; globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
   function setLayout(mode) {
     const m = mode === 'wide' ? 'wide' : 'normal';
     el.dataset.layout = m;
     if (document.body?.dataset) document.body.dataset.layout = m;
-    globalThis.requestAnimationFrame?.(measureNav);
+    globalThis.requestAnimationFrame?.(() => { measureNav(); placeBubble(); });
   }
 
   function makeUi(c, stage, idx) {
@@ -202,7 +206,8 @@ async function run(lessonId, opts, app) {
       onExplain(hooks) { app.explainHooks = hooks; c.onCancel(() => { if (app.explainHooks === hooks) app.explainHooks = null; }); },
       pose(p) { if (alive()) akk.pose(p); },
       /** Плавно меняет фон экрана на другую картинку (оттаявшая планета). Резолвится true, если картинка загрузилась. */
-      crossfadeBg(url, ms = 2200) {
+      /** keep — фон остаётся до конца этого урока (следующие шаги не возвращают зимний). Резолвится, когда смена закончилась. */
+      crossfadeBg(url, ms = 2200, { keep = false } = {}) {
         if (!alive()) return Promise.resolve(false);
         return new Promise((resolve) => {
           const img = new Image();
@@ -210,10 +215,11 @@ async function run(lessonId, opts, app) {
             if (!alive()) return resolve(false);
             const layer = h('div', { class: 'lp-bg-fade' });
             layer.style.backgroundImage = `linear-gradient(180deg, rgba(5, 8, 30, .35), rgba(5, 8, 30, .15) 40%, rgba(5, 8, 30, .45)), url(${url})`;
+            if (keptBg) keptBg.remove();
             el.prepend(layer);
-            layer.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards', easing: 'ease-in-out' });
-            c.onCancel(() => layer.remove());
-            resolve(true);
+            const anim = layer.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards', easing: 'ease-in-out' });
+            if (keep) keptBg = layer; else c.onCancel(() => layer.remove());
+            if (anim?.finished) anim.finished.then(() => resolve(true), () => resolve(false)); else setTimeout(() => resolve(true), ms);
           };
           img.onerror = () => resolve(false);
           img.src = url;

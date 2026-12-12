@@ -123,5 +123,6 @@ export function leftFingerFor(fret, override = null) { return override ?? (fret 
 /** Что рисуется на ноте дорожки в режиме 'fingers': номер лада внутри кружка, правый палец сверху, левый слева (только с ладом). */
 export function noteChips(e, k, rightKey) {
   const fret = evFret(e.sf[k]);
-  return { text: String(fret), right: k === 0 ? rightKey : null, left: leftFingerFor(fret, e.leftFinger ?? null) };
+  const top = e.sf.reduce((bi, sf, j) => (parseInt(sf, 10) < parseInt(e.sf[bi], 10) ? j : bi), 0); // у аккорда палец пишем над верхней нотой: там свободно
+  return { text: String(fret), right: k === top ? rightKey : null, left: leftFingerFor(fret, e.leftFinger ?? null) };
 }

@@ -73,7 +73,7 @@ function lanePlayer(host, sl, playBtn, tl, labels) {
 const poz = await song('pozyvnye'), elo = await song('elochka');
 const tl1 = timeline(poz, 'green'), tl2 = timeline(elo, 'green');
 lanePlayer($('lane1'), $('l1slider'), $('l1play'), tl1, 'fret');
-const lane2 = lanePlayer($('lane2'), $('l2slider'), $('l2play'), tl2, 'vn');
+const lane2 = lanePlayer($('lane2'), $('l2slider'), $('l2play'), tl2, 'fingers');
 $('l1info').textContent = 'Позывные, green, метки: лад';
 // отметки для витрины
 const l2 = $('lane2');
