@@ -32,7 +32,7 @@ function drawFb() {
   fb?.destroy();
   fb = renderFretboard(fbHost, {
     frets: 5, labels: fbState.labels,
-    target: fbState.target ? { string: 6, finger: 'p' } : undefined, rest: fbState.target ? 5 : undefined,
+    target: fbState.target ? { string: 6, finger: 'p' } : undefined,
     marks: fbState.marks ? [{ sf: '2-1', finger: 1 }, { sf: '3-2', finger: 2 }] : [],
   });
 }
@@ -86,6 +86,8 @@ const EX = {
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
 };
+const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну' }, { icon: '⬇️', text: 'Толкни вниз' }, { icon: '🪨', text: 'Сядь на кочку' }]];
+const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне' }, { icon: '✋', text: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку' }]];
 let view = null, cur = null, done = 0, expected = null, mode = 'you';
 const exBtns = $('ex-btns');
 function seqString() { return cur.targets[done % cur.targets.length]; }
@@ -93,6 +95,7 @@ function open(key) {
   view?.destroy();
   cur = EX[key]; done = 0; expected = null;
   view = createExerciseView($('ex-host'), { targets: cur.targets, count: cur.count, finger: cur.finger, labels: 'numbers' });
+  view.setInstruction(...(cur.finger === 'p' ? CARD_P : CARD_I));
   window.__view = view;
   for (const b of $('ex-pick').children) b.classList.toggle('on', b.dataset.k === key);
 }
@@ -100,6 +103,8 @@ for (const k of Object.keys(EX)) { const b = btn($('ex-pick'), EX[k].title, () =
 btn(exBtns, '👀 Покажи (demo)', async () => { const a = await audio(); await view.demo({ tempo: 60, ...a }); });
 btn(exBtns, 'Вместе', () => { mode = 'together'; view.together(true); expected = seqString(); view.expect(expected); });
 btn(exBtns, 'Ты', () => { mode = 'you'; view.together(false); expected = seqString(); view.expect(expected); });
+btn(exBtns, 'Карточка: 🐸', () => view.setInstruction(...CARD_P));
+btn(exBtns, 'Карточка: 😴', () => view.setInstruction(...CARD_I));
 btn(exBtns, '↺ сначала', () => { done = 0; view.setProgress(0); expected = null; view.expect(null); });
 document.addEventListener('keydown', e => {
   const n = Number(e.key);

@@ -1,23 +1,31 @@
-// Пульт упражнения: порядок струн, счётчик-«топливо», гриф, анимация приёма.
+// Пульт упражнения: порядок струн, счётчик-«топливо», карточка «Что делать», гриф, дорожка, анимация приёма.
 import { OPEN_STRINGS, stringColor } from '../../core/notes.js';
-import { ANIMALS, STRING_NAMES, RIGHT_FINGERS, fingerForString } from './geometry.js';
+import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents } from './geometry.js';
 import { renderFretboard } from './fretboard.js';
+import { createLane } from './lane.js';
 import { createTechnique } from './technique.js';
 import { inkOn } from './svg.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const CAPTION = {
-  p: 'Лягушка прыгает на струну, толкает её вниз и садится на «кочку»',
-  i: 'Пальчик просыпается, дёргает струну к ладони и возвращается',
+export const DEFAULT_STEPS = {
+  p: [{ icon: '🐸', text: 'Большой палец на струну' }, { icon: '⬇️', text: 'Толкни вниз' }, { icon: '🪨', text: 'Сядь на кочку' }],
+  fingers: [{ icon: '😴', text: 'Пальчик спит на своей струне' }, { icon: '✋', text: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку' }],
 };
 
+/**
+ * createExerciseView(el, {targets, count, finger, labels}) →
+ *  {setProgress(done,total), expect(string|null), feedback(kind, string),
+ *   demo({tempo, pluck?, ctx?, rounds?}), together(on), setInstruction(text, steps), destroy()}
+ * demo(): играет целые круги targets, минимум 4 ноты (у одной струны — 4 щипка); rounds — явное число кругов.
+ * Звук только если даны и pluck, и ctx (без ctx звук не планируется).
+ */
 export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers' }) {
   const multi = targets.length > 1;
   const total = targets.length * count;
   const root = h('div', 'ex');
-  const sFinger = s => (finger.length === 1 ? finger : (finger.includes(fingerForString(s)) ? fingerForString(s) : finger[0]));
+  const sFinger = st => (finger.length === 1 ? finger : (finger.includes(fingerForString(st)) ? fingerForString(st) : finger[0]));
 
   // --- верх: порядок + счётчик
   const top = h('div', 'ex-top');
@@ -26,51 +34,102 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     const c = h('div', 'ex-chip');
     c.style.setProperty('--c', stringColor(st));
     c.style.setProperty('--ink', inkOn(stringColor(st)));
-    c.append(h('div', 'ex-chip-n', labels === 'animals' ? ANIMALS[st].emoji : st));
+    c.append(h('div', 'ex-chip-glow'), h('div', 'ex-chip-n', labels === 'animals' ? ANIMALS[st].emoji : st));
     order.append(c);
     if (i < targets.length - 1) order.append(h('div', 'ex-arrow', '→'));
     return c;
   });
   const round = h('div', 'ex-round');
+  const mode = h('div', 'ex-mode', '');
   order.append(round);
-
   const counter = h('div', 'ex-counter');
   const num = h('div', 'ex-num');
-  const mode = h('div', 'ex-mode', '');
   const fuel = h('div', 'ex-fuel');
   const fuelBar = h('div', 'ex-fuel-bar');
   const rocket = h('div', 'ex-rocket', '🚀');
   fuel.append(fuelBar, rocket);
-  counter.append(num, mode, fuel);
+  counter.append(num, fuel);
   top.append(order, counter);
 
-  // --- середина: гриф + анимация
+  // --- середина: слева гриф и дорожка, справа «Что делать» и приём
   const main = h('div', 'ex-main');
+  const left = h('div', 'ex-left');
   const fbHost = h('div', 'ex-fb');
+  const laneHost = h('div', 'ex-lane');
+  left.append(fbHost, laneHost);
+  const right = h('div', 'ex-right');
+  const card = h('div', 'ex-card');
+  const cardText = h('div', 'ex-card-text');
+  const stepsEl = h('div', 'ex-steps');
+  card.append(cardText, stepsEl);
   const techBox = h('div', 'ex-tech');
   const techHost = h('div', 'ex-tech-svg');
-  const cap = h('div', 'ex-cap', CAPTION[finger === 'p' ? 'p' : 'i']);
-  techBox.append(techHost, cap);
-  main.append(fbHost, techBox);
+  const legend = h('div', 'ex-legend');
+  techBox.append(techHost, legend);
+  right.append(card, techBox);
+  main.append(left, right);
   root.append(top, main);
   el.replaceChildren(root);
 
+  legend.append(...(finger === 'p' ? ['p'] : [...finger]).map(f => {
+    const r = RIGHT_FINGERS[f];
+    return h('span', 'ex-leg', `${r.emoji} ${r.letter} ${r.name}`);
+  }));
+
   const fb = renderFretboard(fbHost, { frets: 5, labels });
+  fbHost.append(mode);
   const tech = createTechnique(techHost, { finger });
+  const rows = [...new Set(targets)].sort((a, b) => a - b);
+  const laneLabels = labels === 'animals' ? 'animals' : labels === 'numbers' ? 'string' : 'notes';
+  const events = sequenceToEvents(targets, count);
+  const lane = createLane(laneHost, { events, beatsPerBar: multi ? targets.length : 4, countInBeats: 0, labels: laneLabels, compact: true, rows, totalBeats: total });
+
+  // --- карточка «Что делать»
+  let steps = [];
+  function setInstruction(text, st) {
+    steps = st ?? [];
+    cardText.textContent = text || 'Что делать';
+    stepsEl.replaceChildren(...steps.map((x, i) => {
+      const row = h('div', 'ex-step');
+      row.append(h('div', 'ex-step-n', i + 1), h('div', 'ex-step-icon', x.icon), h('div', 'ex-step-text', x.text));
+      return row;
+    }));
+  }
+  const defaultText = finger === 'p' ? 'Лягушка-большой' : 'Пальчики-пилоты';
+  setInstruction(defaultText, finger === 'p' ? DEFAULT_STEPS.p : DEFAULT_STEPS.fingers);
+  let activeStep = -1;
+  function stepProgress(t) {
+    const n = steps.length;
+    const idx = t == null || !n ? -1 : Math.min(n - 1, Math.floor(t * n));
+    if (idx === activeStep) return;
+    activeStep = idx;
+    [...stepsEl.children].forEach((c, i) => c.classList.toggle('on', i === idx));
+  }
+  const play = st => tech.play(st, { onProgress: stepProgress });
 
   // --- состояние
-  let done = 0, curIdx = -1, curString = null, together = false, expecting = null;
-  let demoToken = 0, loopTimer = 0, destroyed = false;
+  let done = 0, curIdx = -1, together = false, expecting = null;
+  let demoToken = 0, loopTimer = 0, destroyed = false, demoing = false, laneRaf = 0;
+  const timers = new Set();
+  const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (!destroyed) fn(); }, ms); timers.add(id); };
 
-  function chipFor(string) {
+  function chipIndex(string) {
     if (!multi) return 0;
     const guess = done % targets.length;
     return targets[guess] === string ? guess : Math.max(0, targets.indexOf(string));
   }
-  function highlight(string, idx = chipFor(string)) {
-    chips.forEach((c, i) => c.classList.toggle('on', string != null && i === idx));
-    curIdx = idx; curString = string;
-    if (string == null) { fb.setTarget(null); tech.idle(); return; }
+  function paintChips(idx) {
+    const pos = idx ?? -1;
+    chips.forEach((c, i) => {
+      c.classList.toggle('on', i === pos);
+      c.classList.toggle('done', multi && pos >= 0 && i < pos);
+      c.classList.toggle('next', multi && pos >= 0 && i === pos + 1);
+    });
+  }
+  function highlight(string, idx = chipIndex(string)) {
+    curIdx = idx;
+    paintChips(string == null ? null : idx);
+    if (string == null) { fb.setTarget(null); tech.idle(); stepProgress(null); return; }
     fb.setTarget({ string, finger: sFinger(string) });
   }
   function setMode(kind) {
@@ -78,28 +137,30 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     mode.textContent = { demo: 'Смотри 👀', together: 'Вместе 🤝', you: 'Твой ход 🎸' }[kind] ?? '';
   }
   function stopLoop() { clearInterval(loopTimer); loopTimer = 0; }
+  function markLane() { for (let i = 0; i < total; i++) lane.mark(i, i < done ? 'hit' : null); }
 
   function setProgress(d, t = total) {
     done = d;
     num.textContent = `${d} из ${t}`;
-    fuelBar.style.width = `${Math.max(0, Math.min(100, (d / t) * 100))}%`;
-    rocket.style.left = `${Math.max(0, Math.min(100, (d / t) * 100))}%`;
-    if (multi) round.textContent = `круг ${Math.min(Math.floor(d / targets.length) + 1, count)} из ${count}`;
-    else round.textContent = `${count} раз`;
-    chips.forEach(c => c.classList.toggle('done', multi && d > 0 && false));
+    const pct = Math.max(0, Math.min(100, (d / t) * 100));
+    fuelBar.style.width = `${pct}%`;
+    rocket.style.left = `${pct}%`;
+    round.textContent = multi ? `круг ${Math.min(Math.floor(d / targets.length) + 1, count)} из ${count}` : `${count} раз`;
+    if (!demoing) { markLane(); lane.update(Math.min(d, total - 1) + 0.01); }
     if (expecting != null) highlight(expecting);
   }
 
   function expect(string) {
-    demoToken++;
+    demoToken++; demoing = false; cancelAnimationFrame(laneRaf);
     stopLoop();
     expecting = string;
+    markLane(); lane.update(Math.min(done, total - 1) + 0.01);
     if (string == null) { highlight(null); setMode(null); return; }
     setMode(together ? 'together' : 'you');
     highlight(string);
     tech.setString(string);
-    tech.play(string);
-    if (!together) loopTimer = setInterval(() => { if (!destroyed) tech.play(string); }, 3200);
+    play(string);
+    if (!together) loopTimer = setInterval(() => { if (!destroyed) play(string); }, 3400);
   }
 
   function feedback(kind, string) {
@@ -108,21 +169,28 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     const c = chips[i];
     if (c) {
       c.classList.remove('hit', 'wrong'); void c.offsetWidth; c.classList.add(kind);
-      setTimeout(() => c.classList.remove('hit', 'wrong'), 800);
+      later(() => c.classList.remove('hit', 'wrong'), 800);
     }
+    if (kind === 'wrong' && !demoing && done < total) { lane.mark(done, 'wrong'); later(() => { if (!demoing) lane.mark(done, null); }, 700); }
   }
 
   async function demo({ tempo = 60, pluck, ctx, rounds } = {}) {
     const token = ++demoToken;
-    stopLoop();
+    stopLoop(); demoing = true;
     const R = rounds ?? Math.max(1, Math.ceil(4 / targets.length));
     const seq = [];
     for (let r = 0; r < R; r++) targets.forEach((st, i) => seq.push([st, i]));
     const dt = 60 / tempo;
     setMode('demo');
+    for (let i = 0; i < total; i++) lane.mark(i, null);
     const t0 = performance.now() + 450;
-    const base = (ctx?.currentTime ?? 0) + 0.45;
-    seq.forEach(([st], i) => pluck?.(OPEN_STRINGS[st - 1].midi, base + i * dt));
+    if (pluck && ctx) { const base = ctx.currentTime + 0.45; seq.forEach(([st], i) => pluck(OPEN_STRINGS[st - 1].midi, base + i * dt)); }
+    const tickLane = () => {
+      if (token !== demoToken || destroyed) return;
+      lane.update(Math.max(0, (performance.now() - t0) / (dt * 1000)));
+      laneRaf = requestAnimationFrame(tickLane);
+    };
+    laneRaf = requestAnimationFrame(tickLane);
     for (let i = 0; i < seq.length; i++) {
       const wait = t0 + i * dt * 1000 - performance.now();
       if (wait > 0) await sleep(wait);
@@ -130,19 +198,25 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       const [st, ci] = seq[i];
       highlight(st, ci);
       fb.pluck(st, 'demo');
-      tech.play(st);
+      play(st);
     }
     await sleep(Math.min(900, dt * 1000));
     if (token !== demoToken || destroyed) return;
+    cancelAnimationFrame(laneRaf); demoing = false;
     setMode(null);
+    markLane(); lane.update(Math.min(done, total - 1) + 0.01);
     if (expecting != null) expect(expecting); else highlight(null);
   }
 
   setProgress(0);
   setMode(null);
   return {
-    setProgress, expect, feedback, demo,
-    together(on) { together = !!on; if (expecting != null) { setMode(together ? 'together' : 'you'); stopLoop(); if (!together) loopTimer = setInterval(() => tech.play(expecting), 3200); } },
-    destroy() { destroyed = true; demoToken++; stopLoop(); tech.destroy(); fb.destroy(); root.remove(); },
+    setProgress, expect, feedback, demo, setInstruction,
+    together(on) { together = !!on; if (expecting != null) { setMode(together ? 'together' : 'you'); stopLoop(); if (!together) loopTimer = setInterval(() => play(expecting), 3400); } },
+    destroy() {
+      destroyed = true; demoToken++; stopLoop(); cancelAnimationFrame(laneRaf);
+      for (const t of timers) clearTimeout(t); timers.clear();
+      tech.destroy(); fb.destroy(); lane.destroy(); root.remove();
+    },
   };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable } from '../app/js/ui/visuals/geometry.js';
+import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, ANIMALS } from '../app/js/ui/visuals/geometry.js';
 import { validateLesson } from '../app/js/core/lesson.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -75,4 +75,38 @@ test('validateLesson: плохие show отклоняются', () => {
   assert.match(validateLesson(lesson({ kind: 'tab', song: 'x', level: 'blue' })).join('\n'), /level/);
   assert.match(validateLesson(lesson({ kind: 'exercise', targets: [], finger: 'p' })).join('\n'), /targets/);
   assert.match(validateLesson(lesson({ kind: 'exercise', targets: [6], finger: 'z' })).join('\n'), /finger/);
+});
+
+test('restString: p опирается на более тонкую струну, i/m/a — без опоры', () => {
+  assert.equal(restString('p', 6), 5);
+  assert.equal(restString('p', 3), 2);
+  assert.equal(restString('p', 1), null);
+  assert.equal(restString('i', 3), null);
+  assert.equal(restString('a', 1), null);
+});
+test('звери-струны: таблица совпадает с common.json', async () => {
+  const { readFileSync } = await import('node:fs');
+  const common = JSON.parse(readFileSync('app/content/common.json', 'utf8'));
+  const words = { 1: 'комарик', 2: 'птичка', 3: 'зайка', 4: 'лисичка', 5: 'волк', 6: 'медведь' };
+  for (let n = 1; n <= 6; n++) {
+    assert.equal(ANIMALS[n].name, words[n]);
+    assert.match(common.stringNames[n - 1].text, new RegExp(words[n]));
+  }
+  assert.equal(ANIMALS[6].emoji, '🐻');
+});
+test('события sequenceToEvents: цвет и подпись по струне (через sfToMidi)', async () => {
+  const { sfToMidi, midiToName } = await import('../app/js/core/notes.js');
+  const ev = sequenceToEvents([6, 1], 1);
+  const cols = ev.map(e => midiToName(sfToMidi(e.sf[0])).color);
+  assert.deepEqual(cols, ['#ffd60a', '#ffd60a']);
+  assert.equal(midiToName(sfToMidi(sequenceToEvents([3], 1)[0].sf[0])).solfege, 'соль');
+});
+test('validateLesson: дополнительные плохие show', () => {
+  const e = x => validateLesson(lesson(x)).join('\n');
+  assert.match(e({ kind: 'tab', song: 's', level: 'green', bars: [3, 1] }), /bars/);
+  assert.match(e({ kind: 'tab', song: 's', level: 'green', labels: 'zz' }), /labels/);
+  assert.match(e({ kind: 'fretboard', target: { string: 3, finger: 'x' } }), /target\.finger/);
+  assert.match(e({ kind: 'fretboard', marks: [{ sf: '2-1', finger: 5 }] }), /finger/);
+  assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [3, 2], finger: 'im' })), []);
+  assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [1, 2, 3], finger: 'ima' })), []);
 });

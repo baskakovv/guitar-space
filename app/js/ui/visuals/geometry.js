@@ -1,4 +1,5 @@
 // Чистая геометрия грифа и дорожки (без DOM).
+import { OPEN_STRINGS } from '../../core/notes.js';
 const TT = n => 1 - Math.pow(2, -n / 12);
 
 /** x n-го лада по правилу 12-TET; порожек = 0, лад `frets` = width. */
@@ -23,7 +24,7 @@ export function sequenceToEvents(targets, count, beatsPerNote = 1) {
   let beat = 0;
   for (let r = 0; r < count; r++) {
     for (const s of targets) {
-      out.push({ beat, durBeats: beatsPerNote, strings: [s], sf: [`${s}-0`] });
+      out.push({ beat, durBeats: beatsPerNote, strings: [s], sf: [`${s}-0`], midis: [OPEN_STRINGS[s - 1].midi] });
       beat += beatsPerNote;
     }
   }
@@ -36,19 +37,30 @@ export function rhythmSyllable(d) { return SYL[d] ?? 'та'; }
 /** Толщина струны в px (1 тонкая … 6 толстая). */
 export const stringWidth = s => 3 + (s - 1) * 1.5;
 
+/** Единая таблица зверей-струн (совпадает с репликами common.json stringNames). */
 export const ANIMALS = {
-  1: { emoji: '🦟', name: 'комарик' }, 2: { emoji: '🐭', name: 'мышка' }, 3: { emoji: '🐰', name: 'зайка' },
-  4: { emoji: '🦊', name: 'лисичка' }, 5: { emoji: '🐻', name: 'папа-медведь' }, 6: { emoji: '🐻‍❄️', name: 'медведь' },
+  1: { emoji: '🦟', name: 'комарик' }, 2: { emoji: '🐦', name: 'птичка' }, 3: { emoji: '🐰', name: 'зайка' },
+  4: { emoji: '🦊', name: 'лисичка' }, 5: { emoji: '🐺', name: 'волк' }, 6: { emoji: '🐻', name: 'медведь' },
 };
 export const STRING_NAMES = { 1: 'ми', 2: 'си', 3: 'соль', 4: 'ре', 5: 'ля', 6: 'ми' };
 
+// Цвета пальцев не совпадают с цветами струн (жёлтый, фиолетовый, голубой, оранжевый, синий).
 export const RIGHT_FINGERS = {
   p: { letter: 'p', name: 'Большой', color: '#3ddc84', emoji: '🐸' },
-  i: { letter: 'i', name: 'Указка', color: '#ffd60a' },
-  m: { letter: 'm', name: 'Средняк', color: '#ff9f1c' },
-  a: { letter: 'a', name: 'Колечко', color: '#ff6fb5' },
+  i: { letter: 'i', name: 'Указка', color: '#ff6fb5', emoji: '👆' },
+  m: { letter: 'm', name: 'Средняк', color: '#2cc7b0', emoji: '✌️' },
+  a: { letter: 'a', name: 'Колечко', color: '#e8e0ff', emoji: '💍' },
 };
 export const LEFT_FINGERS = { 1: 'Указка', 2: 'Средняк', 3: 'Колечко', 4: 'Малыш' };
 
 /** Какой палец правой руки берёт струну (закрепление R3). */
 export function fingerForString(s) { return s >= 4 ? 'p' : s === 3 ? 'i' : s === 2 ? 'm' : 'a'; }
+
+/**
+ * Струна-«кочка»: куда садится палец после апояндо.
+ * p (апояндо) толкает струну к полу и садится на более тонкую (string-1); i/m/a — тирандо, опоры нет.
+ */
+export function restString(finger, string) {
+  if (finger !== 'p') return null;
+  return string - 1 >= 1 ? string - 1 : null;
+}
