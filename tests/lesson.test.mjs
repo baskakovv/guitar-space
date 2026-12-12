@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateLesson, voiceLines, estimateSeconds, STEP_TYPES, BLOCKS } from '../app/js/core/lesson.js';
+import { validateLesson, voiceLines, estimateSeconds, isFirstPlay, STEP_TYPES, BLOCKS } from '../app/js/core/lesson.js';
 import { textHash } from '../app/js/core/hash.js';
 import { loadSong } from '../app/js/core/song.js';
 
@@ -27,8 +27,8 @@ test('estimateSeconds: простые шаги', () => {
     { type: 'tune', prompt: { id: 'T2-02', text: '' }, strings: [1] },
     { type: 'pulse', prompt: { id: 'T2-03', text: '' }, beats: 8, tempo: 60, action: 'tap' },
     { type: 'finish' }] };
-  // 1 (реплика) + 15 + 60 + 13 + 15
-  assert.equal(estimateSeconds(l), 1 + 15 + 60 + 13 + 15);
+  // 1 (реплика) + 15 + 15 (первое play) + 60 + 13 + 15
+  assert.equal(estimateSeconds(l), 1 + 15 + 15 + 60 + 13 + 15);
 });
 test('estimateSeconds: песня = timeline × repeats + 10', () => {
   const song = loadSong(read('app/content/songs/jingle.json'));
@@ -37,4 +37,11 @@ test('estimateSeconds: песня = timeline × repeats + 10', () => {
   assert.ok(sec > 30 && sec < 300, String(sec));
   const l1 = { ...l, steps: [{ ...l.steps[0], repeats: 1 }] };
   assert.ok(Math.abs(sec - estimateSeconds(l1, new Map([['jingle', song]])) - (sec - 10) / 2) < 1e-9);
+});
+test('estimateSeconds: play — первое вхождение +15 с, повтор без добавки', () => {
+  const p = (id, t, c, f = 'p') => ({ type: 'play', prompt: { id, text: '' }, targets: t, count: c, finger: f });
+  const l = { id: 'T4', steps: [p('T4-01', [6], 8), p('T4-02', [6], 8), p('T4-03', [5], 8), p('T4-04', [6], 8, 'i')] };
+  assert.equal(estimateSeconds(l), (20 + 15) + 20 + (20 + 15) + (20 + 15));
+  assert.equal(isFirstPlay(l.steps, 0), true); assert.equal(isFirstPlay(l.steps, 1), false);
+  assert.equal(isFirstPlay(l.steps, 1, 1), true); // урок открыт с середины: «Смотри» ещё не было
 });

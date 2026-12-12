@@ -12,7 +12,7 @@ export function emptyState() {
     planetColors: {},
     rewards: [],
     current: null,
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1 },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1 },
   };
 }
 
@@ -117,6 +117,7 @@ function normalize(o) {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
       latencyMs: isNum(st.latencyMs) ? st.latencyMs : e.settings.latencyMs,
       voiceVolume: isNum(st.voiceVolume) ? st.voiceVolume : e.settings.voiceVolume,
+      tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
     },
   };
 }

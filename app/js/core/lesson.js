@@ -206,13 +206,24 @@ export function validateLesson(lesson, ctx = {}) {
   return errors;
 }
 
+const playKey = s => `${s.finger}|${s.targets.join(',')}`;
+/**
+ * Первое ли это в уроке упражнение play с теми же finger+targets (на нём идут этапы «Смотри» и «Вместе»).
+ * `from` — шаг, с которого урок открыт: «Смотри» до него не показывали, поэтому считаем с него.
+ */
+export function isFirstPlay(steps, index, from = 0) {
+  const key = playKey(steps[index]);
+  for (let j = Math.max(0, from); j < index; j++) if (steps[j].type === 'play' && playKey(steps[j]) === key) return false;
+  return true;
+}
+
 /** Оценка длительности урока в секундах. */
 export function estimateSeconds(lesson, songs = new Map()) {
   let t = 0;
   for (const l of voiceLines(lesson)) t += l.text.length / 14;
-  for (const s of lesson.steps) {
+  for (const [idx, s] of lesson.steps.entries()) {
     switch (s.type) {
-      case 'play': t += s.targets.length * s.count * 2.5; break;
+      case 'play': t += s.targets.length * s.count * 2.5 + (isFirstPlay(lesson.steps, idx) ? 15 : 0); break;
       case 'tune': t += 60; break;
       case 'ear': t += s.rounds * 7; break;
       case 'echo': t += s.patterns.length * 10; break;

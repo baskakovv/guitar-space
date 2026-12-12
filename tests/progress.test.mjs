@@ -62,7 +62,7 @@ test('parse приводит поля неверного типа к безоп�
   }));
   assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
   assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
-  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5 });
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, tempoFactor: 1 });
   assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
 });
 test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
@@ -99,4 +99,9 @@ test('current без scores (старый файл) читается как []',
   assert.deepEqual(parse(old).current, { lessonId: 'K1', step: 2, scores: [] });
   const bad = JSON.stringify({ schemaVersion: 1, current: { lessonId: 'K1', step: 2, scores: 'zzz' } });
   assert.deepEqual(parse(bad).current.scores, []);
+});
+test('settings.tempoFactor: по умолчанию 1, допускается 0.8, мусор → 1', () => {
+  assert.equal(emptyState().settings.tempoFactor, 1);
+  const mk = v => parse(JSON.stringify({ ...emptyState(), settings: { tempoFactor: v } })).settings.tempoFactor;
+  assert.equal(mk(0.8), 0.8); assert.equal(mk(1), 1); assert.equal(mk(0.3), 1); assert.equal(mk('x'), 1);
 });
