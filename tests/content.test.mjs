@@ -97,12 +97,17 @@ test('длительность уроков new/review: 240–720 с', () => {
 });
 
 test('common.quiz: есть реплики для каждого вопроса и каждого предмета, цифры только словами', async () => {
-  const { quizAsks, quizLine, quizIs, QUIZ_ITEMS } = await import('../app/js/core/quiz-logic.js');
+  const { quizAsks, quizLine, quizIs, quizShort, quizSeek, QUIZ_ITEMS } = await import('../app/js/core/quiz-logic.js');
   const combos = [['string', undefined], ['finger', 'right'], ['finger', 'left'], ['note', undefined]];
   for (const [kind, hand] of combos) {
     for (const it of QUIZ_ITEMS[hand === 'left' ? 'fingerLeft' : hand === 'right' ? 'fingerRight' : kind]) {
       assert.ok(quizIs(common, kind, it)?.id, `is ${kind} ${it}`);
-      for (const ask of quizAsks(kind, hand)) assert.ok(quizLine(common, kind, ask, it)?.id, `${kind}/${ask}/${it}`);
+      for (const ask of quizAsks(kind, hand)) {
+        assert.ok(quizLine(common, kind, ask, it)?.id, `${kind}/${ask}/${it}`);
+        const sh = quizShort(common, kind, ask, it), sk = quizSeek(common, kind, ask, it);
+        assert.ok(sh?.id && sk?.id, `short/seek ${kind}/${ask}/${it}`);
+        assert.ok(sh.text.length <= 40 && sk.text.length <= 40, `короткие реплики короче 40: ${kind}/${ask}/${it}`);
+      }
     }
   }
   const lines = voiceLines(common.quiz);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createQuizLogic, quizAsks, quizItemError, quizLine, quizIs } from '../app/js/core/quiz-logic.js';
+import { createQuizLogic, quizAsks, quizItemError, quizLine, quizIs, quizShort, quizSeek } from '../app/js/core/quiz-logic.js';
 
 test('раунды идут по items, верный ответ продвигает', () => {
   const q = createQuizLogic([5, 2, 6]);
@@ -61,4 +61,10 @@ test('quizLine / quizIs берут реплики из common.quiz', () => {
   assert.equal(quizLine(common, 'string', 'name', 5).id, 'C-a');
   assert.equal(quizIs(common, 'string', 5).id, 'C-b');
   assert.equal(quizLine(common, 'string', 'letter', 5), undefined);
+});
+test('quizShort / quizSeek: короткие реплики при ошибке', () => {
+  const common = { quiz: { note: { short: { name: { D: { id: 'C-s', text: 'Это ре.' } } }, seek: { name: { A: { id: 'C-k', text: 'Ищем ля.' } } } } } };
+  assert.equal(quizShort(common, 'note', 'name', 'D').text, 'Это ре.');
+  assert.equal(quizSeek(common, 'note', 'name', 'A').text, 'Ищем ля.');
+  assert.equal(quizSeek(common, 'note', 'name', 'D'), undefined);
 });

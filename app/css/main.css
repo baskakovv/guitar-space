@@ -80,7 +80,8 @@ body[data-screen=dad] { --akk-h: 0; }
 .home-main { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 22px; padding-bottom: 8px; }
 .home-buttons { display: flex; flex-direction: column; gap: 18px; align-items: stretch; width: min(560px, 52vw); }
 .row3 { display: flex; gap: 14px; }
-.row3 .btn { flex: 1; min-width: 0; padding: 0 4px; font-size: 22px; flex-direction: column; gap: 0; line-height: 1.1; }
+.row3 .btn { flex: 1; min-width: 0; min-height: 84px; padding: 4px 2px; font-size: 22px; flex-direction: column; gap: 2px; line-height: 1.1; }
+.row3 .btn .ico { font-size: 34px; line-height: 1; }
 .shelf { width: min(560px, 52vw); }
 .shelf-row { display: flex; gap: 12px; align-items: center; }
 .cap { width: 210px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }

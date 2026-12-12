@@ -135,10 +135,10 @@ test('fingerFor: строковые коды как раньше (по стру�
   assert.deepEqual(fingerFor('ima', [1, 2, 3]), ['a', 'm', 'i']);
   assert.deepEqual(fingerFor('im', [3, 2, 1]), ['i', 'm', 'i']);   // нет своего у 1-й: первый из кода
 });
-test('fingerFor: карта по струнам, im чередует i/m и каждый круг одинаково', () => {
+test('fingerFor: карта по струнам, im чередует i/m внутри круга (count = 1)', () => {
   const spec = { 3: 'p', 1: 'im' };
   assert.deepEqual(fingerFor(spec, [3, 1, 3, 1]), ['p', 'i', 'p', 'm']);
-  assert.deepEqual(fingerFor(spec, [3, 1, 3, 1]), ['p', 'i', 'p', 'm']);   // следующий круг — то же
+  assert.deepEqual(fingerFor(spec, [3, 1, 3, 1]), ['p', 'i', 'p', 'm']);   // повторный вызов даёт то же
   assert.deepEqual(fingerFor(spec, ['3-0', '1-0', '3-0', '1-0']), ['p', 'i', 'p', 'm']);
   assert.deepEqual(fingerFor({ 2: 'im', 3: 'a' }, [2, 2, 2, 3]), ['i', 'm', 'i', 'a']);
 });

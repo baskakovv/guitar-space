@@ -57,7 +57,7 @@ export function renderHand(el, opts = {}) {
       s('path', { d: `M${xt - 38} ${y - 17} H${xt - 18} a15 15 0 0 1 0 34 H${xt - 38} Z`, fill: '#ffeede', stroke: '#d79a78', 'stroke-width': 2 }),
       s('path', { d: `M${xt - 108} ${y - 27} q8 27 0 54`, stroke: '#c98a63', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }),
       s('path', { d: `M${base + 3} ${y - 28} q-9 28 0 56`, stroke: '#c98a63', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
-    if (name && showNames) g.append(s('text', { x: base + 20, y: y + 11, 'font-size': 32, 'font-weight': 800, fill: '#3a2412', text: name }));
+    if (name && showNames) g.append(s('text', { x: base + 20, y: y + 11, 'font-size': name.length > 11 ? 26 : 32, 'font-weight': 800, fill: '#3a2412', text: name }));
     // значок-буква снаружи руки
     if (badge !== null) {
       const bx = xt + 38;

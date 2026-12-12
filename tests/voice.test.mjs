@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { createVoice } from '../app/js/audio/voice.js';
 import { textHash } from '../app/js/core/hash.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 5));
+// say() ждёт textHash (асинхронный crypto) до создания Audio/utterance, поэтому ждём условие опросом, а не фиксированным тиком
+const until = async (cond, ms = 1000) => {
+  const end = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error('условие не наступило за ' + ms + ' мс');
+    await new Promise((r) => setTimeout(r, 2));
+  }
+};
 
 function install({ manifest = {}, cancelFiresEvents = false } = {}) {
   const audios = [];
@@ -29,7 +36,7 @@ test('stop во время mp3 → say резолвится', async () => {
   const v = createVoice();
   await v.load();
   const p = v.say({ id: 'a', text });
-  await tick();
+  await until(() => audios.length === 1);
   assert.equal(audios.length, 1);
   v.stop();
   await p;
@@ -44,10 +51,10 @@ test('новый say прерывает старый: старый резолв�
   const ev = [];
   v.onSpeaking((s) => ev.push(s));
   const p1 = v.say({ id: 'a', text: ta });
-  await tick();
+  await until(() => audios.length === 1);
   const p2 = v.say({ id: 'b', text: tb });
   await p1;
-  await tick();
+  await until(() => audios.length === 2 && ev.length >= 3);
   assert.deepEqual(ev, [true, false, true]);
   assert.equal(audios.length, 2);
   audios[1].onended();
@@ -60,7 +67,7 @@ test('stop во время речи → резолвится, даже если 
   const v = createVoice();
   await v.load();
   const p = v.say({ id: 'zz', text: 'Нет в манифесте' });
-  await tick();
+  await until(() => spoken.length === 1);
   assert.equal(spoken.length, 1);
   assert.equal(spoken[0].lang, 'ru-RU');
   v.stop();
@@ -72,7 +79,7 @@ test('речь завершается по onend', async () => {
   const v = createVoice();
   await v.load();
   const p = v.say({ text: 'x' });
-  await tick();
+  await until(() => spoken.length === 1);
   spoken[0].onend();
   await p;
 });

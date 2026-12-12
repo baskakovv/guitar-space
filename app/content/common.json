@@ -192,6 +192,74 @@
     "4": { "id": "C-quiz-string-is-4", "text": "Это четвёртая струна, ре, буква D. Лисичка.", "tts": "Это четвёртая струна, ре, буква Дэ. Лисичка." },
     "5": { "id": "C-quiz-string-is-5", "text": "Это пятая струна, ля, буква A. Волк.", "tts": "Это пятая струна, ля, буква А. Волк." },
     "6": { "id": "C-quiz-string-is-6", "text": "Это шестая струна, толстая ми, буква E. Медведь.", "tts": "Это шестая струна, толстая ми, буква Е. Медведь." }
+   },
+   "short": {
+    "number": {
+     "1": { "id": "C-quiz-string-short-number-1", "text": "Это первая струна." },
+     "2": { "id": "C-quiz-string-short-number-2", "text": "Это вторая струна." },
+     "3": { "id": "C-quiz-string-short-number-3", "text": "Это третья струна." },
+     "4": { "id": "C-quiz-string-short-number-4", "text": "Это четвёртая струна." },
+     "5": { "id": "C-quiz-string-short-number-5", "text": "Это пятая струна." },
+     "6": { "id": "C-quiz-string-short-number-6", "text": "Это шестая струна." }
+    },
+    "name": {
+     "1": { "id": "C-quiz-string-short-name-1", "text": "Это тонкая ми." },
+     "2": { "id": "C-quiz-string-short-name-2", "text": "Это си." },
+     "3": { "id": "C-quiz-string-short-name-3", "text": "Это соль." },
+     "4": { "id": "C-quiz-string-short-name-4", "text": "Это ре." },
+     "5": { "id": "C-quiz-string-short-name-5", "text": "Это ля." },
+     "6": { "id": "C-quiz-string-short-name-6", "text": "Это толстая ми." }
+    },
+    "letter": {
+     "1": { "id": "C-quiz-string-short-letter-1", "text": "Это буква E, тонкая.", "tts": "Это буква Е, тонкая." },
+     "2": { "id": "C-quiz-string-short-letter-2", "text": "Это буква B.", "tts": "Это буква Бэ." },
+     "3": { "id": "C-quiz-string-short-letter-3", "text": "Это буква G.", "tts": "Это буква Гэ." },
+     "4": { "id": "C-quiz-string-short-letter-4", "text": "Это буква D.", "tts": "Это буква Дэ." },
+     "5": { "id": "C-quiz-string-short-letter-5", "text": "Это буква A.", "tts": "Это буква А." },
+     "6": { "id": "C-quiz-string-short-letter-6", "text": "Это буква E, толстая.", "tts": "Это буква Е, толстая." }
+    },
+    "animal": {
+     "1": { "id": "C-quiz-string-short-animal-1", "text": "Это комарик." },
+     "2": { "id": "C-quiz-string-short-animal-2", "text": "Это птичка." },
+     "3": { "id": "C-quiz-string-short-animal-3", "text": "Это зайка." },
+     "4": { "id": "C-quiz-string-short-animal-4", "text": "Это лисичка." },
+     "5": { "id": "C-quiz-string-short-animal-5", "text": "Это волк." },
+     "6": { "id": "C-quiz-string-short-animal-6", "text": "Это медведь." }
+    }
+   },
+   "seek": {
+    "number": {
+     "1": { "id": "C-quiz-string-seek-number-1", "text": "Ищем первую струну." },
+     "2": { "id": "C-quiz-string-seek-number-2", "text": "Ищем вторую струну." },
+     "3": { "id": "C-quiz-string-seek-number-3", "text": "Ищем третью струну." },
+     "4": { "id": "C-quiz-string-seek-number-4", "text": "Ищем четвёртую струну." },
+     "5": { "id": "C-quiz-string-seek-number-5", "text": "Ищем пятую струну." },
+     "6": { "id": "C-quiz-string-seek-number-6", "text": "Ищем шестую струну." }
+    },
+    "name": {
+     "1": { "id": "C-quiz-string-seek-name-1", "text": "Ищем тонкую ми." },
+     "2": { "id": "C-quiz-string-seek-name-2", "text": "Ищем си." },
+     "3": { "id": "C-quiz-string-seek-name-3", "text": "Ищем соль." },
+     "4": { "id": "C-quiz-string-seek-name-4", "text": "Ищем ре." },
+     "5": { "id": "C-quiz-string-seek-name-5", "text": "Ищем ля." },
+     "6": { "id": "C-quiz-string-seek-name-6", "text": "Ищем толстую ми." }
+    },
+    "letter": {
+     "1": { "id": "C-quiz-string-seek-letter-1", "text": "Ищем букву E, тонкая.", "tts": "Ищем букву Е, тонкая." },
+     "2": { "id": "C-quiz-string-seek-letter-2", "text": "Ищем букву B.", "tts": "Ищем букву Бэ." },
+     "3": { "id": "C-quiz-string-seek-letter-3", "text": "Ищем букву G.", "tts": "Ищем букву Гэ." },
+     "4": { "id": "C-quiz-string-seek-letter-4", "text": "Ищем букву D.", "tts": "Ищем букву Дэ." },
+     "5": { "id": "C-quiz-string-seek-letter-5", "text": "Ищем букву A.", "tts": "Ищем букву А." },
+     "6": { "id": "C-quiz-string-seek-letter-6", "text": "Ищем букву E, толстая.", "tts": "Ищем букву Е, толстая." }
+    },
+    "animal": {
+     "1": { "id": "C-quiz-string-seek-animal-1", "text": "Ищем комарика." },
+     "2": { "id": "C-quiz-string-seek-animal-2", "text": "Ищем птичку." },
+     "3": { "id": "C-quiz-string-seek-animal-3", "text": "Ищем зайку." },
+     "4": { "id": "C-quiz-string-seek-animal-4", "text": "Ищем лисичку." },
+     "5": { "id": "C-quiz-string-seek-animal-5", "text": "Ищем волка." },
+     "6": { "id": "C-quiz-string-seek-animal-6", "text": "Ищем медведя." }
+    }
    }
   },
   "finger": {
@@ -226,6 +294,54 @@
     "2": { "id": "C-quiz-finger-is-2", "text": "Это левая рука: средний палец, номер два." },
     "3": { "id": "C-quiz-finger-is-3", "text": "Это левая рука: безымянный палец, номер три." },
     "4": { "id": "C-quiz-finger-is-4", "text": "Это левая рука: мизинец, палец номер четыре." }
+   },
+   "short": {
+    "letter": {
+     "p": { "id": "C-quiz-finger-short-letter-p", "text": "Это буква p.", "tts": "Это буква пэ." },
+     "i": { "id": "C-quiz-finger-short-letter-i", "text": "Это буква i.", "tts": "Это буква и." },
+     "m": { "id": "C-quiz-finger-short-letter-m", "text": "Это буква m.", "tts": "Это буква эм." },
+     "a": { "id": "C-quiz-finger-short-letter-a", "text": "Это буква a.", "tts": "Это буква а." }
+    },
+    "name": {
+     "p": { "id": "C-quiz-finger-short-name-p", "text": "Это большой палец." },
+     "i": { "id": "C-quiz-finger-short-name-i", "text": "Это правый указательный." },
+     "m": { "id": "C-quiz-finger-short-name-m", "text": "Это правый средний." },
+     "a": { "id": "C-quiz-finger-short-name-a", "text": "Это правый безымянный." },
+     "1": { "id": "C-quiz-finger-short-name-1", "text": "Это левый указательный." },
+     "2": { "id": "C-quiz-finger-short-name-2", "text": "Это левый средний." },
+     "3": { "id": "C-quiz-finger-short-name-3", "text": "Это левый безымянный." },
+     "4": { "id": "C-quiz-finger-short-name-4", "text": "Это левый мизинец." }
+    },
+    "number": {
+     "1": { "id": "C-quiz-finger-short-number-1", "text": "Это палец номер один." },
+     "2": { "id": "C-quiz-finger-short-number-2", "text": "Это палец номер два." },
+     "3": { "id": "C-quiz-finger-short-number-3", "text": "Это палец номер три." },
+     "4": { "id": "C-quiz-finger-short-number-4", "text": "Это палец номер четыре." }
+    }
+   },
+   "seek": {
+    "letter": {
+     "p": { "id": "C-quiz-finger-seek-letter-p", "text": "Ищем букву p.", "tts": "Ищем букву пэ." },
+     "i": { "id": "C-quiz-finger-seek-letter-i", "text": "Ищем букву i.", "tts": "Ищем букву и." },
+     "m": { "id": "C-quiz-finger-seek-letter-m", "text": "Ищем букву m.", "tts": "Ищем букву эм." },
+     "a": { "id": "C-quiz-finger-seek-letter-a", "text": "Ищем букву a.", "tts": "Ищем букву а." }
+    },
+    "name": {
+     "p": { "id": "C-quiz-finger-seek-name-p", "text": "Ищем большой палец." },
+     "i": { "id": "C-quiz-finger-seek-name-i", "text": "Ищем правый указательный." },
+     "m": { "id": "C-quiz-finger-seek-name-m", "text": "Ищем правый средний." },
+     "a": { "id": "C-quiz-finger-seek-name-a", "text": "Ищем правый безымянный." },
+     "1": { "id": "C-quiz-finger-seek-name-1", "text": "Ищем левый указательный." },
+     "2": { "id": "C-quiz-finger-seek-name-2", "text": "Ищем левый средний." },
+     "3": { "id": "C-quiz-finger-seek-name-3", "text": "Ищем левый безымянный." },
+     "4": { "id": "C-quiz-finger-seek-name-4", "text": "Ищем левый мизинец." }
+    },
+    "number": {
+     "1": { "id": "C-quiz-finger-seek-number-1", "text": "Ищем палец номер один." },
+     "2": { "id": "C-quiz-finger-seek-number-2", "text": "Ищем палец номер два." },
+     "3": { "id": "C-quiz-finger-seek-number-3", "text": "Ищем палец номер три." },
+     "4": { "id": "C-quiz-finger-seek-number-4", "text": "Ищем палец номер четыре." }
+    }
    }
   },
   "note": {
@@ -255,6 +371,46 @@
     "G": { "id": "C-quiz-note-is-G", "text": "Это соль, буква G. Голубая нота.", "tts": "Это соль, буква Гэ. Голубая нота." },
     "A": { "id": "C-quiz-note-is-A", "text": "Это ля, буква A. Синяя нота.", "tts": "Это ля, буква А. Синяя нота." },
     "B": { "id": "C-quiz-note-is-B", "text": "Это си, буква B. Фиолетовая нота.", "tts": "Это си, буква Бэ. Фиолетовая нота." }
+   },
+   "short": {
+    "name": {
+     "C": { "id": "C-quiz-note-short-name-C", "text": "Это до." },
+     "D": { "id": "C-quiz-note-short-name-D", "text": "Это ре." },
+     "E": { "id": "C-quiz-note-short-name-E", "text": "Это ми." },
+     "F": { "id": "C-quiz-note-short-name-F", "text": "Это фа." },
+     "G": { "id": "C-quiz-note-short-name-G", "text": "Это соль." },
+     "A": { "id": "C-quiz-note-short-name-A", "text": "Это ля." },
+     "B": { "id": "C-quiz-note-short-name-B", "text": "Это си." }
+    },
+    "letter": {
+     "C": { "id": "C-quiz-note-short-letter-C", "text": "Это нота C.", "tts": "Это нота Цэ." },
+     "D": { "id": "C-quiz-note-short-letter-D", "text": "Это нота D.", "tts": "Это нота Дэ." },
+     "E": { "id": "C-quiz-note-short-letter-E", "text": "Это нота E.", "tts": "Это нота Е." },
+     "F": { "id": "C-quiz-note-short-letter-F", "text": "Это нота F.", "tts": "Это нота Эф." },
+     "G": { "id": "C-quiz-note-short-letter-G", "text": "Это нота G.", "tts": "Это нота Гэ." },
+     "A": { "id": "C-quiz-note-short-letter-A", "text": "Это нота A.", "tts": "Это нота А." },
+     "B": { "id": "C-quiz-note-short-letter-B", "text": "Это нота B.", "tts": "Это нота Бэ." }
+    }
+   },
+   "seek": {
+    "name": {
+     "C": { "id": "C-quiz-note-seek-name-C", "text": "Ищем до." },
+     "D": { "id": "C-quiz-note-seek-name-D", "text": "Ищем ре." },
+     "E": { "id": "C-quiz-note-seek-name-E", "text": "Ищем ми." },
+     "F": { "id": "C-quiz-note-seek-name-F", "text": "Ищем фа." },
+     "G": { "id": "C-quiz-note-seek-name-G", "text": "Ищем соль." },
+     "A": { "id": "C-quiz-note-seek-name-A", "text": "Ищем ля." },
+     "B": { "id": "C-quiz-note-seek-name-B", "text": "Ищем си." }
+    },
+    "letter": {
+     "C": { "id": "C-quiz-note-seek-letter-C", "text": "Ищем ноту C.", "tts": "Ищем ноту Цэ." },
+     "D": { "id": "C-quiz-note-seek-letter-D", "text": "Ищем ноту D.", "tts": "Ищем ноту Дэ." },
+     "E": { "id": "C-quiz-note-seek-letter-E", "text": "Ищем ноту E.", "tts": "Ищем ноту Е." },
+     "F": { "id": "C-quiz-note-seek-letter-F", "text": "Ищем ноту F.", "tts": "Ищем ноту Эф." },
+     "G": { "id": "C-quiz-note-seek-letter-G", "text": "Ищем ноту G.", "tts": "Ищем ноту Гэ." },
+     "A": { "id": "C-quiz-note-seek-letter-A", "text": "Ищем ноту A.", "tts": "Ищем ноту А." },
+     "B": { "id": "C-quiz-note-seek-letter-B", "text": "Ищем ноту B.", "tts": "Ищем ноту Бэ." }
+    }
    }
   },
   "right": [
@@ -268,6 +424,7 @@
   "start": { "id": "C-gramota-start", "text": "Это наша шпаргалка. Нажми на палец, струну или ноту, и я скажу, как она называется." },
   "fingers": { "id": "C-gramota-fingers", "text": "Пальцы. У правой руки буквы, у левой номера. Нажми на любой." },
   "strings": { "id": "C-gramota-strings", "text": "Струны. Первая самая тонкая, шестая самая толстая. У каждой есть зверь, имя и буква." },
-  "notes": { "id": "C-gramota-notes", "text": "Ноты. До, ре, ми, фа, соль, ля, си. У каждой свой цвет и своя буква." }
+  "notes": { "id": "C-gramota-notes", "text": "Ноты. До, ре, ми, фа, соль, ля, си. У каждой свой цвет и своя буква." },
+  "open": { "id": "C-gramota-open", "text": "Ноль значит открытая струна. Её не прижимают, она звучит сама." }
  }
 }

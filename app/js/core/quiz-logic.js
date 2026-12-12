@@ -27,6 +27,10 @@ export const quizLine = (common, kind, ask, item) => common?.quiz?.[kind]?.[ask]
 /** Реплика «Это …» (название предмета) из common.quiz. */
 export const quizIs = (common, kind, item) => common?.quiz?.[kind]?.is?.[item];
 
+/** Короткая реплика при ошибке: «Это ре.» (что нажали) и «Ищем ля.» (что нужно). */
+export const quizShort = (common, kind, ask, item) => common?.quiz?.[kind]?.short?.[ask]?.[item];
+export const quizSeek = (common, kind, ask, item) => common?.quiz?.[kind]?.seek?.[ask]?.[item];
+
 /**
  * createQuizLogic(items) → раунды по порядку items.
  * answer(v): верный ответ продвигает раунд; неверный нет. В счёт идёт только первая попытка.

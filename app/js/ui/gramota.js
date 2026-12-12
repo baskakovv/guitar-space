@@ -36,7 +36,7 @@ function gramotaScreen(el, params, app) {
   function drawFingers() {
     const side = h('div', { class: 'gr-side' },
       ['right', 'left'].map((k) => h('button', { class: `gr-sidebtn${handSide === k ? ' on' : ''}`, onclick: () => { handSide = k; show('fingers', true); } }, k === 'right' ? 'Правая рука' : 'Левая рука')),
-      handSide === 'left' ? h('span', { class: 'gr-note' }, 'Ноль — открытая струна, её не прижимают') : null);
+      handSide === 'left' ? h('button', { class: 'gr-zero', onclick: () => name(common.gramota.open) }, h('span', { class: 'gr-zero-n' }, '0'), h('span', {}, 'открытая струна')) : null);
     const pic = h('div', { class: 'gr-pic' });
     body.replaceChildren(h('div', { class: 'gr-fingers' }, pic, side));
     view = renderHand(pic, { hand: handSide, onFinger: (k) => name(quizIs(common, 'finger', k)) });

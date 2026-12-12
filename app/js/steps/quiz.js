@@ -4,7 +4,7 @@ import { renderStrings } from '../ui/visuals/strings.js';
 import { renderHand } from '../ui/visuals/hand.js';
 import { NOTE_COLORS, SOLFEGE } from '../core/notes.js';
 import { inkOn } from '../ui/visuals/svg.js';
-import { createQuizLogic, quizLine, quizIs } from '../core/quiz-logic.js';
+import { createQuizLogic, quizLine, quizIs, quizShort, quizSeek } from '../core/quiz-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -82,10 +82,11 @@ export async function run(stage, step, app, ui) {
           flash(v, 'wrong');
           locked = true;
           ui.pose('think');
-          await ui.say(is(v));
+          // коротко: «Это ре. Ищем ля.»
+          await ui.say(quizShort(common, step.kind, step.ask, v));
           if (!ui.alive()) return;
           if (logic.attempts() >= 2) { hint(item); await ui.say(common.quiz.look); }
-          if (ui.alive()) await ui.say(ask);
+          if (ui.alive()) await ui.say(quizSeek(common, step.kind, step.ask, item));
           locked = false;
         }
       };
@@ -93,10 +94,12 @@ export async function run(stage, step, app, ui) {
     locked = false;
     ui.say(ask, 'think');
     // если долго нет ответа — повторяем вопрос
-    const again = () => ui.later(20000, () => { if (my === token && !locked) { ui.say(ask); again(); } });
+    // цепочка повторов не обрывается, если в момент срабатывания шаг занят: просто пропускаем этот раз
+    const again = () => ui.later(20000, () => { if (my !== token) return; if (!locked) ui.say(ask); again(); });
     again();
     await round;
   }
+  token++; // останавливает таймер повтора вопроса
   if (!ui.alive()) return { score: null };
   locked = true;
   return { score: logic.score() };
