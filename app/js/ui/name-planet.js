@@ -65,7 +65,7 @@ function namePlanet(el, params, app) {
       orb, input,
       h('div', { class: 'dots' }, dots),
       done,
-      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('map') }, '⬅ Потом'))));
+      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('map') }, '◀ Потом'))));
   app.akkordiy.say(app.content.common.namePlanet);
 }
 

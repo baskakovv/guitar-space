@@ -382,7 +382,7 @@ async function inlineScreen(el, params, app) {
   await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal }, app);
   if (mine.signal.aborted) return;
   abort = null;
-  return showScreen('songs');
+  return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
 }
 
 export function registerLesson() {

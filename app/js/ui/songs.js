@@ -16,8 +16,8 @@ async function songsScreen(el, params, app) {
   await Promise.all(order.map((id) => app.content.lesson(id).then((l) => { lessons[id] = l; }, () => {})));
   const state = app.progress.get();
   const rep = buildRepertoire({ lessons, order, state });
-  const titles = {};
-  await Promise.all(rep.cards.filter((c) => c.known).map((c) => app.content.song(c.id).then((s) => { titles[c.id] = s.title; }, () => { titles[c.id] = 'Песня'; })));
+  const titles = {}, songs = {};
+  await Promise.all(rep.cards.filter((c) => c.known).map((c) => app.content.song(c.id).then((s) => { titles[c.id] = s.title; songs[c.id] = s; }, () => { titles[c.id] = 'Песня'; })));
   const say = (line) => { if (!app.silent) app.akkordiy.say(line); };
 
   const body = h('div', { class: 'my-body' });
@@ -31,9 +31,10 @@ async function songsScreen(el, params, app) {
     const step = { type: 'song', block: 'game', song: card.id, level, prompt: listenOnly ? L.listen : L.play, finger: card.finger[level], listenOnly };
     showScreen('lesson', { lessonId: `S-${card.id}`, bgFrom: card.firstLesson, inline: { id: `S-${card.id}`, steps: [step] } });
   }
+  const stars3 = (n) => '⭐'.repeat(n) + '☆'.repeat(3 - n);
 
   function showList() {
-    setTop('⬅ Домой', () => showScreen('home'), '🎵 Мои песни');
+    setTop('◀ Домой', () => showScreen('home'), '🎵 Мои песни');
     const known = rep.cards.filter((c) => c.known);
     if (!known.length) {
       const next = rep.nextLesson;
@@ -46,7 +47,7 @@ async function songsScreen(el, params, app) {
     }
     body.replaceChildren(h('div', { class: 'my-grid' }, ...rep.cards.map((c) => {
       if (!c.known) return h('button', { class: 'my-tile my-locked', 'aria-label': 'Песня закрыта', onclick: () => say(L.locked) }, h('div', { class: 'my-q' }, '?'));
-      const chips = c.levels.map((l) => h('span', { class: `my-mini${l.open ? '' : ' off'}` }, LEVEL_ICON[l.level], l.stars ? starsText(l.stars) : ''));
+      const chips = c.levels.map((l) => h('span', { class: `my-mini${l.open ? '' : ' off'}` }, LEVEL_ICON[l.level], l.open && l.stars ? starsText(l.stars) : ''));
       return h('button', { class: 'my-tile', 'data-song': c.id, onclick: () => showCard(c) }, h('div', { class: 'my-name' }, titles[c.id]), h('div', { class: 'my-minis' }, ...chips));
     })));
     say(L.intro);
@@ -54,18 +55,28 @@ async function songsScreen(el, params, app) {
 
   function showCard(c) {
     setTop('◀ Песни', showList, titles[c.id]);
-    const open = c.levels.filter((l) => l.open);
-    let sel = open[0]?.level ?? 'green';
+    const tempos = songs[c.id]?.tempo ?? {};
+    let sel = (c.levels.find((l) => l.playable) ?? c.levels.find((l) => l.open))?.level ?? 'green';
     const best = h('div', { class: 'my-best' });
     const chipEls = new Map();
+    const playBtn = h('button', { class: 'btn btn-gold my-act', onclick: () => {
+      const l = c.levels.find((x) => x.level === sel);
+      if (!l.playable) return say(L.listenOnly);
+      play(c, sel, false);
+    } }, h('span', { class: 'ico' }, '🎸'), 'Играть');
     const paint = () => {
       for (const [lv, b] of chipEls) b.classList.toggle('on', lv === sel);
       const l = c.levels.find((x) => x.level === sel);
-      best.textContent = l.stars ? `Лучшее: ${starsText(l.stars)} · темп ${l.tempo}` : 'Ещё не играли';
+      playBtn.classList.toggle('dim', !l.playable);
+      best.textContent = l.stars ? `Лучшее: ${starsText(l.stars)} · темп ♩ = ${l.tempo}` : 'Ещё не играли';
     };
     const chips = c.levels.map((l) => {
-      const b = h('button', { class: `my-lv${l.open ? '' : ' off'}`, disabled: !l.open, 'aria-label': `${LEVEL_NAME[l.level]} уровень${l.open ? '' : ' закрыт'}`, onclick: () => { sel = l.level; paint(); } },
-        h('span', { class: 'my-lv-ico' }, l.open ? LEVEL_ICON[l.level] : '🔒'), h('span', { class: 'my-lv-stars' }, l.open && l.stars ? starsText(l.stars) : ' '));
+      const name = `${LEVEL_NAME[l.level]}${tempos[l.level] ? ` ♩ = ${tempos[l.level]}` : ''}`;
+      const b = h('button', { class: `my-lv my-lv-${l.level}${l.open ? '' : ' off'}`, 'aria-label': `${LEVEL_NAME[l.level]} уровень${l.open ? '' : ' закрыт'}`, onclick: () => { if (!l.open) return say(L.lockedLevel); sel = l.level; paint(); } },
+        l.open ? null : h('span', { class: 'my-lock' }, '🔒'),
+        h('span', { class: 'my-lv-ico' }, LEVEL_ICON[l.level]),
+        h('span', { class: 'my-lv-stars' }, l.open ? stars3(l.stars) : '\u00a0'),
+        h('span', { class: 'my-lv-name' }, name));
       chipEls.set(l.level, b);
       return b;
     });
@@ -73,7 +84,7 @@ async function songsScreen(el, params, app) {
       h('div', { class: 'my-lvs' }, ...chips), best,
       h('div', { class: 'my-acts' },
         h('button', { class: 'btn btn-teal my-act', onclick: () => play(c, sel, true) }, h('span', { class: 'ico' }, '🎧'), 'Послушать'),
-        h('button', { class: 'btn btn-gold my-act', onclick: () => play(c, sel, false) }, h('span', { class: 'ico' }, '🎸'), 'Играть'))));
+        playBtn)));
     paint();
     say(L.card);
   }

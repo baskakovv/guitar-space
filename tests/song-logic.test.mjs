@@ -291,3 +291,31 @@ test('defaultFinger песни и карта пальцев дорожки — �
   const g = await import('../app/js/ui/visuals/geometry.js');
   assert.equal(defaultFinger, g.defaultFingerMap);
 });
+
+// ---------- итог прогона → рекорд ----------
+import { applySongResult } from '../app/js/steps/song-logic.js';
+import { starsForAccuracy } from '../app/js/core/judge.js';
+test('звёзды judgeSong и recordSong совпадают со starsForAccuracy', () => {
+  const tl = timeline(eloc, 'green', {});
+  for (const frac of [1, 0.7, 0.3]) {
+    const n = Math.round(tl.events.length * frac);
+    const onsets = tl.events.slice(0, n).map(e => ({ tMs: e.beat * 1000, freq: midiToFreq(e.midis[0]) }));
+    const v = judgeSong(tl.events, onsets, { msPerBeat: 1000, startMs: 0, windowMs: WINDOW_MS, latencyMs: 0 });
+    assert.equal(v.stars, starsForAccuracy(v.accuracy));
+    const s = recordSong(emptyState(), 'elochka', 'green', { accuracy: v.accuracy, tempo: 60 });
+    assert.equal(s.songs.elochka.green.stars, starsForAccuracy(v.accuracy));
+  }
+});
+test('«Сам» на всей песне с микрофоном пишет рекорд; без микрофона, «Вместе» и кусок — нет', () => {
+  const tl = timeline(eloc, 'green', {});
+  const onsets = tl.events.map(e => ({ tMs: e.beat * 1000, freq: midiToFreq(e.midis[0]) }));
+  const verdict = judgeSong(tl.events, onsets, { msPerBeat: 1000, startMs: 0, windowMs: WINDOW_MS, latencyMs: 0 });
+  const base = { songId: 'elochka', level: 'green', tempo: 60, fullSong: true };
+  const s0 = emptyState();
+  const solo = applySongResult(s0, { ...base, solo: true, verdict });
+  assert.equal(solo.songs.elochka.green.accuracy, 1);
+  assert.equal(solo.songs.elochka.green.stars, 3);
+  assert.equal(applySongResult(s0, { ...base, solo: true, verdict: null }), s0);   // нет микрофона
+  assert.equal(applySongResult(s0, { ...base, solo: false, verdict }), s0);        // «Вместе»
+  assert.equal(applySongResult(s0, { ...base, solo: true, verdict, fullSong: false }), s0); // кусок
+});

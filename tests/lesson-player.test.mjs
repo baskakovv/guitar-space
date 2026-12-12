@@ -161,3 +161,47 @@ test('ui.layout: wide на время шага, после шага и посл�
   await playLesson('X1', { el: el2, fromStep: 0, loadStep: (t) => ({ run: async (s, st, a, ui) => { if (t === 'a') { ui.layout('wide'); seen2.push(el2.dataset.layout); } else seen2.push(el2.dataset.layout); return { score: null }; } }) }, app2);
   assert.deepEqual(seen2, ['wide', 'normal']);
 });
+
+// ---------- песня вне урока (inline): прогресс не трогаем ----------
+const seeded = () => {
+  const app = makeApp(lesson(['a']));
+  app.content.lesson = async () => { throw new Error('inline не должен грузить урок'); };
+  app.progress.update((s) => ({ ...s, current: { lessonId: 'Z3', step: 4, scores: [1] }, done: { K1: { stars: 2 } }, xp: 10, days: ['2026-12-01'] }));
+  return app;
+};
+const snap = (app) => { const s = app.progress.get(); return JSON.stringify({ c: s.current, d: s.done, x: s.xp, y: s.days }); };
+const inline = { id: 'S-x', steps: [{ type: 'song', block: 'game' }] };
+
+test('inline: конец шага — left, прогресс (current/done/xp/days) не меняется, чужой current жив', async () => {
+  const app = seeded(); const before = snap(app);
+  const res = await playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app);
+  assert.equal(res.left, true);
+  assert.equal(snap(app), before);
+});
+test('inline: «◀ Песни» — left, прогресс цел', async () => {
+  made.length = 0;
+  const app = seeded(); const before = snap(app);
+  const p = playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: () => new Promise(() => {}) }) }, app);
+  await tick();
+  made.find((e) => e.textContent === '◀ Песни').listeners.click[0]();
+  const res = await p;
+  assert.equal(res.left, true);
+  assert.equal(snap(app), before);
+});
+test('inline: отмена сигналом — left, прогресс цел', async () => {
+  const app = seeded(); const before = snap(app);
+  const ac = new AbortController();
+  const p = playLesson('S-x', { el: new FakeEl('div'), inline, signal: ac.signal, loadStep: () => ({ run: () => new Promise(() => {}) }) }, app);
+  await tick(); ac.abort();
+  const res = await p;
+  assert.equal(res.left, true);
+  assert.equal(snap(app), before);
+});
+test('inline: упавший шаг — left, прогресс цел', async () => {
+  const app = seeded(); const before = snap(app);
+  const orig = console.error; console.error = () => {};
+  const res = await playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: async () => { throw new Error('x'); } }) }, app);
+  console.error = orig;
+  assert.equal(res.left, true);
+  assert.equal(snap(app), before);
+});

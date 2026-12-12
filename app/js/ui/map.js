@@ -56,7 +56,7 @@ function mapScreen(el, params, app) {
   app.akkordiy.pose('guitar');
   el.append(
     h('div', { class: 'topbar' },
-      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'),
+      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
       h('h1', { class: 'screen-title' }, 'Карта космоса')),
     h('div', { class: 'planets' }, app.content.planets.planets.map((p) => planetPanel(app, st, p))),
   );
