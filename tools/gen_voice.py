@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Генерация голоса Аккордия через ElevenLabs. Инкрементально: берёт только новые/изменённые реплики."""
+import argparse, hashlib, json, os, sys, time, urllib.error, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONTENT = os.path.join(ROOT, 'app', 'content')
+VOICE_DIR = os.path.join(ROOT, 'app', 'audio', 'voice')
+
+
+def text_hash(s):
+    return hashlib.sha1(s.encode('utf-8')).hexdigest()[:10]
+
+
+def _walk(o, out):
+    if isinstance(o, list):
+        for x in o:
+            _walk(x, out)
+    elif isinstance(o, dict):
+        if isinstance(o.get('id'), str) and isinstance(o.get('text'), str):
+            line = {'id': o['id'], 'text': o['text']}
+            if 'tts' in o:
+                line['tts'] = o['tts']
+            out.append(line)
+        for v in o.values():
+            _walk(v, out)
+
+
+def collect_lines(content_dir):
+    out = []
+    ld = os.path.join(content_dir, 'lessons')
+    if os.path.isdir(ld):
+        for name in sorted(os.listdir(ld)):
+            if name.endswith('.json') and not name.startswith('_'):
+                with open(os.path.join(ld, name), encoding='utf-8') as f:
+                    _walk(json.load(f), out)
+    common = os.path.join(content_dir, 'common.json')
+    if os.path.exists(common):
+        with open(common, encoding='utf-8') as f:
+            _walk(json.load(f), out)
+    return out
+
+
+def spoken(line):
+    return line.get('tts') or line['text']
+
+
+def plan_jobs(lines, manifest, voice_dir):
+    jobs = []
+    for l in lines:
+        if manifest.get(l['id']) == text_hash(spoken(l)) and os.path.exists(os.path.join(voice_dir, l['id'] + '.mp3')):
+            continue
+        jobs.append(l)
+    return jobs
+
+
+def read_key():
+    with open(os.path.join(ROOT, '.env'), encoding='utf-8') as f:
+        for raw in f:
+            k, sep, v = raw.strip().partition('=')
+            if sep and k.strip() == 'ELEVENLABS_API_KEY':
+                return v.strip().strip('"\'')
+    sys.exit('ELEVENLABS_API_KEY не найден в .env')
+
+
+def synth(text, voice, key):
+    url = 'https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_64' % voice['voice_id']
+    body = json.dumps({'text': text, 'model_id': voice['model_id'], 'voice_settings': voice['settings']}).encode('utf-8')
+    for attempt in range(3):
+        req = urllib.request.Request(url, data=body, method='POST', headers={
+            'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode('utf-8', 'replace')[:500]
+            print('HTTP %s: %s' % (e.code, detail), file=sys.stderr)
+            if (e.code == 429 or e.code >= 500) and attempt < 2:
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise SystemExit(1)
+        except urllib.error.URLError as e:
+            print('Сеть: %s' % e.reason, file=sys.stderr)
+            if attempt < 2:
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise SystemExit(1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--only', default='')
+    ap.add_argument('--max-chars', type=int, default=30000)
+    a = ap.parse_args()
+
+    os.makedirs(VOICE_DIR, exist_ok=True)
+    mpath = os.path.join(VOICE_DIR, 'manifest.json')
+    manifest = json.load(open(mpath, encoding='utf-8')) if os.path.exists(mpath) else {}
+    lines = collect_lines(CONTENT)
+    if a.only:
+        pre = [p.strip() for p in a.only.split(',') if p.strip()]
+        lines = [l for l in lines if any(l['id'].startswith(p) for p in pre)]
+    jobs = plan_jobs(lines, manifest, VOICE_DIR)
+    chars = sum(len(spoken(l)) for l in jobs)
+    print('К генерации: %d реплик, %d символов (всего реплик: %d)' % (len(jobs), chars, len(lines)))
+    if chars > a.max_chars:
+        sys.exit('Превышен лимит --max-chars %d' % a.max_chars)
+    if a.dry_run or not jobs:
+        return
+    voice = json.load(open(os.path.join(ROOT, 'tools', 'voices.json'), encoding='utf-8'))['akkordiy']
+    key = read_key()
+    for i, l in enumerate(jobs, 1):
+        audio = synth(spoken(l), voice, key)
+        path = os.path.join(VOICE_DIR, l['id'] + '.mp3')
+        tmp = path + '.tmp'
+        with open(tmp, 'wb') as f:
+            f.write(audio)
+        os.replace(tmp, path)
+        manifest[l['id']] = text_hash(spoken(l))
+        tmpm = mpath + '.tmp'
+        with open(tmpm, 'w', encoding='utf-8') as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmpm, mpath)
+        print('[%d/%d] %s' % (i, len(jobs), l['id']))
+
+
+if __name__ == '__main__':
+    main()
