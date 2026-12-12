@@ -8,7 +8,7 @@ const read = p => JSON.parse(readFileSync(p, 'utf8'));
 const listJson = d => existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.json')) : [];
 
 // Ещё не написанные уроки; список сокращается по мере задач 13–14.
-const TODO_LESSONS = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9', 'Z10'];
+const TODO_LESSONS = [];
 
 const songFiles = listJson('app/content/songs');
 const songs = new Map(songFiles.map(f => { const j = read(`app/content/songs/${f}`); return [j.id, loadSong(j)]; }));
@@ -64,8 +64,8 @@ test('общие реплики задачи 10: howTo (формулировки
   assert.deepEqual(common.howTo.fingers.map(l => l.text), ['Пальчик спит на своей струне', 'Дёрни к ладошке', 'Вернись в кроватку']);
   assert.deepEqual(Object.keys(common.play), ['together', 'solo', 'again', 'half']);
   for (const k of ['tempoSlower', 'tempoBack', 'tempoSlow', 'tempoFast']) assert.match(common[k]?.id, /^C-tempo/, k);
-  assert.deepEqual(Object.keys(common.tuner), ['start', 'other', 'done', 'dad']);
-  assert.deepEqual(Object.keys(common.earLines), ['listen', 'touch', 'again']);
+  assert.deepEqual(Object.keys(common.tuner), ['start', 'other', 'done']);
+  assert.deepEqual(Object.keys(common.earLines), ['listen', 'touch']);
   assert.deepEqual(Object.keys(common.echoLines), ['listen', 'turn', 'yes', 'again']);
   assert.deepEqual(Object.keys(common.pulseLines), ['steady', 'again']);
 });
