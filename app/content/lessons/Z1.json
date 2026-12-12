@@ -150,9 +150,9 @@
         "text": "Шагай по очереди на первой струне: Указка, Средняк. Играй ровно, в такт моему ритму."
       },
       "patterns": [
-        "ta ta ta ta",
         "ta ta ta ta ta ta ta ta",
-        "ta ta ta ta"
+        "ta ta ta ta ta ta ta ta",
+        "ta ta ta ta ta ta ta ta"
       ],
       "input": "string",
       "tempo": 60,
