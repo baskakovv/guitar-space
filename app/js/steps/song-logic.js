@@ -156,3 +156,15 @@ export function dropLeaks(onsets, leaks, expected, { windowMs = WINDOW_MS, semis
 
 /** Атака годится для засчитывания только с высотой: щелчок метронома безвысотный и в счёт не идёт никогда. */
 export function isScorableOnset(ev) { return Boolean(ev) && ev.freq > 0; }
+
+/**
+ * Итог прогона → прогресс. Рекорд пишется только за «Сам» с оценкой микрофона (verdict) по песне целиком;
+ * «Вместе», куски тактов и прогон без микрофона ничего не пишут. record — recordSong из store (передаётся снаружи, модуль остаётся чистым).
+ */
+export function applySongResult(state, { songId, level, solo, fullSong, verdict, tempo }, record) {
+  if (!solo || !fullSong || !verdict) return state;
+  return record(state, songId, level, { accuracy: verdict.accuracy, tempo });
+}
+
+/** Карточка «звёзды появятся с микрофоном» после «Сам» без микрофона: на последнем прогоне «Дальше» урока показываем сразу, до ожидания выбора. */
+export function noStarsPlan(runs, repeats) { return { more: runs < repeats, showNext: runs >= repeats }; }

@@ -47,7 +47,7 @@ async function songsScreen(el, params, app) {
     }
     body.replaceChildren(h('div', { class: 'my-grid' }, ...rep.cards.map((c) => {
       if (!c.known) return h('button', { class: 'my-tile my-locked', 'aria-label': 'Песня закрыта', onclick: () => say(L.locked) }, h('div', { class: 'my-q' }, '?'));
-      const chips = c.levels.map((l) => h('span', { class: `my-mini${l.open ? '' : ' off'}` }, LEVEL_ICON[l.level], l.open && l.stars ? starsText(l.stars) : ''));
+      const chips = c.levels.map((l) => h('span', { class: `my-mini${l.open ? '' : ' off'}` }, LEVEL_ICON[l.level], l.open ? stars3(l.stars) : ''));
       return h('button', { class: 'my-tile', 'data-song': c.id, onclick: () => showCard(c) }, h('div', { class: 'my-name' }, titles[c.id]), h('div', { class: 'my-minis' }, ...chips));
     })));
     say(L.intro);

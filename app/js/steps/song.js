@@ -11,11 +11,12 @@ import { judgeSong, WINDOW_MS } from '../core/judge.js';
 import { baseTempo, startTempo } from '../core/tempo.js';
 import { fingerTerm } from '../core/terms.js';
 import { parseSF } from '../core/notes.js';
+import { recordSong } from '../store/progress.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
-  dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult,
+  dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -310,10 +311,10 @@ export async function run(stage, step, app, ui) {
   }
   // «Сам» без микрофона: звёзд нет, объясняем и предлагаем ещё раз
   function showNoStars(more) {
-    return showOverlay([
+    return showOverlay([h('div', { class: 'sg-nomic' },
       h('div', { class: 'sg-stars' }, '🎤'),
       h('div', { class: 'sg-pct sg-pct-sm' }, 'Звёзды появятся, когда включён микрофон'),
-      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), more ? btn('btn-gold', 'Дальше ▶', 'next') : null)]);
+      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), more ? btn('btn-gold', 'Дальше ▶', 'next') : null))]);
   }
   ui.onCancel(() => resultRes?.('stop'));
 
@@ -353,7 +354,7 @@ export async function run(stage, step, app, ui) {
       if (out.verdict) {
         const v = out.verdict;
         if (best == null || v.accuracy > best) best = v.accuracy;
-        app.progress.update((s) => applySongResult(s, { songId: song.id, level, solo, fullSong, verdict: v, tempo: out.tempo }));
+        app.progress.update((s) => applySongResult(s, { songId: song.id, level, solo, fullSong, verdict: v, tempo: out.tempo }, recordSong));
         const adv = tempoAdvice({ accuracy: v.accuracy, tempo: out.tempo, base });
         const fin = runs >= repeats;
         const done = showResult(v, !fin);
@@ -365,8 +366,9 @@ export async function run(stage, step, app, ui) {
         choice = await Promise.race([done, finished]);
       } else if (!listenOnly) { // без микрофона оценки нет: честно говорим, что звёзды ждут микрофон
         ui.say(common.song.noMic);
-        choice = await Promise.race([showNoStars(runs < repeats), finished]);
-        if (runs >= repeats) showNext();
+        const plan = noStarsPlan(runs, repeats);
+        if (plan.showNext) showNext(); // как на пути с оценкой: «Дальше» урока доступно, пока карточка открыта
+        choice = await Promise.race([showNoStars(plan.more), finished]);
       } else if (runs >= repeats) showNext();
       if (choice === 'again') { runs = Math.max(0, runs - 1); action = 'play'; continue; }
       if (choice === 'stop' || !ui.alive()) break;
