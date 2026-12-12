@@ -29,7 +29,7 @@ test('каждая ссылка common.<путь> (и псевдоним const X
 });
 
 // Реплики, которые ещё ждут озвучки (gen_voice): после озвучки убрать из списка.
-const PENDING = new Set(['C-tuneNoMic', 'C-tunerNoMic']);
+const PENDING = new Set([]); // id новых реплик, ещё не озвученных gen_voice
 test('озвучка common.json: у каждой реплики есть mp3 и совпадающий хеш, либо она в списке ожидающих', () => {
   const dir = 'app/audio/voice';
   if (!existsSync(`${dir}/manifest.json`)) return; // озвучка ещё не лежит в репозитории
