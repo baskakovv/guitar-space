@@ -65,7 +65,7 @@ test('общие реплики задачи 10: howTo (формулировки
   assert.deepEqual(Object.keys(common.play), ['together', 'solo', 'again', 'half']);
   for (const k of ['tempoSlower', 'tempoBack', 'tempoSlow', 'tempoFast']) assert.match(common[k]?.id, /^C-tempo/, k);
   assert.deepEqual(Object.keys(common.tuner), ['start', 'other', 'done']);
-  assert.deepEqual(Object.keys(common.earLines), ['listen', 'touch']);
+  assert.deepEqual(Object.keys(common.earLines), ['listen', 'touch', 'play']);
   assert.deepEqual(Object.keys(common.echoLines), ['listen', 'turn', 'yes', 'again']);
   assert.deepEqual(Object.keys(common.pulseLines), ['steady', 'again']);
 });

@@ -228,6 +228,7 @@ body[data-screen=tuner] #akk .bubble::after { left: -26px; bottom: 30px; top: au
 .ear-opts { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
 .ear-opt { width: 280px; min-height: 190px; border-radius: 40px; border: 5px solid var(--edge); background: rgba(10, 16, 48, .9); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 8px 0 rgba(0, 0, 0, .35); }
 .ear-opt:active { transform: translateY(5px); }
+.ear-view { cursor: default; pointer-events: none; box-shadow: none; opacity: .92; }
 .ear-str { width: 180px; border-color: var(--c); }
 .ear-icon { font-size: 92px; line-height: 1; }
 .ear-label { font-size: 38px; font-weight: 900; }

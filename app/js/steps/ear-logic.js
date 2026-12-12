@@ -27,3 +27,8 @@ export function makeEarRounds(game, strings, rounds, rng = Math.random) {
   }
   return out;
 }
+
+/** Режим ответа: при работающем микрофоне и вариантах-номерах струн ('1'..'6') ребёнок играет ответ ('play'), иначе нажимает ('tap'). */
+export function earMode({ micOk, options }) {
+  return micOk && Array.isArray(options) && options.length > 0 && options.every((v) => /^[1-6]$/.test(String(v))) ? 'play' : 'tap';
+}
