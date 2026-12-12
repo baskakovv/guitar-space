@@ -75,6 +75,7 @@ export async function playLesson(lessonId, opts, app) {
     return await run(lessonId, opts, app);
   } finally {
     if (document.body?.dataset) delete document.body.dataset.layout;
+    document.body?.style?.removeProperty('--lp-nav-w');
     if (snap) {
       app.progress.update((s) => {
         const done = { ...s.done };
@@ -92,6 +93,9 @@ async function run(lessonId, opts, app) {
   const n = steps.length;
   const common = app.content.common;
   const akk = app.akkordiy;
+  // фон экрана — картинка планеты урока (planets.json → bg); у урока вне планет остаётся кабина по умолчанию
+  const planetBg = app.content.planets?.planets?.find((p) => p.lessons.includes(lessonId))?.bg;
+  if (planetBg && el.style) el.style.backgroundImage = `url(${planetBg})`;
   let state = { i: clampStart(opts.fromStep, n), n };
   const scores = seedScores(app.progress.get().current, lessonId, state.i);
   let ctl = null;
@@ -135,10 +139,22 @@ async function run(lessonId, opts, app) {
   }
 
   const fromStep = state.i;
+  // Реплика Аккордия в широкой раскладке стоит между группами кнопок вверху: узнаём, сколько места они занимают с краёв
+  function measureNav() {
+    if (!document.body?.style?.setProperty || !homeBtn.getBoundingClientRect) return;
+    const vw = document.documentElement.clientWidth || 1024;
+    const l = homeBtn.getBoundingClientRect(), b = backBtn.getBoundingClientRect();
+    const a = againBtn.getBoundingClientRect(), d = dadBtn.hidden ? a : dadBtn.getBoundingClientRect();
+    const left = b.right > 0 ? b.right : 0, right = vw - Math.min(a.left, d.left);
+    document.body.style.setProperty('--lp-nav-w', `${Math.ceil(Math.max(left, right, l.right))}px`);
+  }
+  const onResize = () => { if (!el.isConnected) globalThis.window?.removeEventListener?.('resize', onResize); else measureNav(); };
+  globalThis.window?.addEventListener?.('resize', onResize);
   function setLayout(mode) {
     const m = mode === 'wide' ? 'wide' : 'normal';
     el.dataset.layout = m;
     if (document.body?.dataset) document.body.dataset.layout = m;
+    globalThis.requestAnimationFrame?.(measureNav);
   }
 
   function makeUi(c, stage, idx) {
@@ -160,6 +176,24 @@ async function run(lessonId, opts, app) {
       /** Шаг сообщает, как встать на паузу на время объяснения и как продолжить: {pause(), resume()}. Микрофон и засчитывание общие. */
       onExplain(hooks) { app.explainHooks = hooks; c.onCancel(() => { if (app.explainHooks === hooks) app.explainHooks = null; }); },
       pose(p) { if (alive()) akk.pose(p); },
+      /** Плавно меняет фон экрана на другую картинку (оттаявшая планета). Резолвится true, если картинка загрузилась. */
+      crossfadeBg(url, ms = 2200) {
+        if (!alive()) return Promise.resolve(false);
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            if (!alive()) return resolve(false);
+            const layer = h('div', { class: 'lp-bg-fade' });
+            layer.style.backgroundImage = `linear-gradient(180deg, rgba(5, 8, 30, .35), rgba(5, 8, 30, .15) 40%, rgba(5, 8, 30, .45)), url(${url})`;
+            el.prepend(layer);
+            layer.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms, fill: 'forwards', easing: 'ease-in-out' });
+            c.onCancel(() => layer.remove());
+            resolve(true);
+          };
+          img.onerror = () => resolve(false);
+          img.src = url;
+        });
+      },
       /** Аккордий говорит; в `?silent=1` не ждём озвучку дольше секунды. */
       async say(line, pose) {
         if (!alive() || !line) return;

@@ -1,12 +1,15 @@
-// Шаг melt «Растопи лёд»: на льдине цель (номер струны, сольфеджио или цветное пятно ноты), верная нота топит льдину,
-// ёлка постепенно оттаивает; после всех раундов — ёлка в огоньках и реплика meltDone.
+// Шаг melt «Растопи лёд»: на льдине цель (номер струны, сольфеджио или цветное пятно ноты), верная нота топит льдину.
+// Ёлка во льду нарисована на фоне Зимней планеты (фон задаёт плеер); поверх — свечение, капли, а в конце фон плавно
+// сменяется на оттаявший (winter-thawed.webp), загораются огоньки и летят искры. Нет файла — остаются огоньки и искры.
 import { h } from '../ui/screens.js';
 import { s } from '../ui/visuals/svg.js';
 import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { freqToMidi, sfToMidi, parseSF, midiToName } from '../core/notes.js';
 import { createMelt, meltLeftFinger } from './melt-logic.js';
+import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
 
+const THAWED_BG = 'assets/bg/winter-thawed.webp';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DAD = 'Льдинка показывает, какую ноту сыграть. Верная нота растапливает лёд, и ёлка оживает. Если на льдинке цветное пятно, это цвет ноты.';
 
@@ -22,25 +25,6 @@ function floeSvg() {
   return svg;
 }
 
-function treeSvg() {
-  const svg = s('svg', { class: 'mt-tree', viewBox: '0 0 260 420' });
-  const tiers = ['M130 40 L205 150 L55 150 Z', 'M130 105 L225 230 L35 230 Z', 'M130 180 L245 320 L15 320 Z'];
-  const tree = s('g', {});
-  tree.append(s('rect', { x: 112, y: 318, width: 36, height: 70, rx: 6, fill: '#7a4a28' }));
-  tiers.forEach((d) => tree.append(s('path', { d, fill: '#2f9e5b', stroke: '#1d6b3c', 'stroke-width': 5, 'stroke-linejoin': 'round' })));
-  tree.append(s('path', { d: 'M130 18 l8 18 19 3 -14 13 4 19 -17 -9 -17 9 4 -19 -14 -13 19 -3 z', fill: '#ffd60a', stroke: '#ffb21e', 'stroke-width': 3 }));
-  const lights = s('g', { class: 'mt-lights' });
-  [[130, 90, '#ff4d4d'], [105, 130, '#ffd60a'], [158, 138, '#4cc9f0'], [85, 200, '#ff9f1c'], [130, 190, '#9b5de5'], [178, 205, '#ff4d4d'], [60, 290, '#4cc9f0'], [112, 275, '#ffd60a'], [165, 285, '#3ddc84'], [205, 300, '#ff9f1c']]
-    .forEach(([cx, cy, f], i) => lights.append(s('circle', { cx, cy, r: 8, fill: f, style: `animation-delay:${(i % 5) * 0.18}s` })));
-  // ледяная корка: те же силуэты, прозрачность убывает с каждым раундом
-  const ice = s('g', { class: 'mt-ice' });
-  tiers.forEach((d) => ice.append(s('path', { d, fill: '#d6f3ff', stroke: '#ffffff', 'stroke-width': 6, 'stroke-linejoin': 'round' })));
-  ice.append(s('rect', { x: 112, y: 318, width: 36, height: 70, rx: 6, fill: '#bfe9fa' }), s('path', { d: 'M130 40 L168 96 L130 100 Z M130 105 L180 168 L130 172 Z', fill: '#fff', opacity: .55 }));
-  svg.append(tree, lights, ice);
-  svg._ice = ice;
-  return svg;
-}
-
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
   const { targets, rounds } = step;
@@ -52,26 +36,51 @@ export async function run(stage, step, app, ui) {
   ensureMic(app);
 
   // ---------- сцена ----------
-  const scene = h('div', { class: 'mt' }, h('div', { class: 'mt-shade' }));
+  const scene = h('div', { class: 'mt' });
+  const fx = h('div', { class: 'mt-fx' }); // слой эффектов в координатах нарисованного фона
   const count = h('div', { class: 'mt-count' });
   const floeBox = h('div', { class: 'mt-floe-box' });
   const floeHost = h('div', { class: 'mt-floe' });
   const fbHost = h('div', { class: 'mt-fb', hidden: true });
   floeBox.append(floeHost, fbHost);
-  const tree = treeSvg();
-  const treeBox = h('div', { class: 'mt-tree-box' }, tree);
-  const manual = createManual({ label: 'Получилось ✓', onClick: () => feedMidi(sfToMidi(melt.current())) });
+  const glow = h('div', { class: 'mt-glow' });
+  fx.append(glow);
+  const manual = createManual({ label: 'Получилось ✓', onClick: () => { const c = melt.current(); if (c) feedMidi(sfToMidi(c)); } });
   const ctl = h('div', { class: 'mt-ctl' }, manual.el);
-  scene.append(count, floeBox, treeBox, ctl);
+  scene.append(fx, count, floeBox, ctl);
   stage.append(scene);
   let fb = null;
-  ui.onCancel(() => { fb?.destroy(); scene.remove(); });
+
+  // положение эффектов: точки картинки 1600×900 → экран при background-size: cover, position: center
+  const screenEl = stage.closest('.screen') ?? document.body;
+  const placed = []; // {el, pt|box}
+  function layoutFx() {
+    const sr = screenEl.getBoundingClientRect(), mr = scene.getBoundingClientRect();
+    if (!sr.width) return;
+    const map = coverMap(IMG_W, IMG_H, sr.width, sr.height);
+    const dx = sr.left - mr.left, dy = sr.top - mr.top;
+    const at = (pt) => { const p = imageToScreen(pt, map); return { x: p.x + dx, y: p.y + dy }; };
+    for (const it of placed) {
+      if (it.box) {
+        const a = at({ x: it.box.x0, y: it.box.y0 }), b = at({ x: it.box.x1, y: it.box.y1 });
+        Object.assign(it.el.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` });
+      } else { const p = at(it.pt); it.el.style.left = `${p.x}px`; it.el.style.top = `${p.y}px`; }
+    }
+    scene._map = map; scene._dx = dx; scene._dy = dy;
+  }
+  const place = (el, spec) => { placed.push({ el, ...spec }); fx.append(el); layoutFx(); return el; };
+  placed.push({ el: glow, box: ICE_BOX });
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(layoutFx) : null;
+  ro?.observe(screenEl); ro?.observe(scene);
+  requestAnimationFrame(layoutFx);
+  ui.onCancel(() => { ro?.disconnect(); fb?.destroy(); scene.remove(); });
   if (!micOk(app)) { manual.show(); manual.note(true); }
 
   const dots = [];
   for (let i = 0; i < rounds; i++) { const d = h('span', {}, '❄️'); dots.push(d); count.append(d); }
   const paintCount = () => dots.forEach((d, i) => { const off = i < melt.done(); d.textContent = off ? '💧' : '❄️'; d.className = off ? 'off' : ''; });
-  const setIce = () => { tree._ice.style.opacity = String(Math.max(0, 1 - melt.done() / rounds)); };
+  // с каждой льдинкой лёд на картинке теплеет: свечение растёт, с блока падают капли
+  const setIce = () => { glow.style.opacity = String((melt.done() / rounds) * 0.85); };
 
   let saidFretted = false;
   function showTarget() {
@@ -101,6 +110,14 @@ export async function run(stage, step, app, ui) {
       host.append(d); setTimeout(() => d.remove(), 1200);
     }
   }
+  // капли стекают с ледяного блока на картинке
+  function iceDrops(n = 5) {
+    for (let i = 0; i < n; i++) {
+      const pt = { x: ICE_BOX.x0 + 40 + Math.random() * (ICE_BOX.x1 - ICE_BOX.x0 - 80), y: ICE_BOX.y0 + 120 + Math.random() * (ICE_BOX.y1 - ICE_BOX.y0 - 260) };
+      const d = place(h('div', { class: 'mt-drop mt-drop-ice', style: { animationDelay: `${i * 0.12}s` } }), { pt });
+      setTimeout(() => { d.remove(); const k = placed.findIndex((x) => x.el === d); if (k >= 0) placed.splice(k, 1); }, 1400);
+    }
+  }
 
   let busy = false, finished = null;
   const done = new Promise((r) => { finished = r; });
@@ -113,7 +130,7 @@ export async function run(stage, step, app, ui) {
       busy = true;
       app.audio.synth.chime('melt');
       floeHost.className = 'mt-floe melting';
-      drops(floeHost);
+      drops(floeHost); iceDrops();
       paintCount(); setIce();
       ui.later(760, () => {
         if (melt.isDone()) { floeHost.replaceChildren(); fbHost.hidden = true; finished(); return; }
@@ -135,11 +152,23 @@ export async function run(stage, step, app, ui) {
   if (!ui.alive()) return { score: null };
 
   // ---------- ёлка оттаяла ----------
-  tree.classList.add('thawed');
-  drops(treeBox, 10);
+  glow.style.opacity = '1';
+  const fade = ui.crossfadeBg(THAWED_BG, 2400); // если файла нет, остаются огоньки, свечение и искры поверх нарисованной ёлки
+  const cx = (TREE_BOX.x0 + TREE_BOX.x1) / 2, cy = (TREE_BOX.y0 + TREE_BOX.y1) / 2;
+  treeLightPoints().forEach((pt, i) => {
+    const colors = ['#ff4d4d', '#ffd60a', '#4cc9f0', '#ff9f1c', '#9b5de5', '#3ddc84'];
+    const l = place(h('div', { class: 'mt-light', style: { background: colors[i % colors.length], animationDelay: `${(i % 5) * 0.18}s`, transitionDelay: `${0.5 + i * 0.07}s` } }), { pt });
+    requestAnimationFrame(() => l.classList.add('on'));
+  });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = 60 + Math.random() * 90;
+    const sp = place(h('div', { class: 'mt-spark', style: { '--dx': `${Math.cos(a) * r}px`, '--dy': `${Math.sin(a) * r - 20}px`, animationDelay: `${(i % 4) * 0.08}s` } }, '✦'), { pt: { x: cx, y: cy } });
+    setTimeout(() => sp.remove(), 1800);
+  }
+  iceDrops(8);
   app.audio.synth.chime('star');
   ui.pose('celebrate');
-  await ui.say(pick(common.meltDone), 'celebrate');
+  await Promise.all([ui.say(pick(common.meltDone), 'celebrate'), fade]);
   const score = melt.score();
   await ui.setNext();
   return { score };

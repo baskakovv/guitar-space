@@ -2,7 +2,7 @@
 import { WINDOW_MS } from '../core/judge.js';
 import { judgeExpected } from '../core/match.js';
 import { suggest, slower } from '../core/tempo.js';
-import { parseSF } from '../core/notes.js';
+import { parseSF, freqToMidi } from '../core/notes.js';
 import { fingerFor, fingerForString } from '../ui/visuals/geometry.js';
 
 // ---------- рано / вовремя / поздно ----------
@@ -42,6 +42,7 @@ export function createWaitLogic(events) {
       wrong++;
       return { kind: 'wrong', idx: i };
     },
+    isHit: (k) => k < i,
     isDone: () => i >= events.length,
     stats: () => ({ hits, wrong }),
   };
@@ -74,7 +75,7 @@ export function tempoAdvice({ accuracy, tempo, base }) {
 
 // ---------- рекорд ----------
 export function bestRecord(prev, { accuracy, tempo }) {
-  if (prev && prev.accuracy >= accuracy) return prev;
+  if (prev && (prev.accuracy > accuracy || (prev.accuracy === accuracy && prev.tempo >= tempo))) return prev;
   return { accuracy, tempo, stars: accuracy >= 0.85 ? 3 : accuracy >= 0.6 ? 2 : 1 };
 }
 
@@ -122,4 +123,41 @@ export function formLength(song, level) {
   if (Array.isArray(f)) return f.length;
   if (f && Array.isArray(f[level])) return f[level].length;
   return song.bars[level].length;
+}
+
+/** Рекорд ведётся только за песню целиком (куски тактов — тренировка). */
+export function isFullSong(song, level, bars) {
+  return !bars || (bars[0] === 0 && bars[1] >= formLength(song, level) - 1);
+}
+/** Номер такта (как на чипах «Такты») для первого такта после счёта на дорожке. Затакт — «0». */
+export function firstBarNo(song, bars) {
+  const from = bars ? bars[0] : 0;
+  const f0 = song.pickup && from === 0 ? 1 : from;
+  return song.pickup ? f0 : f0 + 1;
+}
+/** Режим по умолчанию: «Вместе», пока по песне и уровню нет рекорда; step.double (true/false) перекрывает. */
+export function defaultTogether({ record, double } = {}) {
+  if (typeof double === 'boolean') return double;
+  return !record;
+}
+
+// ---------- защита от утечки: оркестр и колокольчик не считаются игрой ребёнка ----------
+/** Звуки приложения, которые могут утечь в микрофон: [{tSec, midi}] (щипки оркестра и колокольчик, без щелчков). */
+export function leakItems(items, startMs, msPerBeat) {
+  return items.filter(i => i.kind !== 'click' && i.midi > 0).map(i => ({ tSec: (startMs + i.beat * msPerBeat) / 1000, midi: i.midi }));
+}
+/**
+ * Отбрасывает атаку, если её высота (округлённый MIDI) в пределах ±semis полутона от звука приложения и она в пределах
+ * ±windowMs от него, кроме случая, когда она так же близка к ноте, которую ребёнок должен играть в этот момент.
+ * onsets [{tMs, freq}], leaks [{tSec, midi}], expected [{tSec, midis}] → onsets без утечек. Атаки без высоты не трогаем.
+ * Колокольчик лежит ровно на +12 над партией: его высота — утечка, а собственная нота ребёнка (−12) остаётся.
+ */
+export function dropLeaks(onsets, leaks, expected, { windowMs = 150, semis = 1 } = {}) {
+  const w = windowMs / 1000;
+  return onsets.filter(o => {
+    if (!(o.freq > 0)) return true;
+    const m = Math.round(freqToMidi(o.freq)), t = o.tMs / 1000;
+    if (!leaks.some(l => Math.abs(t - l.tSec) <= w && Math.abs(m - l.midi) <= semis)) return true;
+    return expected.some(e => Math.abs(t - e.tSec) <= w && e.midis.some(x => Math.abs(m - x) <= semis));
+  });
 }

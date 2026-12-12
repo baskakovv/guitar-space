@@ -9,6 +9,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
  */
 export function createTempoControl({ tempo, onChange, compact = false }) {
   let t = tempo;
+  let locked = false;
   const el = mk('div', compact ? 'tempo-ctl compact' : 'tempo-ctl');
   const down = mk('button', 'tempo-btn tempo-down'); down.setAttribute('aria-label', 'Медленнее'); down.append(mk('span', 'tempo-ico', '🐢'), mk('span', 'tempo-cap', 'Медленнее'));
   const up = mk('button', 'tempo-btn tempo-up'); up.setAttribute('aria-label', 'Быстрее'); up.append(mk('span', 'tempo-ico', '🐇'), mk('span', 'tempo-cap', 'Быстрее'));
@@ -19,8 +20,8 @@ export function createTempoControl({ tempo, onChange, compact = false }) {
   function paint() {
     num.textContent = String(t);
     heart.style.animationDuration = `${(60 / t).toFixed(3)}s`;
-    down.disabled = t <= TEMPO_STEPS[0];
-    up.disabled = t >= TEMPO_STEPS[TEMPO_STEPS.length - 1];
+    down.disabled = locked || t <= TEMPO_STEPS[0];
+    up.disabled = locked || t >= TEMPO_STEPS[TEMPO_STEPS.length - 1];
   }
   const change = (nt) => { if (nt === t) return; t = nt; paint(); onChange?.(t); };
   down.addEventListener('click', () => change(slower(t)));
@@ -30,6 +31,8 @@ export function createTempoControl({ tempo, onChange, compact = false }) {
     el,
     get: () => t,
     set(nt) { t = nt; paint(); },
+    /** Заблокировать кнопки (идёт прогон). */
+    setDisabled(on) { locked = Boolean(on); paint(); },
     /** Подсветить 🐢 (Аккордий предложил помедленнее). */
     hint(on) { down.classList.toggle('hint', Boolean(on)); },
     destroy() { el.remove(); },

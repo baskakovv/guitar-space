@@ -16,10 +16,11 @@ import { ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual 
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, laneLabels, scheduleItems, formLength,
+  dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const DAD = 'Фёдор играет свою партию, а оркестр приложения играет остальное. 🐾 «Жду» останавливает дорожку на каждой ноте: удобно разучивать. 🔁 «Кусочек» крутит выбранные такты. Метки «рано / вовремя / поздно» тихие, без голоса.';
+const DAD = 'Фёдор играет свою партию, а оркестр приложения играет остальное. «Вместе»: приложение подыгрывает его строку колокольчиком, без оценки. «Сам»: оценка и звёзды. 🐾 «Жду» останавливает дорожку на каждой ноте. 🔁 «Кусочек» крутит выбранные такты. Метки «рано / вовремя / поздно» тихие.';
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
@@ -31,14 +32,17 @@ export async function run(stage, step, app, ui) {
   const synth = app.audio.synth, ctx = app.audio.ctx;
   const nForm = formLength(song, level);
   const range = step.bars ? [step.bars[0], step.bars[1]] : [0, nForm - 1];
-  const base = baseTempo(step, song, level);
-  let tempo = startTempo(base, settingsNow());
+  // совет по темпу считается от папиного стартового темпа (настройка «Всё помедленнее»), а не от «чистого» base
+  const base = startTempo(baseTempo(step, song, level), settingsNow());
+  let tempo = base;
+  const fullSong = isFullSong(song, level, step.bars);
   const full = timeline(song, level, { bars: step.bars });
   const fingerSpec = step.finger ?? defaultFinger(full.events);
   const used = [...new Set(songFingers(full.events, fingerSpec))];
   const labels = laneLabels(full.events);
   const rows = [...new Set(full.events.flatMap((e) => e.sf.map((sf) => parseSF(sf).string)))].sort((a, b) => a - b);
-  const judging = micOk(app) && !listenOnly;
+  const canJudge = () => micOk(app) && !listenOnly;
+  let together = !listenOnly && defaultTogether({ record: app.progress.get().songs?.[song.id]?.[level], double: step.double });
 
   ui.layout('wide');
   ui.pose('guitar');
@@ -73,9 +77,10 @@ export async function run(stage, step, app, ui) {
   const tempoCtl = createTempoControl({ compact: true, tempo, onChange: (t) => { ui.say(t < tempo ? common.tempoSlow : common.tempoFast); tempo = t; } });
   const waitBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Жду', onclick: () => setPractice(practice === 'wait' ? 'song' : 'wait') }, '🐾', h('span', {}, 'Жду'));
   const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => setPractice(practice === 'loop' ? 'song' : 'loop') }, '🔁', h('span', {}, 'Кусочек'));
+  const modeBtn = h('button', { class: 'btn btn-ghost sg-mode-btn', hidden: listenOnly, onclick: () => setTogether(!together) });
   const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
   const manual = createManual({ label: 'Получилось ✓', onClick: () => manualHit() });
-  ctl.append(tempoCtl.el, waitBtn, loopBtn, manual.el, goBtn);
+  ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, manual.el, goBtn);
   if (!micOk(app) && !listenOnly) { manual.show(); manual.note(true); }
 
   const bars = []; for (let i = range[0]; i <= range[1]; i++) bars.push(i);
@@ -102,22 +107,34 @@ export async function run(stage, step, app, ui) {
     if (m === 'wait') ui.say(common.song.wait);
     if (m === 'loop' && !loopSel) ui.say(common.song.loop);
   }
-  function setRunning(on) {
-    running = on;
-    goBtn.textContent = on ? '■ Стоп' : '▶ Играть';
-    goBtn.classList.toggle('btn-gold', !on); goBtn.classList.toggle('btn-ghost', on);
-    waitBtn.disabled = on; loopBtn.disabled = on;
+  function setTogether(on) {
+    if (running || !result.hidden) return;
+    together = Boolean(on) && !listenOnly;
+    modeBtn.replaceChildren(h('span', {}, together ? '🔔' : '🎸'), h('span', {}, together ? 'Вместе' : 'Сам'));
+    modeBtn.setAttribute('aria-label', together ? 'Вместе: приложение подыгрывает' : 'Сам: оценка и звёзды');
+    modeBtn.classList.toggle('on', together);
   }
+  setTogether(together);
+  // пока идёт прогон или открыт итог, режимы и темп не меняются
+  function refreshCtl() {
+    const overlay = !result.hidden;
+    waitBtn.disabled = loopBtn.disabled = modeBtn.disabled = running || overlay;
+    tempoCtl.setDisabled(running);
+    goBtn.textContent = running ? '■ Стоп' : '▶ Играть';
+    goBtn.classList.toggle('btn-gold', !running); goBtn.classList.toggle('btn-ghost', running);
+  }
+  function setRunning(on) { running = on; refreshCtl(); }
   function onGo() {
     if (running) { stopReq = true; return; }
+    if (!result.hidden) { closeResult('again'); return; } // «Играть» при открытом итоге = ещё раз
     playResolve?.('play');
   }
 
   // ---------- дорожка ----------
   let lane = null, cur = null; // cur — текущий прогон {kind, ...}
-  function mountLane(tl, count) {
+  function mountLane(tl, count, bars) {
     lane?.destroy();
-    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, totalBeats: tl.totalBeats, rows, tags: true, count });
+    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, totalBeats: tl.totalBeats, rows, tags: true, count, firstBarNo: firstBarNo(song, bars) });
     return lane;
   }
   let lastFinger;
@@ -127,36 +144,38 @@ export async function run(stage, step, app, ui) {
     legend?.setActive(f ?? null); legend?.setPlaying(f ?? null);
   }
   function showStatic() { // покой: первая нота на линии «сейчас»
-    mountLane(timeline(song, level, { bars: step.bars }), true);
+    mountLane(timeline(song, level, { bars: step.bars }), true, step.bars);
     paintFinger(null);
   }
 
   // ---------- звук ----------
+  let passTempo = tempo; // темп текущего прогона: фиксируем в начале, им же считаем итог и рекорд
   const playItem = (it, when) => {
-    const sec = (it.dur * 60) / tempo;
+    const sec = (it.dur * 60) / passTempo;
     if (it.kind === 'click') synth.click(when, it.accent);
     else if (it.kind === 'bell') synth.bell(it.midi, when, { gain: it.gain, dur: Math.max(0.5, sec) });
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
-  let transport = null, raf = 0;
-  function teardown() { transport?.stop(); cancelAnimationFrame(raf); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
+  let transport = null, raf = 0, waitIv = 0, glideRaf = 0;
+  function teardown() { transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app) || !cur || !(ev.freq > 0)) return;
     if (cur.kind === 'wait') return waitFeed(ev.freq);
     if (!cur.judged) return;
-    const tMs = micTime(app, ev);
-    cur.onsets.push({ tMs, freq: ev.freq });
-    const m = matchOnset({ events: cur.events, used: cur.used, tMs, startMs: cur.startMs, msPerBeat: cur.msPerBeat });
+    const o = { tMs: micTime(app, ev), freq: ev.freq };
+    if (!dropLeaks([o], cur.leaks, cur.expected).length) return; // это оркестр или колокольчик, а не гитара ребёнка
+    cur.onsets.push(o);
+    const m = matchOnset({ events: cur.events, used: cur.used, tMs: o.tMs, startMs: cur.startMs, msPerBeat: cur.msPerBeat });
     if (!m) return;
     cur.used.add(m.idx);
-    const ok = pitchOk(ev.freq, cur.events[m.idx]);
+    const ok = pitchOk(o.freq, cur.events[m.idx]);
     cur.lane.mark(m.idx, ok ? 'hit' : 'wrong');
     if (ok) cur.lane.tag(m.idx, classifyTiming(m.errMs));
   });
 
-  // ---------- объяснение: стоим и потом начинаем прогон заново ----------
+  // ---------- объяснение: прогон останавливается, после «Понятно» ждём «Играть» ----------
   let gate = null, gateRes = null;
   ui.onExplain({
     pause() { if (running && cur?.kind !== 'wait') { stopReq = true; gate = new Promise((r) => { gateRes = r; }); } },
@@ -164,29 +183,34 @@ export async function run(stage, step, app, ui) {
   });
 
   // ---------- прогон под оркестр ----------
-  function scoredPass(opts, { judged }) {
+  // double — колокольчик на октаву выше поверх партии ребёнка («Вместе»); judged — размечать атаки микрофона
+  function scoredPass(opts, { judged, double }) {
     const tl = timeline(song, level, opts), orch = orchestra(song, level, opts);
-    const ln = mountLane(tl, true);
-    const msPerBeat = 60000 / tempo;
+    const ln = mountLane(tl, true, opts.bars);
+    passTempo = tempo;
+    const msPerBeat = 60000 / passTempo;
     const lead = 0.4;
-    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(step.double) });
-    transport = createTransport(ctx, { tempo });
+    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double) });
+    transport = createTransport(ctx, { tempo: passTempo });
     transport.start(items.map((it) => ({ beat: it.beat, play: (when) => playItem(it, when) })), lead);
     const startMs = performance.now() + lead * 1000;
     if (listenOnly) muteFor(app, tl.totalBeats * msPerBeat + lead * 1000 + 1500);
+    app.akkordiy?.clear?.(); // во время прогона реплика не закрывает дорожку
     const fing = songFingers(tl.events, fingerSpec);
-    cur = { kind: 'song', lane: ln, events: tl.events, onsets: [], used: new Set(), startMs, msPerBeat, judged };
+    const leaks = leakItems(items, startMs, msPerBeat);
+    const expected = tl.events.map((e) => ({ tSec: (startMs + e.beat * msPerBeat) / 1000, midis: e.midis }));
+    cur = { kind: 'song', lane: ln, events: tl.events, onsets: [], used: new Set(), startMs, msPerBeat, judged, leaks, expected };
     const pass = cur;
     return new Promise((resolve) => {
       const end = (aborted) => {
         cancelAnimationFrame(raf); transport?.stop(); paintFinger(null);
         let verdict = null;
         if (!aborted && judged) {
-          verdict = judgeSong(tl.events, pass.onsets, { msPerBeat, startMs, windowMs: WINDOW_MS, latencyMs: 0 });
-          verdict.results.forEach((r, i) => { ln.mark(i, r); if (r === 'hit') ln.tag(i, classifyTiming(verdict.errors[i])); });
+          verdict = judgeSong(tl.events, dropLeaks(pass.onsets, leaks, expected), { msPerBeat, startMs, windowMs: WINDOW_MS, latencyMs: 0 });
+          verdict.results.forEach((r, i) => { ln.mark(i, r); if (r !== 'hit') ln.tag(i, null); });
         }
         cur = null;
-        resolve({ aborted, verdict });
+        resolve({ aborted, verdict, tempo: passTempo });
       };
       const frame = () => {
         if (!ui.alive() || stopReq) return end(true);
@@ -202,7 +226,8 @@ export async function run(stage, step, app, ui) {
   }
 
   // ---------- ждущий режим ----------
-  let waitDone = null, waitLogic = null, waitBeat = 0, glideRaf = 0;
+  let waitDone = null, waitLogic = null, waitBeat = 0;
+  ui.onCancel(() => clearInterval(waitIv));
   function glide(to) {
     cancelAnimationFrame(glideRaf);
     const from = waitBeat, t0 = performance.now();
@@ -217,8 +242,7 @@ export async function run(stage, step, app, ui) {
   function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); }
   function waitFeed(freq) {
     const r = waitLogic.feed(freq);
-    if (r.kind === 'ignored') return;
-    waitApply(r);
+    if (r.kind !== 'ignored') waitApply(r);
   }
   function waitApply(r) {
     const i = r.idx;
@@ -226,47 +250,65 @@ export async function run(stage, step, app, ui) {
       lane.mark(i, 'hit');
       if (waitLogic.isDone()) { paintFinger(null); waitDone?.('done'); return; }
       glide(waitLogic.beat()); waitFinger();
-    } else { lane.mark(i, 'wrong'); setTimeout(() => { if (cur?.kind === 'wait') lane?.mark(i, null); }, 600); }
+    } else {
+      lane.mark(i, 'wrong');
+      // «неверно» гасим, только пока нота так и не сыграна (иначе сотрём настоящее попадание)
+      setTimeout(() => { if (cur?.kind === 'wait' && waitLogic.index() === i && !waitLogic.isHit(i)) lane?.mark(i, null); }, 600);
+    }
   }
   function manualHit() {
     if (cur?.kind === 'wait' && !waitLogic.isDone()) waitApply({ kind: 'hit', idx: waitLogic.index() });
-    else if (cur?.kind === 'wait') return;
   }
   async function waitPass(opts) {
     const tl = timeline(song, level, opts);
-    mountLane(tl, false);
+    mountLane(tl, false, opts.bars);
     waitLogic = createWaitLogic(tl.events);
     cur = { kind: 'wait', events: tl.events, fing: songFingers(tl.events, fingerSpec) };
     waitBeat = waitLogic.beat(); lane.update(waitBeat); lastFinger = undefined; waitFinger();
     const out = await new Promise((resolve) => {
-      const iv = setInterval(() => { if (stopReq || !ui.alive()) { clearInterval(iv); resolve('stop'); } }, 120);
-      ui.onCancel(() => clearInterval(iv));
-      waitDone = (v) => { clearInterval(iv); resolve(v); };
+      clearInterval(waitIv);
+      waitIv = setInterval(() => { if (stopReq || !ui.alive()) { clearInterval(waitIv); resolve('stop'); } }, 120);
+      waitDone = (v) => { clearInterval(waitIv); resolve(v); };
     });
     cancelAnimationFrame(glideRaf); cur = null; paintFinger(null);
     return out;
   }
 
-  // ---------- результат ----------
-  function showResult(verdict, canNext) {
-    const st = verdict.stars;
-    result.replaceChildren(
-      h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= st ? '' : 'off' }, '⭐'))),
-      h('div', { class: 'sg-pct' }, `${Math.round(verdict.accuracy * 100)}%`),
-      h('div', { class: 'sg-result-btns' },
-        h('button', { class: 'btn btn-ghost', onclick: () => closeResult('again') }, '🔁 Ещё раз'),
-        canNext ? h('button', { class: 'btn btn-gold', onclick: () => closeResult('next') }, 'Дальше ▶') : null));
+  // ---------- итог ----------
+  let resultRes = null;
+  function showOverlay(children) {
+    result.replaceChildren(...children);
     result.hidden = false;
+    refreshCtl();
     return new Promise((r) => { resultRes = r; });
   }
-  let resultRes = null;
-  function closeResult(v) { result.hidden = true; resultRes?.(v); resultRes = null; }
+  function closeResult(v) { result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
+  const btn = (cls, label, v) => h('button', { class: `btn ${cls}`, onclick: () => closeResult(v) }, label);
+  function showResult(verdict, canNext) {
+    const st = verdict.stars;
+    return showOverlay([
+      h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= st ? '' : 'off' }, '⭐'))),
+      h('div', { class: 'sg-pct' }, `${Math.round(verdict.accuracy * 100)}%`),
+      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), canNext ? btn('btn-gold', 'Дальше ▶', 'next') : null)]);
+  }
+  // «Вместе» — тренировка: без звёзд, без рекорда; предлагаем сыграть самому
+  function showTogetherDone() {
+    return showOverlay([
+      h('div', { class: 'sg-stars' }, '🔔'),
+      h('div', { class: 'sg-pct' }, 'Теперь сам?'),
+      h('div', { class: 'sg-result-btns' }, btn('btn-ghost', '🔁 Ещё раз', 'again'), btn('btn-gold', '🎸 Сам', 'solo'))]);
+  }
   ui.onCancel(() => resultRes?.('stop'));
 
   // ---------- сценарий ----------
   let finishRes; const finished = new Promise((r) => { finishRes = r; });
   let nextShown = false;
   const showNext = () => { if (nextShown) return; nextShown = true; ui.setNext().then(() => { stopReq = true; finishRes('next'); }); };
+  const waitAction = () => {
+    paintFinger(null);
+    return Promise.race([new Promise((r) => { playResolve = r; }), finished]).then((v) => { playResolve = null; return v === 'next' ? 'finish' : v; });
+  };
+  const afterAbort = async () => { if (gate) await gate; return waitAction(); }; // после объяснения ждём «Играть», сами не стартуем
   let best = null, runs = 0;
   showStatic();
   await ui.say(step.prompt, 'explain');
@@ -275,23 +317,27 @@ export async function run(stage, step, app, ui) {
   let action = 'play';
   while (ui.alive()) {
     if (action === 'finish') break;
+    if (!result.hidden) closeResult('stop');
     stopReq = false;
     setRunning(true);
     if (practice === 'song') {
-      if (!result.hidden) closeResult('stop');
-      const out = await scoredPass({ bars: step.bars, countInBars: 1 }, { judged: judging });
+      const solo = !together;
+      const judged = canJudge(); // решаем на каждый прогон: микрофон мог включиться или пропасть
+      const out = await scoredPass({ bars: step.bars, countInBars: 1 }, { judged, double: !solo });
       setRunning(false);
-      if (out.aborted) {
-        if (gate) { await gate; action = 'play'; continue; }
-        action = await waitAction(); continue;
+      if (out.aborted) { action = await afterAbort(); continue; }
+      if (!solo) { // тренировка: метки на дорожке есть, итога нет
+        const c = await Promise.race([(ui.say(common.song.nowSolo), showTogetherDone()), finished]);
+        if (c === 'solo') { setTogether(false); action = 'play'; } else if (c === 'again') action = 'play'; else if (c === 'stop' || !ui.alive()) break; else action = 'finish';
+        continue;
       }
       runs++;
       let choice = 'next';
       if (out.verdict) {
         const v = out.verdict;
         if (best == null || v.accuracy > best) best = v.accuracy;
-        app.progress.update((s) => recordSong(s, song.id, level, { accuracy: v.accuracy, tempo }));
-        const adv = tempoAdvice({ accuracy: v.accuracy, tempo, base });
+        if (fullSong) app.progress.update((s) => recordSong(s, song.id, level, { accuracy: v.accuracy, tempo: out.tempo }));
+        const adv = tempoAdvice({ accuracy: v.accuracy, tempo: out.tempo, base });
         const fin = runs >= repeats;
         const done = showResult(v, !fin);
         const lines = [pick(v.accuracy >= 0.6 ? common.praise : common.almost)];
@@ -313,22 +359,15 @@ export async function run(stage, step, app, ui) {
     } else {
       if (!loopSel) { setRunning(false); ui.say(common.song.loop); action = await waitAction(); continue; }
       for (let k = 0; ui.alive() && !stopReq; k++) {
-        const out = await scoredPass(loopPass(k, loopSel, song), { judged: judging });
+        const out = await scoredPass(loopPass(k, loopSel, song), { judged: canJudge(), double: together });
         if (out.aborted) break;
         await new Promise((r) => ui.later(500, r));
       }
       setRunning(false);
-      if (gate) { await gate; action = 'play'; continue; }
-      action = await waitAction();
+      action = await afterAbort();
     }
   }
   if (!ui.alive()) return { score: null };
-  teardownAudio();
+  transport?.stop(); cancelAnimationFrame(raf);
   return { score: best };
-
-  function teardownAudio() { transport?.stop(); cancelAnimationFrame(raf); }
-  function waitAction() {
-    paintFinger(null);
-    return Promise.race([new Promise((r) => { playResolve = r; }), finished]).then((v) => { playResolve = null; return v === 'next' ? 'finish' : v; });
-  }
 }

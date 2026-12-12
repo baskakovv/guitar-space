@@ -1,4 +1,6 @@
 /* ---------- шаги «песня» и «растопи лёд» (Task 11) ---------- */
+.lp-bg-fade { position: absolute; inset: 0; z-index: 0; background-position: center; background-size: cover; background-repeat: no-repeat; pointer-events: none; }
+.screen > .lp-bg-fade { position: absolute; }
 .lane-tag { font-size: 24px; font-weight: 900; stroke: rgba(8, 12, 44, .85); stroke-width: 5px; paint-order: stroke; pointer-events: none; }
 
 .sg { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 0 20px 4px; display: flex; flex-direction: column; gap: 6px; }
@@ -15,9 +17,11 @@
 .sg-chip { min-width: 72px; height: 72px; padding: 0; border: 3px solid var(--edge, #3b5b78); border-radius: 22px; background: rgba(10, 16, 48, .85); color: #fff; font: inherit; font-size: 32px; font-weight: 900; cursor: pointer; }
 .sg-chip.in { background: linear-gradient(180deg, #ffe27a, #ffb21e); color: #08112e; border-color: #fff; }
 .sg-ctl { flex: none; padding-left: 96px; /* место под аватар Аккордия в углу */ display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-.sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 18px; }
-.sg-toggle.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); border-color: #fff; }
-.sg-go { min-width: 170px; }
+.sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 14px; gap: 6px; }
+.sg-mode-btn[hidden] { display: none; }
+.sg-mode-btn.on, .sg-toggle.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); border-color: #fff; }
+.sg-go { min-width: 150px; }
+.sg-ctl { gap: 8px; }
 .sg-result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(8, 12, 44, .82); border-radius: 28px; z-index: 5; animation: sg-pop .35s ease-out; }
 .sg-result[hidden] { display: none; }
 .sg-stars { font-size: 84px; letter-spacing: 8px; line-height: 1; }
@@ -27,8 +31,13 @@
 @keyframes sg-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 
 /* ---------- Растопи лёд ---------- */
-.mt { position: relative; width: 100%; height: 100%; box-sizing: border-box; border-radius: 30px; overflow: hidden; background: #0b1030 center / cover no-repeat url(../assets/bg/winter.webp); }
-.mt-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 30, .1), rgba(5, 8, 30, .4)); }
+.mt { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; } /* фон — нарисованная Зимняя планета от плеера */
+.mt-fx { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.mt-glow { position: absolute; opacity: 0; transition: opacity .8s; background: radial-gradient(ellipse at 50% 55%, rgba(255, 226, 150, .75), rgba(255, 190, 90, .35) 45%, rgba(255, 190, 90, 0) 72%); mix-blend-mode: screen; }
+.mt-light { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; opacity: 0; box-shadow: 0 0 14px 4px currentColor; transition: opacity .5s; }
+.mt-light.on { opacity: 1; animation: mt-twinkle 1.2s ease-in-out infinite alternate; }
+.mt-spark { position: absolute; margin: -14px 0 0 -14px; font-size: 30px; color: #fff4b8; text-shadow: 0 0 10px #ffd60a; opacity: 0; animation: mt-spark 1.5s ease-out forwards; }
+.mt-drop-ice { margin: 0 0 0 -9px; }
 .mt-count { position: absolute; left: 24px; top: 14px; display: flex; gap: 6px; font-size: 34px; }
 .mt-count .off { filter: grayscale(1) brightness(.55); opacity: .7; }
 .mt-floe-box { position: absolute; left: 6%; top: 50%; width: 44%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -47,16 +56,11 @@
 .mt-fb .fb { width: 100%; }
 .mt-fb[hidden] { display: none; }
 .mt-hint { font-size: 28px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000; text-align: center; }
-.mt-tree-box { position: absolute; right: 6%; bottom: 10px; width: 36%; top: 12px; display: flex; align-items: flex-end; justify-content: center; }
-.mt-tree { height: 100%; max-height: 440px; width: auto; overflow: visible; }
-.mt-ice { transition: opacity .6s; }
-.mt-lights circle { opacity: 0; transition: opacity .5s; }
-.mt-tree.thawed .mt-lights circle { opacity: 1; animation: mt-twinkle 1.2s ease-in-out infinite alternate; }
-.mt-ctl { position: absolute; right: 16px; bottom: 12px; z-index: 3; }
 .mt-ctl .btn { min-height: 72px; }
 @keyframes mt-melt { 0% { transform: scale(1); opacity: 1; } 55% { transform: scale(.92); opacity: .9; } 100% { transform: scale(.5) translateY(40px); opacity: 0; } }
 @keyframes mt-appear { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes mt-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-12px); } 75% { transform: translateX(12px); } }
 @keyframes mt-drop { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(90px); } }
 @keyframes mt-twinkle { from { opacity: .45; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .mt-floe.melting, .mt-floe.appear, .mt-floe.shake, .mt-drop, .sg-result, .mt-tree.thawed .mt-lights circle { animation: none; } .mt-floe.melting { opacity: 0; } }
+@keyframes mt-spark { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .mt-spark, .mt-light.on { animation: none; } .mt-floe.melting, .mt-floe.appear, .mt-floe.shake, .mt-drop, .sg-result, .mt-tree.thawed 

@@ -1,7 +1,7 @@
 /* Плеер урока «Аккордия». Сцена сверху, Аккордий и его реплика в нижнем ряду, «Дальше» справа внизу. */
 body[data-screen=lesson] { --akk-h: 27vh; --lp-row: calc(27vh + 14px); }
 
-.screen-lesson { padding: 12px 20px 0; overflow: hidden; background-image: url(../assets/bg/cosmodrome.webp); }
+.screen-lesson { padding: 12px 20px 0; overflow: hidden; } /* фон задаёт плеер из planets.json */
 
 /* Реплика: справа от кота, внизу, не залезает на сцену */
 body[data-screen=lesson] #akk .bubble {
@@ -127,9 +127,13 @@ body[data-screen=lesson] #akk .bubble::after {
 body[data-screen=lesson][data-layout=wide] { --akk-h: 96px; --lp-row: 0px; }
 body[data-screen=lesson][data-layout=wide] #akk { left: 8px; bottom: 8px; z-index: 22; }
 body[data-screen=lesson][data-layout=wide] #akk .bubble {
-  position: fixed; left: 0; right: 0; top: 4px; bottom: auto; margin: 0 auto; width: max-content; max-width: 60vw;
-  z-index: 40; pointer-events: none; font-size: 24px; padding: 8px 20px; border-radius: 24px; text-align: center; line-height: 1.15;
+  position: fixed; left: 0; right: 0; top: 4px; bottom: auto; margin: 0 auto; width: max-content;
+  /* между группами кнопок вверху (--lp-nav-w ставит плеер): кнопки не закрывает */
+  max-width: calc(100vw - 2 * (var(--lp-nav-w, 340px) + 24px));
+  z-index: 40; pointer-events: none; font-size: 28px; padding: 8px 20px; border-radius: 24px; text-align: center; line-height: 1.15;
 }
+body[data-screen=lesson][data-layout=wide] #akk .bubble .bubble-text { font-size: 28px; line-height: 1.15; }
+body[data-screen=lesson][data-layout=wide] #akk .bubble .term { pointer-events: auto; }
 body[data-screen=lesson][data-layout=wide] #akk .bubble::after { display: none; }
 body[data-layout=wide] .lp-stage { margin: 0 -20px; overflow: hidden; align-items: flex-start; justify-content: flex-start; }
 body[data-layout=wide] .lp-step { align-items: flex-start; justify-content: flex-start; }

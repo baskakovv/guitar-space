@@ -1,26 +1,26 @@
 // Табулатура-дорожка: рельсы-струны, ноты плывут справа налево к линии «сейчас».
 import { midiToName, parseSF, sfToMidi, stringColor } from '../../core/notes.js';
-import { stringY, stringWidth, rhythmSyllable, ANIMALS } from './geometry.js';
+import { stringY, stringWidth, rhythmSyllable, ANIMALS, clampTagX } from './geometry.js';
 import { s, inkOn } from './svg.js';
 
 let uid = 0;
 
 /**
  * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fret'|'vn'|'notes'|'animals'|'string',
- *                 totalBeats?, fit?, compact?, rows?, tags?, count?})
+ *                 totalBeats?, fit?, compact?, rows?, tags?, count?, firstBarNo?})
  *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), tag(idx, 'early'|'ok'|'late'|null), destroy()}
  * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6.
  * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, firstBarNo = 1 }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
   const R = compact ? 17 : 21;
   const rowGap = compact ? 32 : 52;
-  const TOP = (compact ? 28 : 40) + (tags ? 70 : 0);
+  const TOP = (compact ? 28 : 40) + (tags ? 100 : 0);
   const BOT = TOP + (rowList.length - 1) * rowGap;
   const SYL_Y = BOT + (compact ? 50 : 66);
   const VB_H = syllables ? SYL_Y + 16 : BOT + (compact ? 26 : 40);
@@ -68,7 +68,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   for (let k = 0; k <= nBars; k++) {
     const b = countInBeats + k * beatsPerBar;
     world.append(s('line', { class: 'lane-barline', x1: px(b), x2: px(b), y1: TOP - 24, y2: BOT + 24 }));
-    if (!compact && k < nBars) world.append(s('text', { class: 'lane-barnum', x: px(b) + 10, y: 24, text: `такт ${k + 1}` }));
+    if (!compact && k < nBars) world.append(s('text', { class: 'lane-barnum', x: px(b) + 10, y: 24, text: `такт ${firstBarNo + k}` }));
   }
 
   const noteEls = [];
@@ -163,19 +163,28 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     if (state) g.dataset.state = state; else delete g.dataset.state;
   }
 
+  // Метки «рано / вовремя / поздно»: в слое без обрезки у линии «сейчас», гаснут через ~1,2 с и удаляются
   const TAGS = { early: ['рано', '#ffc266'], ok: ['вовремя', '#7ef0d9'], late: ['поздно', '#ff9bd2'] };
   const tagEls = new Map();
-  /** Тихая метка над нотой после её сыгрывания (без голоса). */
+  const tagLayer = s('g', { class: 'lane-tags' });
+  svg.append(tagLayer);
+  let tagSlot = 0;
+  function dropTag(idx) { const t = tagEls.get(idx); if (!t) return; clearTimeout(t.timer); t.el.remove(); tagEls.delete(idx); }
   function tag(idx, kind) {
-    tagEls.get(idx)?.remove(); tagEls.delete(idx);
+    dropTag(idx);
     const e = evs[idx];
-    if (!e || !TAGS[kind]) return;
+    if (!e || !TAGS[kind] || fit) return;
     const [word, col] = TAGS[kind];
-    const t = s('text', { class: `lane-tag lane-tag-${kind}`, x: px(e.beat), y: TOP - 42 - (idx % 2) * 26, 'text-anchor': 'middle', fill: col, text: word });
-    world.append(t); tagEls.set(idx, t);
+    const w = word.length * 15 + 12;
+    const x = clampTagX(NOW_X + (e.beat - beatNow) * ppb, w, CLIP_X, VB_W);
+    const slot = tagSlot++ % 3; // три «места» по высоте: соседние метки не налезают
+    const el = s('text', { class: `lane-tag lane-tag-${kind}`, x, y: TOP - 40 - slot * 26, 'text-anchor': 'middle', fill: col, text: word });
+    tagLayer.append(el);
+    el.animate?.([{ opacity: 1 }, { opacity: 1, offset: .65 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' });
+    tagEls.set(idx, { el, timer: setTimeout(() => dropTag(idx), 1250) });
   }
 
   el.replaceChildren(wrap);
   if (!fit) update(-0.01);
-  return { update, mark, tag, destroy() { dead = true; wrap.remove(); }, get beatNow() { return beatNow; }, count: evs.length };
+  return { update, mark, tag, destroy() { dead = true; for (const k of [...tagEls.keys()]) dropTag(k); wrap.remove(); }, get beatNow() { return beatNow; }, count: evs.length };
 }

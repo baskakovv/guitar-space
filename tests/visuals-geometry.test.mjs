@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, fingerFor, fingersUsed, ANIMALS } from '../app/js/ui/visuals/geometry.js';
+import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, clampTagX, fingerFor, fingersUsed, ANIMALS } from '../app/js/ui/visuals/geometry.js';
 import { validateLesson } from '../app/js/core/lesson.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -175,4 +175,10 @@ test('рука: большой палец рядом с указательным
   }
   assert.deepEqual(Object.keys(handLayout('left').fingers), ['1', '2', '3', '4']);
   assert.deepEqual(Object.keys(handLayout('right').fingers), ['k', 'a', 'm', 'i']);
+});
+
+test('clampTagX: метка рано/вовремя/поздно не вылезает за дорожку', () => {
+  assert.equal(clampTagX(500, 100, 64, 640), 500);
+  assert.equal(clampTagX(70, 100, 64, 640), 114);       // CLIP_X + w/2
+  assert.equal(clampTagX(630, 100, 64, 640), 590);      // VB_W − w/2
 });

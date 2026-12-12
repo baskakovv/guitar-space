@@ -22,7 +22,7 @@ const songStars = (acc) => (acc >= 0.85 ? 3 : acc >= 0.6 ? 2 : 1);
 /** Лучший результат по песне и уровню: {accuracy 0..1, tempo, stars}. Хуже прежнего не затирает. */
 export function recordSong(s, songId, level, { accuracy, tempo }) {
   const prev = s.songs?.[songId]?.[level];
-  if (prev && prev.accuracy >= accuracy) return s;
+  if (prev && (prev.accuracy > accuracy || (prev.accuracy === accuracy && prev.tempo >= tempo))) return s; // при равной точности лучше более высокий темп
   const entry = { accuracy, tempo, stars: songStars(accuracy) };
   return { ...s, songs: { ...(s.songs ?? {}), [songId]: { ...(s.songs?.[songId] ?? {}), [level]: entry } } };
 }
@@ -30,7 +30,7 @@ function cleanSongs(raw) {
   const out = {};
   if (!isObj(raw)) return out;
   for (const [id, lv] of Object.entries(raw)) {
-    if (!isObj(lv)) continue;
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype' || !isObj(lv)) continue;
     const e = {};
     for (const l of SONG_LEVELS) {
       const r = lv[l];

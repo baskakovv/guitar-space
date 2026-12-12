@@ -103,3 +103,6 @@ export function fitScale(contentW, contentH, hostW, hostH) {
   if (!(hostW > 0) || !(hostH > 0) || !(contentW > 0) || !(contentH > 0)) return 1;
   return Math.min(1, hostH / contentH, hostW / contentW);
 }
+
+/** Центр метки шириной w, зажатый в видимую часть дорожки [clipX + w/2, vbW − w/2]. */
+export function clampTagX(x, w, clipX, vbW) { return Math.min(vbW - w / 2, Math.max(clipX + w / 2, x)); }

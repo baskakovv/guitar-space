@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadSong, timeline, orchestra, kidRange, LEVELS } from '../app/js/core/song.js';
 import { judgeSong, WINDOW_MS } from '../app/js/core/judge.js';
-import { suggest, slower } from '../app/js/core/tempo.js';
+import { suggest, slower, startTempo } from '../app/js/core/tempo.js';
 import { midiToFreq } from '../app/js/core/notes.js';
 import { emptyState, parse, recordSong } from '../app/js/store/progress.js';
 import {
   classifyTiming, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice, bestRecord,
   songFingers, defaultFinger, laneLabels, scheduleItems, matchOnset,
+  dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from '../app/js/steps/song-logic.js';
 
 const song = id => loadSong(JSON.parse(fs.readFileSync(new URL(`../app/content/songs/${id}.json`, import.meta.url))));
@@ -166,4 +167,89 @@ test('scheduleItems: клики, оркестр; listenOnly добавляет �
   assert.equal(bells.length, tl.events.length);
   tl.events.forEach((e, i) => { assert.equal(bells[i].midi, e.midis[0] + 12); assert.equal(bells[i].beat, e.beat); });
   assert.ok(!dbl.some(i => i.kind === 'pluck' && i.midi === 55));              // обычное щипковое не дублируется
+});
+
+
+// ======================= Fix round 1 =======================
+const bin = (m) => midiToFreq(m);
+
+test('защита от утечки: собственные ноты оркестра и колокольчика → все miss', () => {
+  const opts = { bars: [0, 1], countInBars: 1 };
+  const tl = timeline(eloc, 'green', opts), orch = orchestra(eloc, 'green', opts);
+  const msPerBeat = 1000, startMs = 10000;
+  const items = scheduleItems({ orch, events: tl.events, double: true });
+  const leaks = leakItems(items, startMs, msPerBeat);
+  assert.ok(leaks.length > 5);
+  assert.ok(leaks.every(l => Number.isFinite(l.tSec) && l.midi > 0));
+  // микрофон «слышит» оркестр: атаки в момент и с высотой каждого звука
+  const heard = items.filter(i => i.kind !== 'click').map(i => ({ tMs: startMs + i.beat * msPerBeat + 20, freq: bin(i.midi) }));
+  const jopt = { msPerBeat, startMs };
+  assert.ok(judgeSong(tl.events, heard, jopt).results.some(r => r !== 'miss'), 'без защиты оркестр засчитывается');
+  const expected = tl.events.map(e => ({ tSec: (startMs + e.beat * msPerBeat) / 1000, midis: e.midis }));
+  const kept = dropLeaks(heard, leaks, expected);
+  assert.deepEqual(judgeSong(tl.events, kept, jopt).results.every(r => r === 'miss'), true);
+});
+test('защита: своя нота ребёнка рядом с утечкой сохраняется; октавная путаница на колокольчике — нет', () => {
+  const leaks = [{ tSec: 10, midi: 67 }];                       // колокольчик/оркестр: G4
+  const expected = [{ tSec: 10, midis: [55] }];                 // ребёнок: G3, колокольчик на +12 → 67
+  assert.equal(dropLeaks([{ tMs: 10020, freq: bin(55) }], leaks, expected).length, 1);      // верная своя нота
+  assert.equal(dropLeaks([{ tMs: 10020, freq: bin(67) }], leaks, expected).length, 0);      // сам колокольчик
+  assert.equal(dropLeaks([{ tMs: 10020, freq: bin(68) }], leaks, expected).length, 0);      // ±1 полутон
+  assert.equal(dropLeaks([{ tMs: 10020, freq: bin(70) }], leaks, expected).length, 1);      // далеко от утечки
+  assert.equal(dropLeaks([{ tMs: 10200, freq: bin(67) }], leaks, expected).length, 1);      // вне ±150 мс
+  assert.equal(dropLeaks([{ tMs: 10020, freq: null }], leaks, expected).length, 1);         // без высоты не трогаем
+  // нота ребёнка в одном полутоне от утечки и ожидается именно она — остаётся
+  assert.equal(dropLeaks([{ tMs: 10000, freq: bin(66) }], [{ tSec: 10, midi: 67 }], [{ tSec: 10, midis: [66] }]).length, 1);
+});
+
+test('номер первого такта на дорожке совпадает с номерами чипов', () => {
+  // у ёлочки есть затакт: чип 0 = затакт, остальные = индекс такта
+  assert.equal(eloc.pickup, true);
+  assert.equal(firstBarNo(eloc, undefined), 1);
+  assert.equal(firstBarNo(eloc, [0, 2]), 1);
+  assert.equal(firstBarNo(eloc, [2, 3]), 2);
+  assert.equal(firstBarNo({ pickup: false }, [2, 3]), 3);
+  assert.equal(firstBarNo({ pickup: false }, undefined), 1);
+});
+test('рекорд только за всю песню целиком', () => {
+  assert.equal(isFullSong(eloc, 'green', undefined), true);
+  assert.equal(isFullSong(eloc, 'green', [0, 12]), true);
+  assert.equal(isFullSong(eloc, 'green', [0, 2]), false);
+  assert.equal(isFullSong(eloc, 'green', [0, 9]), false);
+  assert.equal(isFullSong(eloc, 'green', [3, 12]), false);
+});
+test('Вместе / Сам по умолчанию: без рекорда — Вместе, с рекордом — Сам, step.double перекрывает', () => {
+  assert.equal(defaultTogether({ record: undefined }), true);
+  assert.equal(defaultTogether({ record: { accuracy: 0.5, tempo: 50, stars: 1 } }), false);
+  assert.equal(defaultTogether({ record: undefined, double: false }), false);
+  assert.equal(defaultTogether({ record: { accuracy: 1 }, double: true }), true);
+});
+test('рекорд: при равной точности выигрывает более высокий темп', () => {
+  const a = { accuracy: 0.8, tempo: 50, stars: 2 };
+  assert.deepEqual(bestRecord(a, { accuracy: 0.8, tempo: 60 }), { accuracy: 0.8, tempo: 60, stars: 2 });
+  assert.equal(bestRecord(a, { accuracy: 0.8, tempo: 40 }), a);
+  const s = recordSong(emptyState(), 'x', 'green', { accuracy: 0.8, tempo: 50 });
+  assert.equal(recordSong(s, 'x', 'green', { accuracy: 0.8, tempo: 60 }).songs.x.green.tempo, 60);
+  assert.equal(recordSong(s, 'x', 'green', { accuracy: 0.8, tempo: 40 }), s);
+});
+test('progress.songs: ключи-прототипы отбрасываются', () => {
+  const raw = '{"schemaVersion":1,"songs":{"__proto__":{"green":{"accuracy":1,"tempo":60}},"ok":{"green":{"accuracy":0.9,"tempo":60}}}}';
+  const st = parse(raw);
+  assert.deepEqual(Object.keys(st.songs), ['ok']);
+  assert.equal({}.green, undefined);
+  assert.equal(Object.getPrototypeOf(st.songs), Object.prototype);
+});
+test('совет по темпу считается от папиного стартового темпа (Всё помедленнее)', () => {
+  const base = startTempo(60, { tempoFactor: 0.8 });          // 50
+  assert.equal(base, 50);
+  assert.equal(tempoAdvice({ accuracy: 0.9, tempo: 50, base }).action, null);   // не «вернуться к 60»
+  assert.equal(tempoAdvice({ accuracy: 0.9, tempo: 40, base }).tempo, 50);
+});
+test('ждущий режим: isHit — нота уже сыграна; стирать «неверно» можно только у не сыгранной', () => {
+  const w = createWaitLogic([{ beat: 0, midis: [55] }, { beat: 1, midis: [64] }]);
+  w.feed(bin(64));                                         // wrong на ноте 0
+  assert.equal(w.isHit(0), false);
+  w.feed(bin(55));
+  assert.equal(w.isHit(0), true);
+  assert.equal(w.index(), 1);
 });
