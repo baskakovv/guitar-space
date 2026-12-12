@@ -13,7 +13,7 @@ export function emptyState() {
     rewards: [],
     current: null,
     songs: {},
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, headphones: false, aec: null },
   };
 }
 
@@ -148,7 +148,24 @@ function normalize(o) {
       tempoFactor: st.tempoFactor === 0.8 ? 0.8 : 1,
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
       explainTaps: typeof st.explainTaps === 'boolean' ? st.explainTaps : true,
+      headphones: st.headphones === true, // играем в наушниках: эхоподавление и его гейты выключены
+      aec: cleanAec(st.aec), // итог последней проверки звука
     },
+  };
+}
+
+/** Итог проверки звука (экран soundcheck): {delayMs, erleDb, falseEvents, heard, ok, at} или null. */
+function cleanAec(a) {
+  if (!isObj(a)) return null;
+  const num = (v) => (isNum(v) ? v : null);
+  const cnt = (v) => (isNum(v) && v > 0 ? Math.floor(v) : 0);
+  return {
+    delayMs: num(a.delayMs),
+    erleDb: num(a.erleDb),
+    falseEvents: cnt(a.falseEvents),
+    heard: cnt(a.heard),
+    ok: a.ok === true,
+    at: typeof a.at === 'string' ? a.at : '',
   };
 }
 

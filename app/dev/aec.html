@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEC — стенд (без звука)</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; background: #0b1030; color: #e7ecff; margin: 0; padding: 20px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  .note { opacity: .75; margin: 0 0 14px; }
+  .ctl { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  select, input, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid #4a5390; background: #18204f; color: inherit; }
+  button { background: #ffb21e; color: #0b1030; font-weight: 800; border: 0; min-height: 48px; cursor: pointer; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .sum div { background: #18204f; border-radius: 12px; padding: 10px 14px; }
+  .sum b { display: block; font-size: 26px; }
+  canvas { width: 100%; height: 190px; background: #121947; border-radius: 12px; display: block; margin-bottom: 6px; }
+  .cap { font-size: 15px; opacity: .8; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<h1>Подавление эха — стенд</h1>
+<p class="note">Считает ядро <code>core/aec.js</code> на синтетике из <code>tests/fixtures</code> прямо в странице. Звук не играет. Откройте с корня репозитория (нужна папка tests/).</p>
+<div class="ctl">
+  <label>Сценарий <select id="kind">
+    <option value="erle">речь + оркестр</option>
+    <option value="doubleTalk">ребёнок играет E4 под эхо</option>
+    <option value="echoOnly">только эхо, мягкое ограничение</option>
+    <option value="unison">колокольчик E5 + ребёнок E4</option>
+    <option value="delayJump">скачок задержки 120 → 160 мс</option>
+  </select></label>
+  <label>seed <input id="seed" type="number" value="1" min="1" max="99" style="width:80px"></label>
+  <label><input id="whoosh" type="checkbox" checked> «вжух» на 0,8 с</label>
+  <button id="go">Посчитать</button>
+  <span id="msg"></span>
+</div>
+<div class="sum" id="sum"></div>
+<canvas id="cErle"></canvas><p class="cap">ERLE по 50 мс (зелёный ≥ 20 дБ, жёлтый ≥ 15 дБ). Пунктир — 20 дБ. Серые полосы — блоки «двойного разговора», красные — «сломан».</p>
+<canvas id="cLvl"></canvas><p class="cap">Уровни, dBFS: микрофон (голубой), остаток (оранжевый), ребёнок (белый), оценка остаточного эха для гейта (фиолетовый).</p>
+<canvas id="cDel"></canvas><p class="cap">Задержка: оценка AEC (жёлтый), настоящая (пунктир), сдвиг опоры (голубой).</p>
+<script type="module">
+import { createAec } from '../js/core/aec.js';
+import { buildScenario, energy, db } from '../../tests/fixtures/aec-signals.mjs';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+for (const k of ['kind', 'seed']) if (params.get(k)) $(k).value = params.get(k);
+if (params.get('whoosh') === '0') $('whoosh').checked = false;
+
+function canvas(c) {
+  const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  return { g, w: r.width, h: r.height };
+}
+function axes({ g, w, h }, sec, lo, hi, ticks) {
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '12px system-ui';
+  for (const v of ticks) { const y = h - ((v - lo) / (hi - lo)) * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.fillText(String(v), 4, y - 2); }
+  for (let t = 1; t < sec; t++) { const x = (t / sec) * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.fillText(`${t} с`, x + 3, h - 4); }
+}
+function line({ g, w, h }, pts, sec, lo, hi, color, dash = []) {
+  g.strokeStyle = color; g.lineWidth = 2; g.setLineDash(dash); g.beginPath();
+  let started = false;
+  for (const [t, v] of pts) {
+    if (v == null || !Number.isFinite(v)) { started = false; continue; }
+    const x = (t / sec) * w, y = h - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * h;
+    if (started) g.lineTo(x, y); else { g.moveTo(x, y); started = true; }
+  }
+  g.stroke(); g.setLineDash([]);
+}
+
+async function run() {
+  const kind = $('kind').value, seed = Number($('seed').value) || 1;
+  $('msg').textContent = 'считаю…';
+  await new Promise((r) => setTimeout(r, 20));
+  const s = buildScenario(kind, seed, { whoosh: $('whoosh').checked ? 0.8 : null });
+  const a = createAec({ sampleRate: s.sr });
+  const B = a.blockSize, W = Math.round(0.05 * s.sr);
+  const out = new Float32Array(s.n), ech = new Float32Array(s.n);
+  const blocks = [];
+  const t0 = performance.now();
+  for (let i = 0; i < s.n; i += B) {
+    const r = a.process(s.mic.subarray(i, i + B), s.ref.subarray(i, i + B));
+    out.set(r.out, i); ech.set(r.echo, i);
+    blocks.push({ t: i / s.sr, dt: a.debug.dt, broken: a.debug.broken, delay: a.state.delayMs, off: a.state.offsetMs });
+    if (i % (B * 400) === 0) await new Promise((r) => setTimeout(r, 0));
+  }
+  const ms = performance.now() - t0;
+  const erle = [], lv = { mic: [], res: [], near: [], gate: [] };
+  for (let i = 0; i + W <= s.n; i += W) {
+    const t = (i + W / 2) / s.sr;
+    let e = 0, r = 0;
+    for (let j = i; j < i + W; j++) { const q = out[j] - s.near[j] - s.noise[j]; e += s.echo[j] ** 2; r += q * q; }
+    erle.push([t, e > W * 1e-6 ? db(e, r) : null]);
+    const L = (x) => 10 * Math.log10(energy(x, i, i + W) / W + 1e-12);
+    lv.mic.push([t, L(s.mic)]); lv.res.push([t, L(out)]); lv.near.push([t, L(s.near)]); lv.gate.push([t, L(ech)]);
+  }
+  const sec = s.n / s.sr;
+  const win = (x0, x1) => db(energy(s.mic, x0 * s.sr, x1 * s.sr), energy(out, x0 * s.sr, x1 * s.sr));
+  $('sum').innerHTML = [
+    ['Задержка, мс', `${a.state.delayMs?.toFixed(1) ?? '—'} (на деле ${s.room.delayMs}${kind === 'delayJump' ? ' → 160' : ''})`],
+    ['ERLE 2–5 с', `${win(2, Math.min(5, sec)).toFixed(1)} дБ`],
+    ['ERLE до конца', `${win(Math.min(5, sec - 1), sec).toFixed(1)} дБ`],
+    ['Оценка AEC', `${a.state.erleDb?.toFixed(1) ?? '—'} дБ`],
+    ['Хвост комнаты', `${s.room.tailMs} мс`],
+    ['Счёт', `${(s.n / s.sr).toFixed(1)} с звука за ${ms.toFixed(0)} мс`],
+  ].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+
+  const ce = canvas($('cErle'));
+  for (const b of blocks) if (b.dt || b.broken) { ce.g.fillStyle = b.broken ? 'rgba(255,90,90,.25)' : 'rgba(255,255,255,.08)'; ce.g.fillRect((b.t / sec) * ce.w, 0, Math.max(1, (B / s.sr / sec) * ce.w), ce.h); }
+  axes(ce, sec, -10, 50, [0, 10, 20, 30, 40]);
+  line(ce, [[0, 20], [sec, 20]], sec, -10, 50, 'rgba(255,255,255,.5)', [6, 6]);
+  const ctxE = ce.g;
+  for (const [t, v] of erle) {
+    if (v == null) continue;
+    ctxE.fillStyle = v >= 20 ? '#3ddc84' : v >= 15 ? '#ffd60a' : '#ff5a5a';
+    const x = (t / sec) * ce.w, y = ce.h - ((Math.max(-10, Math.min(50, v)) + 10) / 60) * ce.h;
+    ctxE.fillRect(x - 2, y - 2, 4, 4);
+  }
+  const cl = canvas($('cLvl'));
+  axes(cl, sec, -90, 0, [-80, -60, -40, -20]);
+  line(cl, lv.mic, sec, -90, 0, '#5ac8fa'); line(cl, lv.res, sec, -90, 0, '#ff9f0a'); line(cl, lv.near, sec, -90, 0, '#ffffff'); line(cl, lv.gate, sec, -90, 0, '#bf5af2');
+  const cd = canvas($('cDel'));
+  axes(cd, sec, 0, 300, [50, 100, 150, 200, 250]);
+  line(cd, blocks.map((b) => [b.t, s.delayAt(b.t)]), sec, 0, 300, 'rgba(255,255,255,.6)', [6, 6]);
+  line(cd, blocks.map((b) => [b.t, b.delay]), sec, 0, 300, '#ffd60a');
+  line(cd, blocks.map((b) => [b.t, b.off]), sec, 0, 300, '#5ac8fa');
+  $('msg').textContent = 'готово';
+}
+$('go').addEventListener('click', run);
+if (params.get('run') !== '0') run();
+</script>
+</body>
+</html>

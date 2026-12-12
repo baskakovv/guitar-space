@@ -1,4 +1,7 @@
 import { midiToFreq } from '../core/notes.js';
+import { renderWhoosh } from '../core/whoosh.js';
+import { leadMidi } from './playlog.js';
+import { getMaster } from './context.js';
 
 export const PLUCK_SECONDS = 1.8;
 
@@ -26,7 +29,11 @@ export function renderPluck(freq, sampleRate, seconds = PLUCK_SECONDS, decay = 0
   return out;
 }
 
-export function createSynth(ctx) {
+/**
+ * Синтезатор приложения. Всё звучит через output (по умолчанию мастер-шина — опора подавителя эха);
+ * каждая нота с высотой пишется в playlog (время — часы AudioContext), чтобы mic.js не принял её за ребёнка.
+ */
+export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {}) {
   // лимитер: перекрывающиеся ноты не клипуют
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6;
@@ -34,7 +41,7 @@ export function createSynth(ctx) {
   limiter.ratio.value = 12;
   limiter.attack.value = 0.003;
   limiter.release.value = 0.15;
-  limiter.connect(ctx.destination);
+  limiter.connect(output);
   const out = ctx.createGain();
   out.gain.value = 0.8;
   out.connect(limiter);
@@ -79,10 +86,12 @@ export function createSynth(ctx) {
     src.connect(g).connect(out);
     src.start(when);
     src.stop(when + dur + 0.02);
+    playlog?.note(midiToFreq(midi), when, dur);
   }
 
   function bell(midi, when, { gain = 0.3, dur = 0.7 } = {}) {
     const f = midiToFreq(midi);
+    playlog?.note(f, when, dur);
     const g = ctx.createGain();
     env(g, when, gain, 0.008, dur);
     g.connect(out);
@@ -102,6 +111,7 @@ export function createSynth(ctx) {
     const o = ctx.createOscillator();
     o.type = 'sine';
     o.frequency.value = accent ? 1500 : 1000;
+    playlog?.note(o.frequency.value, when, 0.05);
     const g = ctx.createGain();
     env(g, when, accent ? 0.35 : 0.2, 0.002, 0.05);
     o.connect(g).connect(out);
@@ -138,5 +148,32 @@ export function createSynth(ctx) {
 
   function setMasterGain(v) { out.gain.value = Math.min(1, Math.max(0, v)); }
 
-  return { pluck, bell, click, clap, chime, setMasterGain };
+  let whooshBuf = null;
+  /** «Вжух»: мягкий космический шорох ≈ 0,9 с. Широкий спектр — подавитель эха выучивает комнату сразу. */
+  function whoosh(when = ctx.currentTime, { gain = 1 } = {}) {
+    if (!whooshBuf) {
+      const data = renderWhoosh(ctx.sampleRate);
+      whooshBuf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      whooshBuf.getChannelData(0).set(data);
+    }
+    const s = ctx.createBufferSource();
+    s.buffer = whooshBuf;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    s.connect(g).connect(out);
+    s.start(when);
+    return whooshBuf.duration;
+  }
+
+  /**
+   * Нота мелодии, которую ведёт приложение («вместе»): колокольчиком и не в регистре ребёнка — если нота попадает
+   * в kidRange [lo, hi] (±1 полутон), звучит на октаву выше, чтобы микрофон не спутал её с гитарой.
+   */
+  function lead(midi, when, { kidRange = null, gain = 0.22, dur = 0.7 } = {}) {
+    const m = kidRange ? leadMidi(midi, kidRange) : midi;
+    bell(m, when, { gain, dur });
+    return m;
+  }
+
+  return { pluck, bell, click, clap, chime, whoosh, lead, setMasterGain };
 }

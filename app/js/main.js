@@ -1,7 +1,8 @@
 // Точка входа: собирает объект app и открывает стартовый экран.
 import { makeProgress } from './store/app-progress.js';
 import { loadSong } from './core/song.js';
-import { getAudioContext } from './audio/context.js';
+import { getAudioContext, getMaster } from './audio/context.js';
+import { createPlaylog } from './audio/playlog.js';
 import { createSynth } from './audio/synth.js';
 import { createVoice } from './audio/voice.js';
 import { createMic } from './audio/mic.js';
@@ -16,6 +17,7 @@ import { registerLesson } from './ui/lesson-player.js';
 import { registerTuner } from './ui/tuner.js';
 import { registerGramota } from './ui/gramota.js';
 import { registerAlbum } from './ui/album.js';
+import { registerSoundcheck } from './ui/soundcheck.js';
 import { explain } from './ui/explain.js';
 import { buildTermMatcher } from './core/terms.js';
 
@@ -38,9 +40,14 @@ function todayISO(d = new Date()) {
 async function boot() {
   const store = makeProgress();
   const ctx = getAudioContext();
-  const synth = createSynth(ctx);
-  const voice = createVoice();
-  const mic = dev ? createFakeMic() : createMic(ctx);
+  // Весь звук приложения — через мастер-шину: она же опора подавителя эха микрофона (mic.js, ворклет «aec»).
+  const master = getMaster(ctx);
+  const playlog = createPlaylog(); // ноты приложения: их высота в микрофоне — не игра ребёнка
+  const synth = createSynth(ctx, { output: master, playlog });
+  const voice = createVoice({ ctx, output: master });
+  const mic = dev ? createFakeMic() : createMic(ctx, {
+    reference: master, playlog, headphones: () => store.get().settings.headphones === true,
+  });
   if (dev) bindDevKeys(mic, window);
 
   const applyVolume = () => {
@@ -65,7 +72,7 @@ async function boot() {
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
-    audio: { ctx, synth },
+    audio: { ctx, synth, master, playlog },
     voice,
     mic,
     akkordiy: null,
@@ -89,10 +96,14 @@ async function boot() {
   registerTuner();
   registerGramota();
   registerAlbum();
+  registerSoundcheck();
   globalThis.app = app; // для отладки и проверок в консоли
   // Только для разработки: ?dev=1&lesson=T1[&step=3] открывает урок сразу, без стартового экрана.
   const devLesson = dev ? params.get('lesson') : null;
+  // ?dev=1&screen=soundcheck[&demo=good|bad] открывает экран сразу (проверка звука; с silent=1 — без звука).
+  const devScreen = dev ? params.get('screen') : null;
   if (devLesson) await showScreen('lesson', { lessonId: devLesson, step: Number(params.get('step')) || 0 });
+  else if (devScreen) await showScreen(devScreen, { demo: params.get('demo') || undefined });
   else await showScreen('start');
 }
 

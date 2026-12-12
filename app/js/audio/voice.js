@@ -1,10 +1,21 @@
+// Голос Аккордия: mp3 из манифеста — через Web Audio в мастер-шину (её слышит подавитель эха в mic.js),
+// иначе — speechSynthesis (браузер не отдаёт его в Web Audio; для него в шагах остаётся гейт «говорит»).
 import { textHash } from '../core/hash.js';
+import { getAudioContext, getMaster } from './context.js';
 
-export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/manifest.json' } = {}) {
+const CACHE_SIZE = 24; // столько расшифрованных фраз держим в памяти
+const RESUME_WAIT_MS = 1500; // контекст не проснулся — говорим через speechSynthesis
+const SAFETY_EXTRA_S = 1.5; // onended не пришёл — завершаем по длительности + запас
+
+export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/manifest.json', ctx = null, output = null } = {}) {
   let manifest = {};
   let volume = 1;
-  let current = null; // {audio?, done()}
+  let current = null; // {src?, gain?, source, done(), clear?}
   const listeners = new Set();
+  const cache = new Map(); // url → AudioBuffer (порядок = давность использования)
+
+  const audioCtx = () => ctx ?? (globalThis.AudioContext || globalThis.webkitAudioContext ? getAudioContext() : null);
+  const audioOut = (c) => output ?? getMaster(c);
 
   function emit(v) { listeners.forEach((fn) => { try { fn(v); } catch (e) { console.warn(e); } }); }
 
@@ -22,7 +33,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     const c = current;
     current = null;
     c.clear?.();
-    try { c.audio?.pause(); } catch { /* ignore */ }
+    try { c.src?.stop(); } catch { /* уже остановлен */ }
     try { globalThis.speechSynthesis?.cancel(); } catch { /* ignore */ }
     c.done();
   }
@@ -32,16 +43,62 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     return vs.find((v) => /^ru/i.test(v.lang)) || null;
   }
 
-  function playMp3(url, entry) {
-    return new Promise((resolve) => {
-      const audio = new Audio(url);
-      audio.volume = volume;
-      entry.audio = audio;
-      audio.onended = () => resolve(true);
-      audio.onerror = () => resolve(false);
-      const p = audio.play();
-      if (p && p.catch) p.catch((e) => { console.warn('voice play blocked', e); resolve(false); });
+  async function decode(c, url) {
+    if (cache.has(url)) {
+      const b = cache.get(url);
+      cache.delete(url);
+      cache.set(url, b);
+      return b;
+    }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`voice ${r.status}`);
+    const data = await r.arrayBuffer();
+    const buf = await new Promise((resolve, reject) => {
+      const p = c.decodeAudioData(data, resolve, reject); // старый Safari — только колбэки
+      if (p && p.then) p.then(resolve, reject);
     });
+    cache.set(url, buf);
+    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
+    return buf;
+  }
+
+  async function wake(c) {
+    if (c.state === 'running') return true;
+    let t;
+    const timeout = new Promise((r) => { t = setTimeout(() => r(false), RESUME_WAIT_MS); });
+    const ok = await Promise.race([c.resume().then(() => true, () => false), timeout]);
+    clearTimeout(t);
+    return ok && c.state === 'running';
+  }
+
+  /** true — фраза доиграла (или её остановили), false — mp3 не сыграть, нужен speechSynthesis. */
+  async function playMp3(url, entry) {
+    const c = audioCtx();
+    if (!c) return false;
+    try {
+      const buf = await decode(c, url);
+      if (current !== entry) return true;
+      if (!(await wake(c)) || current !== entry) return current !== entry;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const g = c.createGain();
+      g.gain.value = volume;
+      src.connect(g);
+      g.connect(audioOut(c));
+      entry.src = src;
+      entry.gain = g;
+      entry.source = 'mp3';
+      return await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(true), (buf.duration + SAFETY_EXTRA_S) * 1000);
+        const prevClear = entry.clear;
+        entry.clear = () => { clearTimeout(timer); prevClear?.(); };
+        src.onended = () => { clearTimeout(timer); try { g.disconnect(); } catch { /* ignore */ } resolve(true); };
+        src.start();
+      });
+    } catch (e) {
+      console.warn('voice mp3 failed', e);
+      return false;
+    }
   }
 
   function speak(text, entry) {
@@ -54,6 +111,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       u.volume = volume;
       const v = pickRuVoice();
       if (v) u.voice = v;
+      entry.source = 'speech';
       // Android Chrome иногда не присылает onend: не виснем навсегда
       const limit = Math.min(25000, Math.max(4000, 120 * text.length));
       const timer = setTimeout(() => resolve(), limit);
@@ -70,7 +128,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     const text = line.tts ?? line.text;
     let finish;
     const finished = new Promise((r) => { finish = r; });
-    const entry = { audio: null, done: () => { emit(false); finish(); } };
+    const entry = { src: null, gain: null, source: null, done: () => { entry.source = null; emit(false); finish(); } };
     current = entry;
     emit(true);
     try {
@@ -78,7 +136,7 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       if (current !== entry) return finished;
       let played = false;
       if (line.id && manifest[line.id] === hash) {
-        played = await Promise.race([playMp3(base + line.id + '.mp3', entry), finished]);
+        played = await Promise.race([playMp3(base + line.id + '.mp3', entry), finished.then(() => true)]);
       }
       if (current === entry && !played) await Promise.race([speak(text, entry), finished]);
     } catch (e) {
@@ -95,7 +153,9 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     onSpeaking(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setVolume(v) {
       volume = Math.min(1, Math.max(0, v));
-      if (current?.audio) current.audio.volume = volume;
+      if (current?.gain) current.gain.gain.value = volume;
     },
+    /** Что звучит сейчас: 'mp3' (идёт через мастер-шину — его гасит AEC), 'speech' (мимо шины) или null. */
+    get source() { return current?.source ?? null; },
   };
 }
