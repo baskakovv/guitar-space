@@ -124,6 +124,8 @@ function panelScreen(el, app, note = '') {
   const msg = h('div', { class: 'msg', role: 'status' });
   const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
   if (note) say(note);
+  const versionLine = h('p', { class: 'hint version-line' }, 'Версия: —');
+  versionText().then((v) => { versionLine.textContent = `Версия: ${v}`; });
   const storageLine = h('p', { class: 'hint', role: 'status' }, 'Хранилище: проверяю…');
   storageText().then((s) => { storageLine.textContent = s; });
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
@@ -187,7 +189,17 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'panel-title' }, 'Клавиши и педаль'),
         h('p', { class: 'hint' }, 'Пробел или PageDown (педаль) — «Играть/Стоп»; R или PageUp — «Ещё раз»; Enter — «Дальше»; ← → — темп; L, W, S, M — режимы и метроном; Esc никогда не выходит из урока.'),
         h('button', { class: 'btn btn-teal', onclick: () => hotkeys.toggleHelp() }, '⌨ Показать клавиши'))),
+    versionLine,
   );
+}
+
+/** Версия сборки: суффикс имени кеша `akkordiy-*` (его ставит sw.js), иначе «—». */
+export async function versionText(keys = () => globalThis.caches?.keys?.()) {
+  try {
+    const names = (await keys()) ?? [];
+    const k = names.filter((n) => /^akkordiy-/.test(n)).sort().pop();
+    return k ? k.slice('akkordiy-'.length) : '—';
+  } catch { return '—'; }
 }
 
 function dadScreen(el, params, app) {

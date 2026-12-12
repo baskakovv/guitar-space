@@ -18,6 +18,7 @@ async function songsScreen(el, params, app) {
   const rep = buildRepertoire({ lessons, order, state });
   const titles = {}, songs = {};
   await Promise.all(rep.cards.filter((c) => c.known).map((c) => app.content.song(c.id).then((s) => { titles[c.id] = s.title; songs[c.id] = s; }, () => { titles[c.id] = 'Песня'; })));
+  rep.cards = rep.cards.filter((c) => songs[c.id]?.kind !== 'etude'); // этюды живут в «Тренировках»
   const say = (line) => { if (!app.silent) app.akkordiy.say(line); };
 
   const body = h('div', { class: 'my-body' });
