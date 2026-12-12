@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { termRegExp } from '../app/js/core/terms.js';
 
 const read = p => JSON.parse(readFileSync(p, 'utf8'));
 const ORDER = [...Array(6)].map((_, i) => `K${i + 1}`).concat([...Array(10)].map((_, i) => `Z${i + 1}`));
@@ -25,10 +26,7 @@ for (const lid of ORDER) {
     units.push({ lesson: lid, index: i, ids, text: norm(texts.join(' \n ')) });
   }
 }
-const L = '[\\p{L}\\p{N}]';
-// Форма вида «верх*» — основа: подходят все слова, начинающиеся с неё («верхний», «верхней»).
-const formRe = f => (f.endsWith('*') ? `${norm(f).slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\p{L}*` : norm(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-const matcher = forms => new RegExp(`(?<!${L})(?:${forms.map(formRe).join('|')})(?!${L})`, 'u');
+const matcher = forms => termRegExp(forms, 'u');
 const unitOf = id => units.findIndex(u => u.ids.includes(id));
 
 test('словарик: поля и ограничения', () => {
