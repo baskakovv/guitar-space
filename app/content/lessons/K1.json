@@ -244,6 +244,71 @@
       "rounds": 6
     },
     {
+      "type": "say",
+      "id": "K1-21",
+      "text": "Минутка грамоты — время, когда мы учим названия. Гитару положи на колени, будем нажимать на экран.",
+      "pose": "wave",
+      "show": {
+        "kind": "strings",
+        "highlight": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "labels": "numbers"
+      },
+      "block": "game"
+    },
+    {
+      "type": "say",
+      "id": "K1-22",
+      "text": "Номер струны: первая — комарик, вторая — птичка, третья — зайка, четвёртая — лисичка, пятая — волк, шестая — медведь.",
+      "pose": "explain",
+      "show": {
+        "kind": "strings",
+        "highlight": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "labels": "animals"
+      },
+      "block": "game"
+    },
+    {
+      "type": "quiz",
+      "id": "K1-23",
+      "text": "Найди струну по номеру. Нажимай на картинку.",
+      "kind": "string",
+      "ask": "number",
+      "items": [
+        6,
+        1,
+        4,
+        3
+      ],
+      "block": "game"
+    },
+    {
+      "type": "quiz",
+      "id": "K1-24",
+      "text": "А теперь найди зверя.",
+      "kind": "string",
+      "ask": "animal",
+      "items": [
+        1,
+        6,
+        3
+      ],
+      "block": "game"
+    },
+    {
       "type": "song",
       "block": "song",
       "prompt": {
