@@ -16,7 +16,7 @@ test('плохой урок: все ошибки названы', () => {
 });
 test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
 test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
-test('константы схемы', () => { assert.equal(STEP_TYPES.length, 13); assert.equal(BLOCKS[5], 'final'); });
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 14); assert.equal(BLOCKS[5], 'final'); });
 test('ссылки на песни и спрайты проверяются по ctx', () => {
   const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
   assert.match(e, /спрайт «crew\/boy_wave» не найден/);
@@ -59,4 +59,36 @@ test('validateLesson: play.finger — карта по струнам; isFirstPla
   assert.equal(isFirstPlay(s, 1), false);   // та же карта, другой порядок ключей
   assert.equal(isFirstPlay(s, 2), true);
   assert.equal(isFirstPlay(s, 3), true);
+});
+
+test('validateLesson: шаг quiz', () => {
+  const quiz = extra => ({ type: 'quiz', block: 'new', id: 'T8-01', text: 'Найди струну.', kind: 'string', ask: 'name', items: [5, 2], ...extra });
+  const mk = steps => ({ id: 'T8', planet: 'p', title: 't', kind: 'new', steps: [...steps, { type: 'finish', block: 'final', id: 'T8-99', text: 'пока' }] });
+  const errs = extra => validateLesson(mk([quiz(extra)])).join('\n');
+  assert.equal(errs({}), '');
+  assert.equal(errs({ kind: 'finger', hand: 'left', ask: 'number', items: [1, 4] }), '');
+  assert.equal(errs({ kind: 'finger', hand: 'right', ask: 'letter', items: ['p', 'i', 'm', 'a'] }), '');
+  assert.equal(errs({ kind: 'note', ask: 'letter', items: ['C', 'G'] }), '');
+  assert.match(errs({ kind: 'color' }), /kind/);
+  assert.match(errs({ items: [9] }), /item/);
+  assert.match(errs({ items: [] }), /items/);
+  assert.match(errs({ ask: 'color' }), /ask/);
+  assert.match(errs({ kind: 'finger', hand: 'right', ask: 'number', items: ['p'] }), /ask/);
+  assert.match(errs({ kind: 'note', items: ['H'] }), /item/);
+  assert.match(errs({ text: undefined }), /реплик/);
+});
+test('estimateSeconds: quiz — 8 с на раунд и 6 с', () => {
+  const mk = items => ({ id: 'T8', steps: [{ type: 'quiz', id: 'T8-01', text: '', kind: 'string', ask: 'name', items }] });
+  assert.equal(estimateSeconds(mk([1, 2, 3])), 3 * 8 + 6);
+});
+
+test('fixture T13 (все виды quiz): валиден, а реплики есть в common.quiz', async () => {
+  const t13 = JSON.parse(readFileSync('tests/fixtures/T13.json', 'utf8'));
+  const common = JSON.parse(readFileSync('app/content/common.json', 'utf8'));
+  const { quizLine, quizIs } = await import('../app/js/core/quiz-logic.js');
+  assert.deepEqual(validateLesson(t13, { sprites: null, songs: null }).filter(e => !/finish/.test(e)), []);
+  for (const s of t13.steps.filter(x => x.type === 'quiz')) for (const it of s.items) {
+    assert.ok(quizLine(common, s.kind, s.ask, it), `${s.id} ${it}`);
+    assert.ok(quizIs(common, s.kind, it));
+  }
 });

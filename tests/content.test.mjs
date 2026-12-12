@@ -89,9 +89,38 @@ test('guitarParts: все 8 частей', () => {
   const ids = common.guitarParts.map(l => l.id.replace('C-guitarParts-', ''));
   assert.deepEqual(ids, ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings']);
 });
-test('длительность уроков new/review: 240–660 с', () => {
+test('длительность уроков new/review: 240–720 с', () => {
   for (const { f, data } of lessons) if (['new', 'review'].includes(data.kind)) {
     const s = estimateSeconds(data, songs);
-    assert.ok(s >= 240 && s <= 660, `${f}: ${Math.round(s)} с`);
+    assert.ok(s >= 240 && s <= 720, `${f}: ${Math.round(s)} с`);
   }
+});
+
+test('common.quiz: есть реплики для каждого вопроса и каждого предмета, цифры только словами', async () => {
+  const { quizAsks, quizLine, quizIs, QUIZ_ITEMS } = await import('../app/js/core/quiz-logic.js');
+  const combos = [['string', undefined], ['finger', 'right'], ['finger', 'left'], ['note', undefined]];
+  for (const [kind, hand] of combos) {
+    for (const it of QUIZ_ITEMS[hand === 'left' ? 'fingerLeft' : hand === 'right' ? 'fingerRight' : kind]) {
+      assert.ok(quizIs(common, kind, it)?.id, `is ${kind} ${it}`);
+      for (const ask of quizAsks(kind, hand)) assert.ok(quizLine(common, kind, ask, it)?.id, `${kind}/${ask}/${it}`);
+    }
+  }
+  const lines = voiceLines(common.quiz);
+  assert.ok(lines.length >= 60);
+  for (const l of lines) {
+    assert.ok(!/\d/.test(l.text), `${l.id}: цифра в реплике`);
+    assert.ok(!(l.tts ?? '').match(/[A-Za-z]/), `${l.id}: латиница в tts`);
+  }
+  assert.match(quizLine(common, 'string', 'name', 6).text, /толст/);
+  assert.match(quizLine(common, 'string', 'name', 1).text, /тонк/);
+  assert.equal(quizLine(common, 'string', 'letter', 4).tts.includes('Дэ'), true);
+  assert.equal(quizLine(common, 'note', 'letter', 'G').tts.includes('Гэ'), true);
+});
+test('уроки: у каждого quiz есть строки common.quiz', async () => {
+  const { quizLine, quizIs } = await import('../app/js/core/quiz-logic.js');
+  for (const { f, data } of lessons) for (const s of data.steps.filter(x => x.type === 'quiz'))
+    for (const it of s.items) {
+      assert.ok(quizLine(common, s.kind, s.ask, it)?.id, `${f}: нет вопроса ${s.kind}/${s.ask}/${it}`);
+      assert.ok(quizIs(common, s.kind, it)?.id, `${f}: нет is ${s.kind}/${it}`);
+    }
 });

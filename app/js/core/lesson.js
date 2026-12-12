@@ -1,9 +1,10 @@
 // Схема урока: проверка, реплики для озвучки, оценка длительности.
 import { timeline } from './song.js';
 import { parseSF } from './notes.js';
+import { quizAsks, quizItemError } from './quiz-logic.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'song', 'melt', 'record', 'finish'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'finish'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
 const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
@@ -189,6 +190,15 @@ export function validateLesson(lesson, ctx = {}) {
         if (!(s.tempo > 0)) err('tempo должно быть > 0');
         if (!['step', 'clap', 'tap'].includes(s.action)) err('action должен быть step|clap|tap');
         break;
+      case 'quiz': {
+        line(s, 'quiz');
+        if (s.hand !== undefined && !['right', 'left'].includes(s.hand)) err('hand должен быть right|left');
+        if (s.hand !== undefined && s.kind !== 'finger') err('hand только для kind=finger');
+        const ie = quizItemError(s.kind, s.hand, s.items);
+        if (ie) err(ie);
+        else if (!quizAsks(s.kind, s.hand).includes(s.ask)) err(`ask «${s.ask}» не подходит к ${s.kind}`);
+        break;
+      }
       case 'song':
         line(s.prompt, 'prompt');
         if (!isStr(s.song)) err('нет song');
@@ -242,6 +252,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
       case 'tune': t += 60; break;
       case 'ear': t += s.rounds * 7; break;
       case 'echo': t += s.patterns.length * 10; break;
+      case 'quiz': t += s.items.length * 8 + 6; break;
       case 'pulse': t += s.beats * 60 / s.tempo + 5; break;
       case 'song': {
         const song = songs.get(s.song);

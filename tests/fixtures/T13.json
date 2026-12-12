@@ -1,0 +1,163 @@
+{
+ "id": "T13",
+ "planet": "kosmodrom",
+ "title": "Грамота (проверочный урок)",
+ "kind": "new",
+ "dad": "Проверочный урок для разработки: все виды викторины.",
+ "steps": [
+  {
+   "type": "say",
+   "block": "ritual",
+   "id": "T13-01",
+   "text": "Сегодня учим грамоту: как зовут струны, пальцы и ноты.",
+   "pose": "wave"
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-02",
+   "text": "Найди струны по номеру.",
+   "kind": "string",
+   "ask": "number",
+   "items": [
+    1,
+    6,
+    3
+   ]
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-03",
+   "text": "Теперь по имени.",
+   "kind": "string",
+   "ask": "name",
+   "items": [
+    6,
+    1,
+    5,
+    2
+   ]
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-04",
+   "text": "А теперь по букве, как на тюнере.",
+   "kind": "string",
+   "ask": "letter",
+   "items": [
+    6,
+    4,
+    3,
+    1
+   ]
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-05",
+   "text": "Найди зверя на струне.",
+   "kind": "string",
+   "ask": "animal",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-06",
+   "text": "Правая рука: найди палец по букве.",
+   "kind": "finger",
+   "ask": "letter",
+   "items": [
+    "p",
+    "i",
+    "m",
+    "a"
+   ],
+   "hand": "right"
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-07",
+   "text": "Правая рука: найди палец по имени.",
+   "kind": "finger",
+   "ask": "name",
+   "items": [
+    "a",
+    "p",
+    "m"
+   ],
+   "hand": "right"
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-08",
+   "text": "Левая рука: найди палец по номеру.",
+   "kind": "finger",
+   "ask": "number",
+   "items": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "hand": "left"
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-09",
+   "text": "Левая рука: найди палец по имени.",
+   "kind": "finger",
+   "ask": "name",
+   "items": [
+    4,
+    2,
+    3
+   ],
+   "hand": "left"
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-10",
+   "text": "Найди ноту по названию.",
+   "kind": "note",
+   "ask": "name",
+   "items": [
+    "C",
+    "E",
+    "G",
+    "B"
+   ]
+  },
+  {
+   "type": "quiz",
+   "block": "new",
+   "id": "T13-11",
+   "text": "Найди ноту по букве.",
+   "kind": "note",
+   "ask": "letter",
+   "items": [
+    "D",
+    "F",
+    "A"
+   ]
+  },
+  {
+   "type": "finish",
+   "block": "final",
+   "id": "T13-99"
+  }
+ ]
+}

@@ -87,7 +87,8 @@ function homeScreen(el, params, app) {
         h('div', { class: 'row3' },
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('map') }, '🗺 Карта'),
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('tuner') }, '🎸 Тюнер'),
-          h('button', { class: 'btn btn-teal', onclick: () => showScreen('album') }, '📼 Альбом'))),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('album') }, '📼 Альбом'),
+          h('button', { class: 'btn btn-teal', onclick: () => showScreen('gramota') }, '📖 Грамота'))),
       shelf(app, st)),
   );
 
