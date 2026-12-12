@@ -129,3 +129,13 @@ test('уроки: у каждого quiz есть строки common.quiz', asy
       assert.ok(quizIs(common, s.kind, it)?.id, `${f}: нет is ${s.kind}/${it}`);
     }
 });
+test('Z play: если в targets есть и третья, и первая струна — карта пальцев с "3":"p"', () => {
+  for (const { f, data } of lessons) if (/^Z\d+\.json$/.test(f))
+    for (const s of data.steps) if (s.type === 'play') {
+      const strs = new Set(s.targets.map(t => parseInt(t, 10)));
+      if (strs.has(3) && strs.has(1)) {
+        assert.ok(s.finger && typeof s.finger === 'object' && s.finger['3'] === 'p', `${f} ${s.prompt.id}: нужна карта {"3":"p","1":"im"}`);
+        assert.equal(s.finger['1'], 'im', `${f} ${s.prompt.id}`);
+      }
+    }
+});
