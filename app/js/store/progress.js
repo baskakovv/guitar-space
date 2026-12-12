@@ -63,8 +63,47 @@ export function parse(json) {
   if (!o || typeof o !== 'object' || o.schemaVersion !== 1) {
     throw new Error('Это не файл прогресса Аккордия');
   }
+  return normalize(o);
+}
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalize(o) {
   const e = emptyState();
-  return { ...e, ...o, settings: { ...e.settings, ...(o.settings || {}) } };
+  const done = {};
+  if (isObj(o.done)) {
+    for (const [id, d] of Object.entries(o.done)) {
+      if (!isObj(d)) continue;
+      done[id] = {
+        stars: clampStars(d.stars),
+        first: typeof d.first === 'string' ? d.first : '',
+        last: typeof d.last === 'string' ? d.last : '',
+        times: isNum(d.times) && d.times >= 1 ? Math.floor(d.times) : 1,
+      };
+    }
+  }
+  const days = Array.isArray(o.days)
+    ? [...new Set(o.days.filter((d) => typeof d === 'string' && DAY.test(d)))]
+    : [];
+  const st = isObj(o.settings) ? o.settings : {};
+  const c = isObj(o.current) && typeof o.current.lessonId === 'string' && isNum(o.current.step)
+    ? { lessonId: o.current.lessonId, step: o.current.step } : null;
+  return {
+    schemaVersion: 1,
+    done,
+    days,
+    xp: isNum(o.xp) && o.xp >= 0 ? o.xp : 0,
+    planetNames: isObj(o.planetNames) ? { ...o.planetNames } : {},
+    rewards: Array.isArray(o.rewards) ? o.rewards.filter((r) => typeof r === 'string') : [],
+    current: c,
+    settings: {
+      unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
+      latencyMs: isNum(st.latencyMs) ? st.latencyMs : e.settings.latencyMs,
+      voiceVolume: isNum(st.voiceVolume) ? st.voiceVolume : e.settings.voiceVolume,
+    },
+  };
 }
 
 export function load(storage = globalThis.localStorage) {

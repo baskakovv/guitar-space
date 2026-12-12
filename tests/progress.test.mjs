@@ -54,3 +54,26 @@ test('parse дополняет недостающие поля; save/load round-
   const st = fakeStorage(); const t = completeLesson(emptyState(), 'K1', 2, '2026-12-14');
   save(t, st); assert.deepEqual(load(st), t); assert.deepEqual(load(fakeStorage()), emptyState());
 });
+
+test('parse приводит поля неверного типа к безопасным, сохраняя хорошие', () => {
+  const s = parse(JSON.stringify({
+    schemaVersion: 1, done: null, days: 'x', rewards: 5, xp: -3, planetNames: [], current: { lessonId: 1 },
+    settings: { unlockAll: 'yes', latencyMs: 'a', voiceVolume: 0.5 },
+  }));
+  assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
+  assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5 });
+  assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
+});
+test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
+  const s = parse(JSON.stringify({
+    schemaVersion: 1, days: ['2026-12-14', 'bad', 5, '2026-12-14'], xp: 30,
+    done: { K1: { stars: 9, first: 'a', last: 'b', times: 2 }, K2: { stars: 0 }, K3: 7 },
+  }));
+  assert.deepEqual(s.days, ['2026-12-14']); assert.equal(s.xp, 30);
+  assert.equal(s.done.K1.stars, 3); assert.equal(s.done.K2.stars, 1); assert.equal(s.done.K3, undefined);
+});
+test('load: хранилище с неверными типами не ломает completeLesson', () => {
+  const st = fakeStorage({ 'akkordiy:progress': '{"schemaVersion":1,"done":null,"days":"x"}' });
+  const s = load(st); assert.doesNotThrow(() => completeLesson(s, 'K1', 1, '2026-12-14'));
+});
