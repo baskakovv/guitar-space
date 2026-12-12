@@ -26,7 +26,9 @@ for (const lid of ORDER) {
   }
 }
 const L = '[\\p{L}\\p{N}]';
-const matcher = forms => new RegExp(`(?<!${L})(?:${forms.map(f => norm(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?!${L})`, 'u');
+// Форма вида «верх*» — основа: подходят все слова, начинающиеся с неё («верхний», «верхней»).
+const formRe = f => (f.endsWith('*') ? `${norm(f).slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\p{L}*` : norm(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const matcher = forms => new RegExp(`(?<!${L})(?:${forms.map(formRe).join('|')})(?!${L})`, 'u');
 const unitOf = id => units.findIndex(u => u.ids.includes(id));
 
 test('словарик: поля и ограничения', () => {
@@ -36,6 +38,7 @@ test('словарик: поля и ограничения', () => {
     assert.ok(!seen.has(t.id), `повтор id ${t.id}`); seen.add(t.id);
     assert.ok(t.word && Array.isArray(t.forms) && t.forms.length, `${t.id}: word и forms`);
     for (const f of t.forms) assert.equal(f, f.toLowerCase(), `${t.id}: форма «${f}» должна быть строчной`);
+    if (t.introForms !== undefined) assert.ok(Array.isArray(t.introForms) && t.introForms.length, `${t.id}: introForms`);
     assert.ok(t.short && t.short.length <= 40, `${t.id}: short ≤ 40 (${t.short?.length})`);
     assert.ok(t.explain && t.explain.length <= 140, `${t.id}: explain ≤ 140 (${t.explain?.length})`);
     if (t.tts !== undefined) assert.ok(typeof t.tts === 'string' && t.tts.length > 0, `${t.id}: tts`);
@@ -51,6 +54,8 @@ test('introducedAt: шаг существует и сам содержит те�
     const u = unitOf(t.introducedAt);
     if (u < 0) { bad.push(`${t.id}: нет шага ${t.introducedAt}`); continue; }
     if (!matcher(t.forms).test(units[u].text)) bad.push(`${t.id}: шаг ${t.introducedAt} не содержит термин`);
+    // шаг должен ОБЪЯСНЯТЬ термин, а не просто упоминать: в нём есть одна из ключевых фраз introForms
+    if (t.introForms && !t.introForms.some(k => units[u].text.includes(norm(k)))) bad.push(`${t.id}: шаг ${t.introducedAt} упоминает, но не объясняет (нет ни одной из introForms)`);
   }
   assert.deepEqual(bad, []);
 });
