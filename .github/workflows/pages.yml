@@ -21,6 +21,9 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Build precache list
         run: python3 tools/build_precache.py --stamp-sw
+      - name: Guard - sw.js must be stamped
+        run: |
+          if grep -q "__VERSION__" app/sw.js; then echo 'sw.js not stamped'; exit 1; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

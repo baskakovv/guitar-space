@@ -18,7 +18,7 @@ const set = new Set(pc.files);
 const json = (p) => JSON.parse(readFileSync(APP + p, 'utf8'));
 
 function paths(o, acc = []) {
-  if (typeof o === 'string') { if (/^(assets|audio)\/.+\.[a-z0-9]+$/i.test(o)) acc.push(o); }
+  if (typeof o === 'string') { if (/^[\w./-]+\.(webp|png|jpe?g|svg|gif|mp3|ogg|wav|mp4|webm|json|js|css)$/i.test(o) && !o.startsWith('http')) acc.push(o); }
   else if (o && typeof o === 'object') Object.values(o).forEach((v) => paths(v, acc));
   return acc;
 }
@@ -37,17 +37,26 @@ test('precache: исключения', () => {
   }
 });
 
-test('precache: bg/src/song/спрайты/голос из контента покрыты', () => {
-  const srcs = [json('content/planets.json'), json('content/common.json'), json('content/terms.json')];
-  for (const f of readdirSync(APP + 'content/lessons')) if (!f.startsWith('_')) srcs.push(json('content/lessons/' + f));
-  for (const f of readdirSync(APP + 'content/songs')) srcs.push(json('content/songs/' + f));
-  for (const p of srcs.flatMap((s) => paths(s))) assert.ok(set.has(p), `не в precache: ${p}`);
-  for (const f of readdirSync(APP + 'content/songs')) assert.ok(set.has('content/songs/' + f), f);
-  for (const f of readdirSync(APP + 'content/lessons')) if (!f.startsWith('_')) assert.ok(set.has('content/lessons/' + f), f);
-  for (const f of readdirSync(APP + 'assets/akkordiy')) assert.ok(set.has('assets/akkordiy/' + f), f);
-  for (const id of Object.keys(json('audio/voice/manifest.json'))) assert.ok(set.has(`audio/voice/${id}.mp3`), id);
-  assert.ok(set.has('audio/voice/manifest.json'));
-  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) assert.ok(set.has('assets/icons/' + f), f);
+test('precache: всё, на что ссылается контент, есть в списке и на диске', () => {
+  const planets = json('content/planets.json');
+  const expected = new Set();
+  const srcs = [planets, json('content/common.json'), json('content/terms.json')];
+  for (const id of planets.order) {
+    expected.add(`content/lessons/${id}.json`);
+    srcs.push(json(`content/lessons/${id}.json`));
+  }
+  for (const f of readdirSync(APP + 'content/songs')) { expected.add('content/songs/' + f); srcs.push(json('content/songs/' + f)); }
+  for (const s of srcs) paths(s).forEach((p) => expected.add(p));
+  const voice = json('audio/voice/manifest.json');
+  expected.add('audio/voice/manifest.json');
+  for (const id of Object.keys(voice)) expected.add(`audio/voice/${id}.mp3`);
+  for (const f of readdirSync(APP + 'assets/akkordiy')) expected.add('assets/akkordiy/' + f);
+  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) expected.add('assets/icons/' + f);
+  assert.ok(expected.size > 100, 'ожидаемый набор подозрительно мал');
+  for (const p of expected) {
+    assert.ok(existsSync(APP + p), `ссылка на несуществующий файл: ${p}`);
+    assert.ok(set.has(p), `не в precache: ${p}`);
+  }
 });
 
 test('precache: ворклеты и скрипты покрыты', () => {

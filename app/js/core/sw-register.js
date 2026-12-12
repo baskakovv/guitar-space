@@ -48,7 +48,7 @@ export async function initSw({ loc = location, nav = navigator, doc = document, 
     if (!hadController || reloading) return; // первая установка: перезагрузка не нужна
     reloading = true; reload();
   });
-  const reg = await sw.register('sw.js');
+  const reg = await sw.register('sw.js', { updateViaCache: 'none' });
   const setWaiting = (w) => {
     waiting = w; refresh();
     w.addEventListener('statechange', () => { if (w.state === 'redundant' && waiting === w) { waiting = null; banner.disabled = false; refresh(); } });
