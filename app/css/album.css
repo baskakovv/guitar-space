@@ -1,0 +1,32 @@
+/* «Космический альбом»: шаг record и экран album */
+.btn-red { background: linear-gradient(180deg, #ff6b5e, #d9261c); color: #fff; }
+.rec { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+.rec-panel { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 40px 22px; border-radius: 40px; background: rgba(10, 16, 48, .86); border: 3px solid var(--edge, #7ef0d9); max-width: 96%; box-sizing: border-box; }
+.rec-title { font-size: 36px; font-weight: 900; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.rec-sub { font-size: 26px; font-weight: 800; color: #ffe27a; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.rec-btn { min-height: 72px; min-width: 200px; font-size: 28px; padding: 0 28px; }
+.rec-big { min-height: 120px; min-width: 340px; font-size: 44px; border-radius: 60px; }
+.rec-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.rec-count { font-size: 180px; font-weight: 900; color: #ffe27a; line-height: 1; text-shadow: 0 4px 16px rgba(0, 0, 0, .7); animation: pop .4s ease-out; }
+.rec-time { font-size: 64px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); }
+.rec-dot { font-size: 30px; font-weight: 800; color: #ffb3aa; animation: rec-blink 1s steps(2, jump-none) infinite; text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
+@keyframes rec-blink { 50% { opacity: .6; } }
+.rec-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 36px; border-radius: 32px; background: rgba(10, 16, 48, .9); border: 3px solid var(--edge, #7ef0d9); }
+.rec-ico { font-size: 80px; line-height: 1; }
+.rec-msg { font-size: 30px; font-weight: 800; color: #fff; max-width: 620px; }
+@media (max-height: 700px) { .rec-count { font-size: 140px; } .rec-big { min-height: 100px; font-size: 38px; } .rec-time { font-size: 52px; } .rec-ico { font-size: 60px; } }
+
+.al-head { flex: 1; font-size: 34px; font-weight: 900; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); }
+.al { --akk-gap: calc(38vh + 8px); width: 100%; height: 100%; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.al-list { flex: 1; min-height: 0; overflow-y: auto; margin-left: var(--akk-gap); margin-right: 16px; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.al-row { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 6px 14px; border-radius: 30px; background: rgba(10, 16, 48, .88); border: 3px solid var(--edge, #7ef0d9); }
+.al-play { width: 72px; height: 72px; min-height: 72px; padding: 0; border-radius: 50%; font-size: 32px; flex: none; }
+.al-play.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); }
+.al-info { flex: 1; min-width: 0; text-align: left; }
+.al-title { font-size: 28px; font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-sub { font-size: 22px; font-weight: 700; color: #cfe0ff; }
+.al-act { width: 72px; height: 72px; min-height: 72px; padding: 0; border-radius: 50%; font-size: 30px; flex: none; }
+.al-btn { min-height: 72px; min-width: 180px; font-size: 28px; }
+.al-empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 28px; font-weight: 800; color: #fff; text-align: center; max-width: 520px; padding: 20px; border-radius: 28px; background: rgba(10, 16, 48, .85); }
+.al-ico { font-size: 72px; }
+.al-msg { flex: none; min-height: 40px; margin-left: var(--akk-gap); margin-right: 16px; text-align: center; font-size: 24px; font-weight: 800; color: #ffe27a; }

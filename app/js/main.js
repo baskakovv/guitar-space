@@ -15,6 +15,7 @@ import { registerNamePlanet } from './ui/name-planet.js';
 import { registerLesson } from './ui/lesson-player.js';
 import { registerTuner } from './ui/tuner.js';
 import { registerGramota } from './ui/gramota.js';
+import { registerAlbum } from './ui/album.js';
 import { explain } from './ui/explain.js';
 import { buildTermMatcher } from './core/terms.js';
 
@@ -87,6 +88,7 @@ async function boot() {
   registerLesson();
   registerTuner();
   registerGramota();
+  registerAlbum();
   globalThis.app = app; // для отладки и проверок в консоли
   // Только для разработки: ?dev=1&lesson=T1[&step=3] открывает урок сразу, без стартового экрана.
   const devLesson = dev ? params.get('lesson') : null;
