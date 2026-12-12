@@ -1,0 +1,54 @@
+// Чистая геометрия грифа и дорожки (без DOM).
+const TT = n => 1 - Math.pow(2, -n / 12);
+
+/** x n-го лада по правилу 12-TET; порожек = 0, лад `frets` = width. */
+export function fretX(n, frets, width) {
+  return width * TT(n) / TT(frets);
+}
+
+/** Середина клетки лада; для открытой струны (0) — зона слева от порожка (отрицательный x). */
+export function noteCenterX(fret, frets, width) {
+  if (fret <= 0) return -0.42 * fretX(1, frets, width);
+  return (fretX(fret - 1, frets, width) + fretX(fret, frets, width)) / 2;
+}
+
+/** y струны: 1-я сверху, 6-я снизу. Струны занимают [pad, height-pad]. */
+export function stringY(string, height, pad) {
+  return pad + (string - 1) * (height - 2 * pad) / 5;
+}
+
+/** События для дорожки упражнения: targets по кругу, `count` кругов. */
+export function sequenceToEvents(targets, count, beatsPerNote = 1) {
+  const out = [];
+  let beat = 0;
+  for (let r = 0; r < count; r++) {
+    for (const s of targets) {
+      out.push({ beat, durBeats: beatsPerNote, strings: [s], sf: [`${s}-0`] });
+      beat += beatsPerNote;
+    }
+  }
+  return out;
+}
+
+const SYL = { 0.5: 'ти', 1: 'та', 1.5: 'та·ти', 2: 'та-а', 3: 'та-а-а', 4: 'та-а-а-а' };
+export function rhythmSyllable(d) { return SYL[d] ?? 'та'; }
+
+/** Толщина струны в px (1 тонкая … 6 толстая). */
+export const stringWidth = s => 3 + (s - 1) * 1.5;
+
+export const ANIMALS = {
+  1: { emoji: '🦟', name: 'комарик' }, 2: { emoji: '🐭', name: 'мышка' }, 3: { emoji: '🐰', name: 'зайка' },
+  4: { emoji: '🦊', name: 'лисичка' }, 5: { emoji: '🐻', name: 'папа-медведь' }, 6: { emoji: '🐻‍❄️', name: 'медведь' },
+};
+export const STRING_NAMES = { 1: 'ми', 2: 'си', 3: 'соль', 4: 'ре', 5: 'ля', 6: 'ми' };
+
+export const RIGHT_FINGERS = {
+  p: { letter: 'p', name: 'Большой', color: '#3ddc84', emoji: '🐸' },
+  i: { letter: 'i', name: 'Указка', color: '#ffd60a' },
+  m: { letter: 'm', name: 'Средняк', color: '#ff9f1c' },
+  a: { letter: 'a', name: 'Колечко', color: '#ff6fb5' },
+};
+export const LEFT_FINGERS = { 1: 'Указка', 2: 'Средняк', 3: 'Колечко', 4: 'Малыш' };
+
+/** Какой палец правой руки берёт струну (закрепление R3). */
+export function fingerForString(s) { return s >= 4 ? 'p' : s === 3 ? 'i' : s === 2 ? 'm' : 'a'; }

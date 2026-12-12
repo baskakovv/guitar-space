@@ -1,5 +1,6 @@
 // Схема урока: проверка, реплики для озвучки, оценка длительности.
 import { timeline } from './song.js';
+import { parseSF } from './notes.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
 export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'song', 'melt', 'record', 'finish'];
@@ -51,6 +52,31 @@ function checkShow(show, err, sprites) {
       break;
     case 'note':
       if (!isStr(show.sf)) err('show.note: нет sf');
+      break;
+    case 'fretboard': {
+      if (show.labels !== undefined && !['none', 'numbers', 'names', 'animals', 'notes'].includes(show.labels)) err('show.fretboard: labels должен быть none|numbers|names|animals|notes');
+      if (show.marks !== undefined) {
+        if (!Array.isArray(show.marks)) err('show.fretboard: marks — массив');
+        else show.marks.forEach(m => {
+          try { parseSF(m?.sf); } catch { err(`show.fretboard: неверный sf «${m?.sf}»`); }
+          if (m?.finger !== undefined && ![1, 2, 3, 4].includes(m.finger)) err('show.fretboard: finger метки 1–4');
+        });
+      }
+      if (show.target !== undefined) {
+        if (!isStringNo(show.target?.string)) err('show.fretboard: target.string 1–6');
+        if (show.target?.finger !== undefined && !['p', 'i', 'm', 'a'].includes(show.target.finger)) err('show.fretboard: target.finger p|i|m|a');
+      }
+      break;
+    }
+    case 'tab':
+      if (!isStr(show.song)) err('show.tab: нет song');
+      if (!['green', 'yellow', 'red'].includes(show.level)) err('show.tab: level должен быть green|yellow|red');
+      if (show.bars !== undefined && !(Array.isArray(show.bars) && show.bars.length === 2 && show.bars.every(isInt) && show.bars[0] <= show.bars[1])) err('show.tab: bars [from,to]');
+      if (show.labels !== undefined && !['fret', 'vn', 'notes', 'animals'].includes(show.labels)) err('show.tab: labels должен быть fret|vn|notes|animals');
+      break;
+    case 'exercise':
+      if (!stringList(show.targets)) err('show.exercise: targets — номера струн 1–6');
+      if (!['p', 'i', 'm', 'a', 'im', 'ima'].includes(show.finger)) err('show.exercise: finger должен быть p|i|m|a|im|ima');
       break;
     default: err(`show: неизвестный вид «${show.kind}»`);
   }

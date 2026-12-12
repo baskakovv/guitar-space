@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable } from '../app/js/ui/visuals/geometry.js';
+import { validateLesson } from '../app/js/core/lesson.js';
+
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
+
+test('fretX: порожек в нуле, последний лад на ширине', () => {
+  near(fretX(0, 5, 800), 0);
+  near(fretX(5, 5, 800), 800);
+  near(fretX(12, 12, 640), 640);
+});
+test('fretX: монотонно растёт, расстояния между ладами убывают', () => {
+  let prevGap = Infinity;
+  for (let n = 1; n <= 12; n++) {
+    const gap = fretX(n, 12, 1000) - fretX(n - 1, 12, 1000);
+    assert.ok(gap > 0 && gap < prevGap, `лад ${n}`);
+    prevGap = gap;
+  }
+});
+test('fretX: правило 12-TET (отношение расстояний 2^(-1/12))', () => {
+  const g1 = fretX(1, 12, 1000) - fretX(0, 12, 1000);
+  const g2 = fretX(2, 12, 1000) - fretX(1, 12, 1000);
+  near(g2 / g1, Math.pow(2, -1 / 12), 1e-9);
+});
+test('noteCenterX: середина клетки лада, открытая — левее порожка', () => {
+  const c = noteCenterX(2, 5, 800);
+  assert.ok(c > fretX(1, 5, 800) && c < fretX(2, 5, 800));
+  assert.ok(noteCenterX(0, 5, 800) < 0);
+});
+test('stringY: 1-я сверху, 6-я снизу, равномерно', () => {
+  assert.ok(stringY(1, 300, 30) < stringY(6, 300, 30));
+  near(stringY(1, 300, 30), 30);
+  near(stringY(6, 300, 30), 270);
+  near(stringY(3, 300, 30) - stringY(2, 300, 30), stringY(4, 300, 30) - stringY(3, 300, 30));
+});
+test('sequenceToEvents: [6,5,4,3] ×2 → 8 событий по кругу', () => {
+  const ev = sequenceToEvents([6, 5, 4, 3], 2);
+  assert.equal(ev.length, 8);
+  assert.deepEqual(ev.map(e => e.beat), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(ev.map(e => e.strings[0]), [6, 5, 4, 3, 6, 5, 4, 3]);
+  assert.deepEqual(ev[1].sf, ['5-0']);
+  assert.equal(ev[0].durBeats, 1);
+});
+test('sequenceToEvents: R1 [6] ×8 и beatsPerNote', () => {
+  const ev = sequenceToEvents([6], 8);
+  assert.equal(ev.length, 8);
+  const e2 = sequenceToEvents([1, 2], 1, 2);
+  assert.deepEqual(e2.map(e => e.beat), [0, 2]);
+  assert.equal(e2[0].durBeats, 2);
+});
+test('слоги ритма по длительности', () => {
+  assert.equal(rhythmSyllable(0.5), 'ти');
+  assert.equal(rhythmSyllable(1), 'та');
+  assert.equal(rhythmSyllable(1.5), 'та·ти');
+  assert.equal(rhythmSyllable(2), 'та-а');
+  assert.equal(rhythmSyllable(3), 'та-а-а');
+  assert.equal(rhythmSyllable(4), 'та-а-а-а');
+});
+
+const lesson = show => ({
+  id: 'T9', planet: 'p', title: 't', kind: 'new',
+  steps: [{ type: 'say', block: 'new', id: 'T9-01', text: 'привет', show }, { type: 'finish', block: 'final', id: 'T9-02', text: 'пока' }],
+});
+test('validateLesson: новые show kinds', () => {
+  assert.deepEqual(validateLesson(lesson({ kind: 'fretboard', labels: 'animals', marks: [{ sf: '2-1', finger: 1 }, { sf: '3-2', finger: 2 }], target: { string: 6, finger: 'p' } })), []);
+  assert.deepEqual(validateLesson(lesson({ kind: 'fretboard' })), []);
+  assert.deepEqual(validateLesson(lesson({ kind: 'tab', song: 'pozyvnye', level: 'green', bars: [0, 1], labels: 'vn' })), []);
+  assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [6, 5, 4, 3], finger: 'p' })), []);
+});
+test('validateLesson: плохие show отклоняются', () => {
+  assert.match(validateLesson(lesson({ kind: 'fretboard', marks: [{ sf: '9-9' }] })).join('\n'), /fretboard/);
+  assert.match(validateLesson(lesson({ kind: 'fretboard', labels: 'xx' })).join('\n'), /labels/);
+  assert.match(validateLesson(lesson({ kind: 'fretboard', target: { string: 7 } })).join('\n'), /target/);
+  assert.match(validateLesson(lesson({ kind: 'tab', song: 'x', level: 'blue' })).join('\n'), /level/);
+  assert.match(validateLesson(lesson({ kind: 'exercise', targets: [], finger: 'p' })).join('\n'), /targets/);
+  assert.match(validateLesson(lesson({ kind: 'exercise', targets: [6], finger: 'z' })).join('\n'), /finger/);
+});

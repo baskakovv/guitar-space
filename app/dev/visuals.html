@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аккордий: пульт упражнения (витрина)</title>
+<link rel="stylesheet" href="../css/main.css">
+<link rel="stylesheet" href="../css/visuals.css">
+<style>
+  html, body { overflow: auto; height: auto; }
+  body { background: #0b1030 center top / cover fixed url(../assets/bg/cosmodrome.webp); padding: 18px 24px 80px; font-size: 24px; }
+  .v-panel { background: rgba(10, 16, 48, .74); border: 2px solid rgba(126, 240, 217, .38); border-radius: 28px; padding: 16px 22px 22px; margin: 18px auto; max-width: 1180px; box-shadow: 0 0 24px rgba(76, 201, 240, .22), 0 8px 30px rgba(0, 0, 0, .5); }
+  .v-panel h2 { margin: 0 0 10px; font-size: 30px; color: #9fe8ff; }
+  .v-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+  .v-row button { min-height: 72px; padding: 0 26px; border-radius: 36px; border: 0; font-size: 26px; font-weight: 800; color: #08112e; background: linear-gradient(180deg, #7ef0d9, #2cc7b0); cursor: pointer; }
+  .v-row button.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); }
+  .v-row input[type=range] { flex: 1; min-width: 240px; height: 40px; }
+  .v-note { font-size: 22px; color: #cfe0ff; }
+  #nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
+  #nav a { color: #08112e; background: #ffd60a; border-radius: 24px; padding: 10px 20px; font-weight: 800; text-decoration: none; font-size: 22px; }
+</style>
+</head>
+<body>
+<div id="nav"><a href="#s1">Гриф</a><a href="#s2">Табы</a><a href="#s3">Пульт</a></div>
+
+<section class="v-panel" id="s1"><h2>1. Гриф</h2><div id="fb-host"></div>
+  <div class="v-row" id="fb-btns"></div></section>
+
+<section class="v-panel" id="s2"><h2>2. Табы-дорожка</h2>
+  <div id="lane1"></div>
+  <div class="v-row"><button id="l1play">▶ прокрутка</button><input id="l1slider" type="range" min="0" max="16" step="0.01" value="0"><span class="v-note" id="l1info"></span></div>
+  <div id="lane2" style="margin-top:18px"></div>
+  <div class="v-row"><button id="l2play">▶ прокрутка</button><input id="l2slider" type="range" min="0" max="16" step="0.01" value="0"></div>
+  <div class="v-note">Статичный кусок табов (show: tab):</div>
+  <div id="lane3"></div></section>
+
+<section class="v-panel" id="s3"><h2>3. Пульт упражнения</h2>
+  <div class="v-row" id="ex-pick"></div>
+  <div id="ex-host"></div>
+  <div class="v-row" id="ex-btns"></div>
+  <div class="v-note">Клавиши 1–6 = попадание по струне. Звук: <span id="snd">выкл</span></div></section>
+
+<script type="module" src="visuals-dev.js"></script>
+</body>
+</html>
