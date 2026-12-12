@@ -14,7 +14,10 @@ function startScreen(el, params, app) {
     // всё по жесту ребёнка, но ничего не блокирует вход
     unlockAudio();
     Promise.resolve(app.mic.start()).catch((e) => console.warn('mic', e));
-    try { await app.voice.load(); } catch (e) { console.warn('voice', e); }
+    // голос не должен подвесить старт: ждём манифест не дольше 2 секунд
+    try {
+      await Promise.race([app.voice.load(), new Promise((r) => setTimeout(r, 2000))]);
+    } catch (e) { console.warn('voice', e); }
     showScreen('home', { greet: true });
   };
   el.append(
@@ -33,8 +36,10 @@ function shelf(app, st) {
     h('div', { class: 'panel-title' }, 'Мои кепки'),
     h('div', { class: 'shelf-row' }, caps.map((c) => {
       const got = earned.has(c.id);
-      const img = h('img', { src: `assets/caps/${c.id}.webp`, alt: c.label, draggable: 'false' });
-      const slot = h('div', { class: `cap ${got ? 'got' : 'locked'}`, title: c.label }, img);
+      const img = h('img', { src: `assets/caps/${c.id}.webp`, alt: '', draggable: 'false' });
+      const slot = h('div', { class: `cap ${got ? 'got' : 'locked'}`, title: c.label },
+        h('div', { class: 'cap-pic' }, img),
+        h('div', { class: 'cap-label' }, c.label));
       img.addEventListener('error', () => { img.replaceWith(h('span', { class: 'cap-emoji' }, '🧢')); });
       return slot;
     })));
@@ -59,7 +64,7 @@ function homeScreen(el, params, app) {
     onclick: () => {
       if (!next) {
         app.akkordiy.pose('celebrate');
-        app.akkordiy.say('Все уроки пройдены! Скоро будут новые планеты.');
+        app.akkordiy.say(app.content.common.allDone);
         return;
       }
       showScreen('lesson', { lessonId: next });
@@ -86,7 +91,7 @@ function homeScreen(el, params, app) {
       shelf(app, st)),
   );
 
-  if (params.greet) app.akkordiy.say(pick(app.content.common.idle));
+  if (params.greet) app.akkordiy.say(st.current ? app.content.common.homeContinue : pick(app.content.common.home));
 }
 
 export function registerHome() {

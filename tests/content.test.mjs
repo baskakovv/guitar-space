@@ -47,14 +47,16 @@ test('id реплик уникальны во всём контенте', () => 
   for (const { f, data } of lessons) add(f, data);
 });
 test('общие реплики: id с C-, ≤140 символов, нужное количество', () => {
-  const want = { praise: 8, almost: 5, retry: 4, idle: 3, micOff: 1, wrongString: 6, stringNames: 6, guitarParts: 8, finish: 3, lessonStart: 3, planetDone: 2, levelUp: 2, meltDone: 2, tuned: 2 };
+  const want = { praise: 8, almost: 5, retry: 4, idle: 3, micOff: 1, wrongString: 6, stringNames: 6, guitarParts: 8, finish: 3, lessonStart: 3, planetDone: 2, levelUp: 2, meltDone: 2, tuned: 2, home: 3 };
   for (const [k, n] of Object.entries(want)) assert.equal(common[k].length, n, k);
   assert.deepEqual(Object.keys(common.ear), ['high', 'low', 'up', 'down', 'same', 'different']);
   assert.ok(common.tuneUp && common.tuneDown);
+  for (const k of ['homeContinue', 'locked', 'allDone', 'namePlanet']) assert.ok(common[k]?.id, k);
   for (const l of voiceLines(common)) {
     assert.match(l.id, /^C-/);
     assert.ok(l.text.length <= 140, `${l.id}: ${l.text.length}`);
     assert.ok(!l.text.includes('Фёдор'), `${l.id}: имя в общей реплике`);
+    assert.ok(!/\p{Extended_Pictographic}/u.test(l.text), `${l.id}: эмодзи в реплике`);
   }
 });
 test('wrongString и stringNames: по одной на струну', () => {

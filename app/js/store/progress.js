@@ -9,6 +9,7 @@ export function emptyState() {
     days: [],
     xp: 0,
     planetNames: {},
+    planetColors: {},
     rewards: [],
     current: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1 },
@@ -70,6 +71,13 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+const HEX = /^#[0-9a-f]{6}$/i;
+function colors(v) {
+  const out = {};
+  if (isObj(v)) for (const [k, c] of Object.entries(v)) if (typeof c === 'string' && HEX.test(c)) out[k] = c;
+  return out;
+}
+
 function normalize(o) {
   const e = emptyState();
   const done = {};
@@ -96,6 +104,7 @@ function normalize(o) {
     days,
     xp: isNum(o.xp) && o.xp >= 0 ? o.xp : 0,
     planetNames: isObj(o.planetNames) ? { ...o.planetNames } : {},
+    planetColors: colors(o.planetColors),
     rewards: Array.isArray(o.rewards) ? o.rewards.filter((r) => typeof r === 'string') : [],
     current: c,
     settings: {

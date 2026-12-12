@@ -36,6 +36,17 @@ function gate(el, app, onPass) {
   el.append(h('div', { class: 'center-wrap' }, h('div', { class: 'gate-title' }, 'Только для взрослых'), panel));
 }
 
+function confirmDialog(el, question, yes, onYes) {
+  const close = () => back.remove();
+  const back = h('div', { class: 'modal-back' },
+    h('div', { class: 'panel modal' },
+      h('div', { class: 'gate-title' }, question),
+      h('div', { class: 'row2' },
+        h('button', { class: 'btn btn-gold', onclick: () => { close(); onYes(); } }, yes),
+        h('button', { class: 'btn btn-ghost', onclick: close }, 'Отмена'))));
+  el.append(back);
+}
+
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = h('a', { href: url, download: name });
@@ -56,7 +67,7 @@ function stepper(label, get, set, { min, max, step, fmt }) {
       h('button', { class: 'btn btn-teal round', 'aria-label': 'Больше', onclick: () => bump(step) }, '+')));
 }
 
-function panelScreen(el, app) {
+function panelScreen(el, app, note = '') {
   const get = () => app.progress.get();
   const setSetting = (patch) => app.progress.update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
 
@@ -67,7 +78,7 @@ function panelScreen(el, app) {
     const on = get().settings.unlockAll;
     sw.setAttribute('aria-checked', String(on));
     sw.classList.toggle('on', on);
-    lbl.textContent = on ? 'Открыты все уроки' : 'Уроки по порядку';
+    lbl.textContent = 'Открыть все уроки';
   };
   sw.addEventListener('click', () => { setSetting({ unlockAll: !get().settings.unlockAll }); paintSwitch(); });
   paintSwitch();
@@ -86,21 +97,19 @@ function panelScreen(el, app) {
   // файл прогресса
   const msg = h('div', { class: 'msg', role: 'status' });
   const say = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
+  if (note) say(note);
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   fileInput.addEventListener('change', async () => {
     const f = fileInput.files?.[0];
     if (!f) return;
-    try {
-      const parsed = parse(await f.text());
+    fileInput.value = '';
+    let parsed;
+    try { parsed = parse(await f.text()); } catch (e) { say(e.message || 'Не получилось прочитать файл', true); return; }
+    confirmDialog(el, 'Заменить текущий прогресс прогрессом из файла?', 'Заменить', () => {
       app.progress.update(() => parsed);
       app.applyVolume();
-      say('Прогресс загружен ✓');
-      paintSwitch();
-      el.dispatchEvent(new CustomEvent('progress-restored', { bubbles: true }));
-    } catch (e) {
-      say(e.message || 'Не получилось прочитать файл', true);
-    }
-    fileInput.value = '';
+      showScreen('dad', { pass: true, loaded: true }); // перерисовать панель с новыми данными
+    });
   });
 
   const lat = stepper('Задержка микрофона', () => get().settings.latencyMs, (v) => setSetting({ latencyMs: v }),
@@ -108,7 +117,7 @@ function panelScreen(el, app) {
   const vol = stepper('Громкость голоса', () => Math.round(get().settings.voiceVolume * 100), (v) => {
     setSetting({ voiceVolume: v / 100 });
     app.applyVolume();
-    app.audio.synth.chime('success');
+    app.voice.say(app.content.common.home[0]); // короткая реплика для проверки громкости
   }, { min: 0, max: 100, step: 10, fmt: (v) => `${v}%` });
 
   el.append(
@@ -138,7 +147,8 @@ function panelScreen(el, app) {
 function dadScreen(el, params, app) {
   app.akkordiy.pose('think');
   app.akkordiy.hide();
-  gate(el, app, () => { el.replaceChildren(); panelScreen(el, app); });
+  const open = () => { el.replaceChildren(); panelScreen(el, app, params.loaded ? 'Прогресс загружен ✓' : ''); };
+  if (params.pass) open(); else gate(el, app, open);
 }
 
 export function registerDad() {

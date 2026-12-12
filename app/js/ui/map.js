@@ -15,7 +15,7 @@ function lessonStar(app, st, order, planet, id, idx) {
     onclick: () => {
       if (kind === 'locked') {
         app.akkordiy.pose('oops');
-        app.akkordiy.say('Сначала пролетим предыдущие!');
+        app.akkordiy.say(app.content.common.locked).then(() => app.akkordiy.pose('guitar'));
         return;
       }
       showScreen('lesson', { lessonId: id });
@@ -35,7 +35,7 @@ function planetPanel(app, st, planet) {
       h('div', { class: 'planet-name' }, 'Неизвестная планета'),
       h('div', { class: 'plate-sub' }, 'Долетим — узнаем!'));
   }
-  const color = st.planetNames[`${planet.id}#color`];
+  const color = st.planetColors[planet.id];
   const finished = planetDone(st, planet);
   const orb = h('div', {
     class: 'planet-orb',

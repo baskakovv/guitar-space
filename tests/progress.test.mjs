@@ -77,3 +77,13 @@ test('load: хранилище с неверными типами не лома�
   const st = fakeStorage({ 'akkordiy:progress': '{"schemaVersion":1,"done":null,"days":"x"}' });
   const s = load(st); assert.doesNotThrow(() => completeLesson(s, 'K1', 1, '2026-12-14'));
 });
+
+test('planetColors: пусто по умолчанию, round-trip, чужие значения отбрасываются', () => {
+  assert.deepEqual(emptyState().planetColors, {});
+  const s = { ...emptyState(), planetColors: { kosmodrom: '#3ddc84' } };
+  assert.deepEqual(parse(serialize(s)), s);
+  const bad = { ...emptyState(), planetColors: { a: '#3ddc84', b: 'red', c: 'url(x)', d: 5, e: '#12345' } };
+  assert.deepEqual(parse(JSON.stringify(bad)).planetColors, { a: '#3ddc84' });
+  const old = JSON.parse(serialize(emptyState())); delete old.planetColors;
+  assert.deepEqual(parse(JSON.stringify(old)).planetColors, {});
+});

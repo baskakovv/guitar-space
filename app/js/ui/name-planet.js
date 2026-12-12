@@ -1,12 +1,16 @@
 // Имя планеты: после последнего урока планеты Фёдор (с папой) называет её и выбирает цвет.
 import { h, registerScreen, showScreen } from './screens.js';
+import { planetDone } from '../store/progress.js';
+
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export const PLANET_COLORS = ['#ff4d4d', '#ff9f1c', '#ffd60a', '#3ddc84', '#4cc9f0', '#9b5de5'];
 
 function namePlanet(el, params, app) {
-  const planet = app.content.planets.planets.find((p) => p.id === params.planetId) ?? app.content.planets.planets[0];
+  const planet = app.content.planets.planets.find((p) => p.id === params.planetId);
   const st = app.progress.get();
-  let color = st.planetNames[`${planet.id}#color`] || PLANET_COLORS[4];
+  if (!planet || !planetDone(st, planet)) return showScreen('map');
+  let color = st.planetColors[planet.id] || PLANET_COLORS[4];
   const orb = h('div', { class: 'planet-orb big', style: { backgroundImage: `url(${planet.bg})` } });
   const paintOrb = () => { orb.style.boxShadow = `0 0 40px 10px ${color}`; orb.style.borderColor = color; };
   paintOrb();
@@ -35,13 +39,14 @@ function namePlanet(el, params, app) {
     const first = r && !app.progress.get().rewards.includes(r.id);
     app.progress.update((s) => ({
       ...s,
-      planetNames: { ...s.planetNames, [planet.id]: name, [`${planet.id}#color`]: color },
+      planetNames: { ...s.planetNames, [planet.id]: name },
+      planetColors: { ...s.planetColors, [planet.id]: color },
       xp: first ? s.xp + (r.xp || 0) : s.xp,
       rewards: first ? [...s.rewards, r.id] : s.rewards,
     }));
     app.audio.synth.chime('star');
     app.akkordiy.pose('celebrate');
-    app.akkordiy.say(app.content.common.planetDone[0]);
+    app.akkordiy.say(pick(app.content.common.planetDone));
     el.replaceChildren(h('div', { class: 'center-wrap' },
       h('div', { class: 'panel celebrate' },
         h('div', { class: 'gate-title' }, 'Планета названа!'),
@@ -61,7 +66,7 @@ function namePlanet(el, params, app) {
       h('div', { class: 'dots' }, dots),
       done,
       h('button', { class: 'btn btn-ghost', onclick: () => showScreen('map') }, '⬅ Потом'))));
-  app.akkordiy.say('Мы долетели! Придумай планете имя. Папа поможет напечатать.');
+  app.akkordiy.say(app.content.common.namePlanet);
 }
 
 export function registerNamePlanet() {

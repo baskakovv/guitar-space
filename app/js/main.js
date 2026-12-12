@@ -1,5 +1,5 @@
 // Точка входа: собирает объект app и открывает стартовый экран.
-import * as progress from './store/progress.js';
+import { makeProgress } from './store/app-progress.js';
 import { loadSong } from './core/song.js';
 import { getAudioContext } from './audio/context.js';
 import { createSynth } from './audio/synth.js';
@@ -26,18 +26,6 @@ async function getJson(url) {
 function todayISO(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-function makeProgress() {
-  let state;
-  try { state = progress.load(); } catch { state = progress.emptyState(); }
-  return {
-    get: () => state,
-    update(fn) {
-      state = fn(state);
-      try { progress.save(state); } catch (e) { console.warn('Не удалось сохранить прогресс', e); }
-    },
-  };
 }
 
 async function boot() {

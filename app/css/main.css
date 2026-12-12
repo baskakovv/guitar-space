@@ -14,7 +14,7 @@ h1 { margin: 0; font-size: 40px; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 
 #app { position: fixed; inset: 0; }
 .screen {
-  position: absolute; inset: 0; padding: 20px 24px; display: flex; flex-direction: column;
+  position: absolute; inset: 0; padding: 20px 24px; display: flex; flex-direction: column; overflow-y: auto;
   background: #0b1030 center / cover no-repeat url(../assets/bg/cockpit.webp);
   animation: fadein .35s ease both;
 }
@@ -83,7 +83,11 @@ body[data-screen=dad] { --akk-h: 0; }
 .row3 .btn { flex: 1; padding: 0 10px; font-size: 26px; flex-direction: column; gap: 0; line-height: 1.1; }
 .shelf { width: min(560px, 52vw); }
 .shelf-row { display: flex; gap: 12px; align-items: center; }
-.cap { width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; }
+.cap { width: 210px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.cap-pic { height: 76px; display: flex; align-items: center; justify-content: center; }
+.cap-label { font-size: 22px; font-weight: 700; line-height: 1.1; }
+.cap.locked { opacity: .5; }
+.cap.locked .cap-emoji { filter: grayscale(1) brightness(.35); }
 .cap img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
 .cap.locked img { filter: brightness(0) opacity(.35); }
 .cap-emoji { font-size: 54px; }
@@ -98,10 +102,10 @@ body[data-screen=dad] { --akk-h: 0; }
 .planet-orb.big { width: 160px; height: 160px; }
 .planet-orb.unknown { display: flex; align-items: center; justify-content: center; font-size: 60px; font-weight: 800; background: #0a0d28; border-color: rgba(255,255,255,.25); box-shadow: none; color: rgba(255,255,255,.55); }
 .planet-unknown { opacity: .85; }
-.stars-grid { display: grid; grid-template-columns: repeat(5, 92px); gap: 14px; justify-content: center; }
-.star { width: 92px; height: 92px; border-radius: 50%; border: 0; color: #08112e; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; cursor: pointer; }
+.stars-grid { display: grid; grid-template-columns: repeat(5, 100px); gap: 14px; justify-content: center; }
+.star { width: 100px; height: 100px; border-radius: 50%; border: 0; color: #08112e; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; cursor: pointer; }
 .star-num { font-size: 36px; }
-.star-stars { font-size: 17px; letter-spacing: 1px; margin-top: 4px; }
+.star-stars { font-size: 22px; letter-spacing: 0; margin-top: 2px; }
 .star-done { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffb81f 70%); box-shadow: 0 0 22px rgba(255, 200, 60, .85); }
 .star-open { background: radial-gradient(circle at 35% 30%, #d9fff7, #3fe0c5 70%); box-shadow: 0 0 26px rgba(80, 255, 220, .9); animation: pulse 1.6s ease-in-out infinite alternate; }
 .star-locked { background: rgba(40, 46, 90, .85); color: var(--ink); border: 2px solid rgba(255,255,255,.2); }
@@ -147,29 +151,67 @@ body[data-screen=dad] { --akk-h: 0; }
 .reward { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; }
 .reward img { height: 90px; }
 
+body[data-screen=map] .bubble { left: calc(100% + 8px); bottom: 12%; }
+body[data-screen=map] .bubble::after { left: -16px; bottom: 26px; top: auto; border: 14px solid transparent; border-right-color: #fffdf4; border-left: 0; }
 body[data-screen=name-planet] .bubble { max-width: 30vw; }
 body[data-screen=name-planet] .center-wrap { padding-left: 14vw; }
 
-/* Книжная ориентация */
-@media (orientation: portrait) {
-  .screen { padding: 16px; }
-  body[data-screen=start] { --akk-h: 46vh; }
-  body[data-screen=home] { --akk-h: 38vh; }
-  body[data-screen=map] { --akk-h: 22vh; }
-  .bubble { max-width: 70vw; font-size: 28px; }
-  .home-top { flex-wrap: wrap; justify-content: space-between; }
-  .home-main { align-items: stretch; justify-content: flex-start; padding-top: 24px; }
-  .home-buttons, .shelf { width: 100%; }
-  body[data-screen=name-planet] .bubble { max-width: 70vw; }
-  body[data-screen=name-planet] .center-wrap { padding-left: 0; padding-bottom: 24vh; }
-  .planets { flex-direction: column; align-items: stretch; }
-  .planet { max-width: none; flex: none; }
+/* Диалог подтверждения */
+.modal-back { position: absolute !important; inset: 0; z-index: 50; background: rgba(5, 8, 30, .7); display: flex; align-items: center; justify-content: center; }
+.modal { display: flex; flex-direction: column; gap: 24px; align-items: center; max-width: 640px; text-align: center; }
+.row2 { display: flex; gap: 18px; }
+
+/* Поверни планшет */
+#rotate { display: none; position: fixed; inset: 0; z-index: 100; background: radial-gradient(ellipse at 30% 20%, #2a2f8a, #0b1030 75%); flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center; padding: 24px; }
+#rotate img { height: 40vh; width: auto; }
+.rotate-text { font-size: 48px; font-weight: 800; }
+@media (orientation: portrait) { #rotate { display: flex; } #akk { display: none; } }
+
+/* Невысокие экраны (1024×600) */
+@media (max-height: 700px) {
+  html, body { font-size: 22px; }
+  h1 { font-size: 34px; }
+  .screen { padding: 12px 20px; }
+  .btn { font-size: 28px; }
+  .btn-huge { min-height: 84px; font-size: 34px; }
   .logo { font-size: 36px; }
-  .logo-big { font-size: 80px; }
-  .screen-start { justify-content: flex-start; padding-top: 8vh; }
+  .logo-big { font-size: 72px; }
+  .screen-start { gap: 20px; }
+  .plate { min-width: 200px; padding: 8px 18px; }
+  .plate-title { font-size: 30px; }
+  .home-main { gap: 12px; }
+  .home-buttons { gap: 12px; }
+  .shelf { padding: 10px 20px; }
+  .panel-title { margin-bottom: 4px; }
+  .cap-pic { height: 56px; }
+  .cap { width: 190px; }
+  .planets { padding-top: 10px; gap: 14px; }
+  .planet { gap: 8px; padding: 12px 16px; }
+  .planet-orb { width: 64px; height: 64px; }
+  .planet-orb.big { width: 100px; height: 100px; }
+  .planet-name { font-size: 28px; }
+  .planet-name.big { font-size: 38px; }
+  .stars-grid { grid-template-columns: repeat(5, 76px); gap: 10px; }
+  .star { width: 76px; height: 76px; }
+  .star-num { font-size: 28px; }
+  .star-stars { font-size: 22px; }
+  .gate { padding: 12px 24px; }
+  .gate-title { font-size: 30px; }
+  .gate-q { font-size: 40px; }
+  .gate-display { font-size: 44px; padding: 0 20px; }
+  .keypad { grid-template-columns: repeat(3, 76px); gap: 8px; }
+  .key { height: 72px; font-size: 32px; border-radius: 16px; }
+  .gate { display: grid; grid-template-columns: auto auto; column-gap: 28px; row-gap: 12px; align-items: center; justify-items: center; }
+  .gate > .gate-q, .gate > .gate-display, .gate > .btn { grid-column: 1; }
+  .gate > .keypad { grid-column: 2; grid-row: 1 / span 3; }
+  .center-wrap { gap: 10px; }
+  .name-panel, .celebrate { gap: 8px; padding: 12px 20px; }
+  .name-input { height: 72px; font-size: 34px; }
+  .dot { width: 72px; height: 72px; }
+  .reward img { height: 64px; }
+  .dad-grid { margin-top: 10px; gap: 14px; }
+  .dad-card { gap: 10px; }
+  .hint { font-size: 22px; }
 }
-@media (max-width: 1000px) and (orientation: landscape) {
-  .stars-grid { grid-template-columns: repeat(5, 80px); }
-  .star { width: 80px; height: 80px; }
-}
+
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
