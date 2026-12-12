@@ -1,9 +1,43 @@
 import { midiToFreq } from '../core/notes.js';
 
+export const PLUCK_SECONDS = 1.8;
+
+// Karplus–Strong с точной настройкой: петля = целая линия задержки N
+// + полсэмпла усредняющего фильтра + дробная задержка (all-pass 1-го порядка).
+// Чистая функция (без AudioContext), результат нормирован по пику.
+export function renderPluck(freq, sampleRate, seconds = PLUCK_SECONDS, decay = 0.996) {
+  const len = Math.floor(sampleRate * seconds);
+  const out = new Float32Array(len);
+  const D = sampleRate / freq;
+  const N = Math.max(2, Math.floor(D - 1));
+  const d = D - 0.5 - N; // дробная часть, [0.5, 1.5)
+  const C = (1 - d) / (1 + d);
+  for (let i = 0; i <= N && i < len; i++) out[i] = Math.random() * 2 - 1;
+  let apIn = 0, apOut = 0;
+  for (let i = N + 1; i < len; i++) {
+    const avg = 0.5 * (out[i - N] + out[i - N - 1]);
+    const y = C * avg + apIn - C * apOut;
+    apIn = avg; apOut = y;
+    out[i] = decay * y;
+  }
+  let peak = 0;
+  for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
+  if (peak > 0) for (let i = 0; i < len; i++) out[i] /= peak;
+  return out;
+}
+
 export function createSynth(ctx) {
+  // лимитер: перекрывающиеся ноты не клипуют
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 6;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.15;
+  limiter.connect(ctx.destination);
   const out = ctx.createGain();
-  out.gain.value = 0.9;
-  out.connect(ctx.destination);
+  out.gain.value = 0.8;
+  out.connect(limiter);
   const pluckCache = new Map();
   let noiseBuf = null;
 
@@ -17,29 +51,12 @@ export function createSynth(ctx) {
     return noiseBuf;
   }
 
-  // Karplus–Strong: шум в линии задержки с усредняющим фильтром.
   function pluckBuffer(midi) {
     if (pluckCache.has(midi)) return pluckCache.get(midi);
     const sr = ctx.sampleRate;
-    const len = Math.floor(sr * 1.8);
-    const buf = ctx.createBuffer(1, len, sr);
-    const d = buf.getChannelData(0);
-    const period = Math.max(2, Math.round(sr / midiToFreq(midi)));
-    const line = new Float32Array(period);
-    for (let i = 0; i < period; i++) line[i] = Math.random() * 2 - 1;
-    const decay = 0.996;
-    let p = 0;
-    for (let i = 0; i < len; i++) {
-      const cur = line[p];
-      d[i] = cur;
-      const next = line[(p + 1) % period];
-      line[p] = decay * 0.5 * (cur + next);
-      p = (p + 1) % period;
-    }
-    // нормализация, чтобы все ноты были одной громкости
-    let peak = 0;
-    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
-    if (peak > 0) for (let i = 0; i < len; i++) d[i] /= peak;
+    const data = renderPluck(midiToFreq(midi), sr, PLUCK_SECONDS);
+    const buf = ctx.createBuffer(1, data.length, sr);
+    buf.getChannelData(0).set(data);
     pluckCache.set(midi, buf);
     return buf;
   }
@@ -50,11 +67,13 @@ export function createSynth(ctx) {
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
   }
 
-  function pluck(midi, when, { gain = 0.6, dur = 1.8 } = {}) {
+  function pluck(midi, when, { gain = 0.3, dur = PLUCK_SECONDS } = {}) {
     const src = ctx.createBufferSource();
     src.buffer = pluckBuffer(midi);
+    dur = Math.min(dur, src.buffer.duration);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(gain, when);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gain, when + 0.003);
     g.gain.setValueAtTime(gain, when + Math.max(0.05, dur - 0.15));
     g.gain.linearRampToValueAtTime(0.0001, when + dur);
     src.connect(g).connect(out);

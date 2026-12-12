@@ -88,7 +88,7 @@ on('elochka', async (ctx) => {
   const items = [];
   for (const o of orchestra(song, 'green')) {
     if (o.voice === 'melody') items.push({ beat: o.beat, play: (w) => synth.bell(o.midi, w) });
-    else if (o.voice === 'bass') items.push({ beat: o.beat, play: (w) => synth.pluck(o.midi, w, { gain: 0.5 }) });
+    else if (o.voice === 'bass') items.push({ beat: o.beat, play: (w) => synth.pluck(o.midi, w, { gain: 0.25 }) });
     else if (o.voice === 'click') items.push({ beat: o.beat, play: (w) => synth.click(w, o.accent) });
     else if (o.voice === 'pad') items.push({ beat: o.beat, play: (w) => synth.bell(o.midi, w, { gain: 0.06, dur: 1.5 }) });
   }

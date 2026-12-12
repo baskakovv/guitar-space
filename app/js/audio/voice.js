@@ -72,9 +72,9 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
       if (current !== entry) return finished;
       let played = false;
       if (line.id && manifest[line.id] === hash) {
-        played = await playMp3(base + line.id + '.mp3', entry);
+        played = await Promise.race([playMp3(base + line.id + '.mp3', entry), finished]);
       }
-      if (current === entry && !played) await speak(text, entry);
+      if (current === entry && !played) await Promise.race([speak(text, entry), finished]);
     } catch (e) {
       console.warn('voice say failed', e);
     }
