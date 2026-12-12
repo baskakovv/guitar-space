@@ -3,13 +3,11 @@ import { OPEN_STRINGS, stringColor, midiToName, sfToMidi, parseSF } from '../../
 import { fretX, noteCenterX, stringY, stringWidth, ANIMALS, RIGHT_FINGERS, restString } from './geometry.js';
 import { s, inkOn, tween } from './svg.js';
 
-const HEAD = 58;                        // шапка над грифом: имя пальца
-const NECK_Y = 18, NECK_H = 284;
-const VB_X = -16, VB_W = 1032, VB_H = HEAD + NECK_Y + NECK_H + 64;
+const NECK_Y = 18;
+const VB_X = -16, VB_W = 1032;
 const NUT_X = 168, NECK_W = 500, NECK_END = NUT_X + NECK_W;
 const STR_X0 = 96, STR_X1 = 968;
 const ZONE_X = 770, ZONE_W = 140, ZONE_C = ZONE_X + ZONE_W / 2;
-const Y = n => NECK_Y + stringY(n, NECK_H, 40);
 const LATIN = { 1: 'E', 2: 'B', 3: 'G', 4: 'D', 5: 'A', 6: 'E' };
 const solfege = n => midiToName(OPEN_STRINGS[n - 1].midi).solfege;
 
@@ -22,6 +20,11 @@ let uid = 0;
  */
 export function renderFretboard(el, opts = {}) {
   const id = `fb${++uid}`;
+  const compact = !!opts.compact;
+  const HEAD = compact ? 48 : 58;                 // шапка над грифом: имя пальца
+  const NECK_H = compact ? 232 : 284;
+  const VB_H = HEAD + NECK_Y + NECK_H + (compact ? 52 : 64);
+  const Y = n => NECK_Y + stringY(n, NECK_H, compact ? 30 : 40);
   const frets = opts.frets ?? 5;
   const labels = opts.labels ?? 'numbers';
   let marks = opts.marks ?? [];
@@ -116,17 +119,20 @@ export function renderFretboard(el, opts = {}) {
     for (let n = 1; n <= 6; n++) {
       const y = Y(n), col = stringColor(n);
       const g = s('g', { transform: `translate(52 ${y})`, class: 'fb-badge' });
-      if (labels === 'animals') {
-        g.append(s('circle', { r: 21, fill: 'rgba(10,16,48,.85)', stroke: col, 'stroke-width': 4 }),
-          s('text', { class: 'fb-emoji', 'text-anchor': 'middle', y: 12, text: ANIMALS[n].emoji }));
+      if (compact) {
+        const txt = labels === 'animals' ? ANIMALS[n].emoji : labels === 'numbers' ? String(n) : labels === 'names' ? LATIN[n] : solfege(n);
+        g.append(s('text', { class: labels === 'animals' ? 'fb-emoji-c' : 'fb-badge-plain', 'text-anchor': 'middle', y: 12, fill: col, text: txt }));
+      } else if (labels === 'animals') {
+        g.append(s('circle', { r: 24, fill: 'rgba(10,16,48,.85)', stroke: col, 'stroke-width': 4 }),
+          s('text', { class: 'fb-emoji', 'text-anchor': 'middle', y: 13, text: ANIMALS[n].emoji }));
       } else if (labels === 'numbers') {
-        g.append(s('circle', { r: 21, fill: col, stroke: '#fff', 'stroke-width': 3 }),
-          s('text', { class: 'fb-badge-text', 'text-anchor': 'middle', y: 11, fill: inkOn(col), 'font-size': 32, text: n }));
+        g.append(s('circle', { r: 24, fill: col, stroke: '#fff', 'stroke-width': 3 }),
+          s('text', { class: 'fb-badge-text', 'text-anchor': 'middle', y: 13, fill: inkOn(col), 'font-size': 36, text: n }));
       } else {
         const txt = labels === 'names' ? LATIN[n] : solfege(n);
-        const w = txt.length > 2 ? 78 : 56;
-        g.append(s('rect', { x: -w / 2, y: -20, width: w, height: 40, rx: 20, fill: col, stroke: '#fff', 'stroke-width': 3 }),
-          s('text', { class: 'fb-badge-text', 'text-anchor': 'middle', y: 11, fill: inkOn(col), 'font-size': 30, text: txt }));
+        const w = txt.length > 2 ? 84 : 58;
+        g.append(s('rect', { x: -w / 2, y: -22, width: w, height: 44, rx: 22, fill: col, stroke: '#fff', 'stroke-width': 3 }),
+          s('text', { class: 'fb-badge-text', 'text-anchor': 'middle', y: 12, fill: inkOn(col), 'font-size': 34, text: txt }));
       }
       badgeLayer.append(g);
     }
@@ -138,7 +144,7 @@ export function renderFretboard(el, opts = {}) {
   root.append(fxLayer);
 
   function pill(cx, cy, text, fill, ink) {
-    const w = [...text].length * 19 + 36;
+    const w = [...text].length * 22 + 36;
     return s('g', { class: 'fb-pill', transform: `translate(${cx - w / 2} ${cy})` },
       s('rect', { x: 0, y: -25, width: w, height: 50, rx: 25, fill, stroke: '#fff', 'stroke-opacity': .85, 'stroke-width': 2.5 }),
       s('text', { x: w / 2, y: 11, 'text-anchor': 'middle', class: 'fb-pill-text', fill: ink, text }));
@@ -150,22 +156,21 @@ export function renderFretboard(el, opts = {}) {
     if (!target) return;
     const y = Y(target.string);
     const f = target.finger ? RIGHT_FINGERS[target.finger] : null;
+    const discR = compact ? 24 : 30;
     if (rest != null) {
+      // кочка: крупный 🪨 на соседней струне рядом с зоной щипка (не под диском пальца)
       const ry = Y(rest);
-      tagLayer.append(
-        s('g', { class: 'fb-rest' },
-          s('circle', { cx: ZONE_C, cy: ry, r: 27, fill: 'rgba(30,90,56,.85)', stroke: '#3ddc84', 'stroke-width': 4, 'stroke-dasharray': '7 7' }),
-          s('text', { x: ZONE_C, y: ry + 12, 'text-anchor': 'middle', class: 'fb-emoji', text: '🪨' })),
-        pill(ZONE_C, NECK_Y + NECK_H + 40, '🪨 кочка', 'rgba(14,60,36,.95)', '#b9ffd6'));
+      tagLayer.append(s('g', { class: 'fb-rest', transform: `translate(${ZONE_C + 70} ${ry})` },
+        s('circle', { class: 'fb-rest-ring', r: 30, fill: 'rgba(30,90,56,.9)', stroke: '#3ddc84', 'stroke-width': 4, 'stroke-dasharray': '7 7' }),
+        s('text', { class: 'fb-rock', x: 0, y: 17, 'text-anchor': 'middle', text: '🪨' })));
     }
     if (f) {
-      // имя пальца — в шапке над зоной щипка, строки струн не закрывает
       tagLayer.append(
-        s('g', { class: 'fb-finger', transform: `translate(${ZONE_C} ${y})` },
-          s('circle', { class: 'fb-finger-halo', r: 40, fill: f.color, opacity: .35 }),
-          s('circle', { r: 30, fill: f.color, stroke: '#fff', 'stroke-width': 4 }),
-          s('text', { class: 'fb-finger-letter', 'text-anchor': 'middle', y: 15, fill: inkOn(f.color), text: f.letter })),
-        pill(ZONE_C, -HEAD / 2 + 8 - 2, `${f.emoji ?? '👆'} ${f.name}`, 'rgba(10,16,48,.95)', '#fff'));
+        s('g', { class: 'fb-finger', transform: `translate(${ZONE_C - 6} ${y})` },
+          s('circle', { class: 'fb-finger-halo', r: discR + 8, fill: f.color, opacity: .35 }),
+          s('circle', { r: discR, fill: f.color, stroke: '#fff', 'stroke-width': 4 }),
+          s('text', { class: 'fb-finger-letter', 'text-anchor': 'middle', y: compact ? 13 : 15, fill: inkOn(f.color), text: f.letter })),
+        pill(ZONE_C, -HEAD / 2 + 4, `${f.emoji ?? '👆'} ${f.name}`, 'rgba(10,16,48,.95)', '#fff'));
     }
   }
 
@@ -249,6 +254,7 @@ export function renderFretboard(el, opts = {}) {
       if (rest != null && (rest < 1 || rest > 6)) rest = null;
       drawTarget();
     },
+    highlightRest(on) { tagLayer.querySelector('.fb-rest')?.classList.toggle('active', !!on); },
     setMarks(m) { if (dead) return; marks = m ?? []; drawMarks(); },
     pluck(string, kind = 'demo') {
       const st = strings[string];

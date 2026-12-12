@@ -1,6 +1,6 @@
 // Пульт упражнения: порядок струн, счётчик-«топливо», карточка «Что делать», гриф, дорожка, анимация приёма.
 import { OPEN_STRINGS, stringColor } from '../../core/notes.js';
-import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents } from './geometry.js';
+import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents, demoSequence } from './geometry.js';
 import { renderFretboard } from './fretboard.js';
 import { createLane } from './lane.js';
 import { createTechnique } from './technique.js';
@@ -10,21 +10,24 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const DEFAULT_STEPS = {
-  p: [{ icon: '🐸', text: 'Большой палец на струну' }, { icon: '⬇️', text: 'Толкни вниз' }, { icon: '🪨', text: 'Сядь на кочку' }],
-  fingers: [{ icon: '😴', text: 'Пальчик спит на своей струне' }, { icon: '✋', text: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку' }],
+  p: [{ icon: '🐸', text: 'Большой палец на струну', short: 'Палец на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }],
+  fingers: [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }],
 };
 
 /**
  * createExerciseView(el, {targets, count, finger, labels}) →
  *  {setProgress(done,total), expect(string|null), feedback(kind, string),
- *   demo({tempo, pluck?, ctx?, rounds?}), together(on), setInstruction(text, steps), destroy()}
+ *   demo({tempo, pluck?, ctx?, rounds?}), together(on), setInstruction(text, steps:[{icon,text,short?}]), destroy()}
+ * Опция compact (по умолчанию matchMedia('(max-height:700px)')) — режим для сцены плеера 1024×510.
  * demo(): играет целые круги targets, минимум 4 ноты (у одной струны — 4 щипка); rounds — явное число кругов.
  * Звук только если даны и pluck, и ctx (без ctx звук не планируется).
  */
-export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers' }) {
+export function createExerciseView(el, { targets, count, finger = 'p', labels = 'numbers', compact }) {
+  compact ??= typeof matchMedia === 'function' && matchMedia('(max-height:700px)').matches;
   const multi = targets.length > 1;
   const total = targets.length * count;
-  const root = h('div', 'ex');
+  const root = h('div', compact ? 'ex ex-compact' : 'ex');
+  if ((el.getBoundingClientRect?.().width || globalThis.innerWidth || 0) >= 1200) root.classList.add('ex-wide');
   const sFinger = st => (finger.length === 1 ? finger : (finger.includes(fingerForString(st)) ? fingerForString(st) : finger[0]));
 
   // --- верх: порядок + счётчик
@@ -76,13 +79,13 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     return h('span', 'ex-leg', `${r.emoji} ${r.letter} ${r.name}`);
   }));
 
-  const fb = renderFretboard(fbHost, { frets: 5, labels });
+  const fb = renderFretboard(fbHost, { frets: 5, labels, compact });
   fbHost.append(mode);
   const tech = createTechnique(techHost, { finger });
   const rows = [...new Set(targets)].sort((a, b) => a - b);
   const laneLabels = labels === 'animals' ? 'animals' : labels === 'numbers' ? 'string' : 'notes';
   const events = sequenceToEvents(targets, count);
-  const lane = createLane(laneHost, { events, beatsPerBar: multi ? targets.length : 4, countInBeats: 0, labels: laneLabels, compact: true, rows, totalBeats: total });
+  const lane = createLane(laneHost, { events, beatsPerBar: multi ? targets.length : 4, countInBeats: 0, labels: laneLabels, compact: true, rows, totalBeats: total, syllables: !compact });
 
   // --- карточка «Что делать»
   let steps = [];
@@ -91,7 +94,9 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     cardText.textContent = text || 'Что делать';
     stepsEl.replaceChildren(...steps.map((x, i) => {
       const row = h('div', 'ex-step');
-      row.append(h('div', 'ex-step-n', i + 1), h('div', 'ex-step-icon', x.icon), h('div', 'ex-step-text', x.text));
+      const tx = h('div', 'ex-step-text');
+      tx.append(h('span', 'ex-long', x.text), h('span', 'ex-short', x.short ?? x.text));
+      row.append(h('div', 'ex-step-n', i + 1), h('div', 'ex-step-icon', x.icon), tx);
       return row;
     }));
   }
@@ -104,6 +109,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     if (idx === activeStep) return;
     activeStep = idx;
     [...stepsEl.children].forEach((c, i) => c.classList.toggle('on', i === idx));
+    fb.highlightRest(finger === 'p' && idx === 2);
   }
   const play = st => tech.play(st, { onProgress: stepProgress });
 
@@ -177,9 +183,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   async function demo({ tempo = 60, pluck, ctx, rounds } = {}) {
     const token = ++demoToken;
     stopLoop(); demoing = true;
-    const R = rounds ?? Math.max(1, Math.ceil(4 / targets.length));
-    const seq = [];
-    for (let r = 0; r < R; r++) targets.forEach((st, i) => seq.push([st, i]));
+    const seq = demoSequence(targets, rounds);
     const dt = 60 / tempo;
     setMode('demo');
     for (let i = 0; i < total; i++) lane.mark(i, null);

@@ -12,17 +12,17 @@ let uid = 0;
  * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6.
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
-  const R = compact ? 19 : 21;
-  const rowGap = compact ? 40 : 52;
-  const TOP = compact ? 32 : 40;
+  const R = compact ? 18 : 21;
+  const rowGap = compact ? 35 : 52;
+  const TOP = compact ? 28 : 40;
   const BOT = TOP + (rowList.length - 1) * rowGap;
   const SYL_Y = BOT + (compact ? 50 : 66);
-  const VB_H = SYL_Y + 16;
+  const VB_H = syllables ? SYL_Y + 16 : BOT + (compact ? 26 : 40);
   const railY = n => TOP + Math.max(0, rowList.indexOf(n)) * rowGap;
   const sfMidi = (e, k) => e.midis?.[k] ?? sfToMidi(e.sf[k]);
 
@@ -49,6 +49,13 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   }
   svg.append(rails);
 
+  let nowLine = null;
+  if (!fit) {
+    nowLine = s('g', {},
+      s('line', { class: 'lane-nowline', x1: NOW_X, x2: NOW_X, y1: TOP - 20, y2: BOT + 22 }),
+      s('path', { d: `M${NOW_X - 13} ${TOP - 34} L${NOW_X + 13} ${TOP - 34} L${NOW_X} ${TOP - 14} Z`, fill: '#ffe27a' }));
+    svg.append(nowLine);
+  }
   const clipG = s('g', { 'clip-path': `url(#${id}-clip)` });
   const world = s('g', { class: 'lane-world' });
   clipG.append(world);
@@ -94,18 +101,11 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
       pos.append(body);
       g.append(pos);
     });
-    g.append(s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }));
+    if (syllables) g.append(s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }));
     world.append(g);
     noteEls.push(g);
   });
 
-  let nowLine = null;
-  if (!fit) {
-    nowLine = s('g', {},
-      s('line', { class: 'lane-nowline', x1: NOW_X, x2: NOW_X, y1: TOP - 20, y2: BOT + 22 }),
-      s('path', { d: `M${NOW_X - 13} ${TOP - 34} L${NOW_X + 13} ${TOP - 34} L${NOW_X} ${TOP - 14} Z`, fill: '#ffe27a' }));
-    svg.append(nowLine);
-  }
   const badges = s('g', { class: 'lane-badges' });
   badges.append(s('rect', { x: 0, y: TOP - 30, width: CLIP_X - 8, height: BOT - TOP + 60, rx: 18, fill: 'rgba(10,16,48,.9)' }));
   for (const n of rowList) {

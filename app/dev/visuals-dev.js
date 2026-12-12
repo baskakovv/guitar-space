@@ -80,42 +80,60 @@ const tl3 = timeline(poz, 'green', { bars: [0, 1] });
 createLane($('lane3'), { events: tl3.events, beatsPerBar: tl3.beatsPerBar, countInBeats: tl3.countInBeats, labels: 'fret', totalBeats: tl3.totalBeats, fit: true });
 window.__lane2 = lane2;
 
-// ---------- 3. пульт
+// ---------- 3. пульт + 4. «в плеере»
 const EX = {
   R1: { targets: [6], count: 8, finger: 'p', title: 'R1 · лягушка на 6-й' },
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
 };
-const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну' }, { icon: '⬇️', text: 'Толкни вниз' }, { icon: '🪨', text: 'Сядь на кочку' }]];
-const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне' }, { icon: '✋', text: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку' }]];
-let view = null, cur = null, done = 0, expected = null, mode = 'you';
-const exBtns = $('ex-btns');
-function seqString() { return cur.targets[done % cur.targets.length]; }
-function open(key) {
-  view?.destroy();
-  cur = EX[key]; done = 0; expected = null;
-  view = createExerciseView($('ex-host'), { targets: cur.targets, count: cur.count, finger: cur.finger, labels: 'numbers' });
-  view.setInstruction(...(cur.finger === 'p' ? CARD_P : CARD_I));
-  window.__view = view;
-  for (const b of $('ex-pick').children) b.classList.toggle('on', b.dataset.k === key);
+const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Палец на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }]];
+const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }]];
+const ctrls = [];
+
+/** Монтирует пульт в host; возвращает контроллер с кнопками. */
+function mountExercise(host, btnHost, pickHost, key, opts = {}) {
+  const c = { view: null, cur: null, done: 0, expected: null };
+  const seq = () => c.cur.targets[c.done % c.cur.targets.length];
+  c.open = k => {
+    c.view?.destroy();
+    c.cur = EX[k]; c.done = 0; c.expected = null;
+    c.view = createExerciseView(host, { targets: c.cur.targets, count: c.cur.count, finger: c.cur.finger, labels: 'numbers', ...opts });
+    c.view.setInstruction(...(c.cur.finger === 'p' ? CARD_P : CARD_I));
+    for (const b of pickHost.children) b.classList.toggle('on', b.dataset.k === k);
+  };
+  for (const k of Object.keys(EX)) { const b = btn(pickHost, EX[k].title, () => c.open(k)); b.dataset.k = k; }
+  btn(btnHost, '👀 Покажи (demo)', async () => { const a = await audio(); await c.view.demo({ tempo: 60, ...a }); });
+  btn(btnHost, 'Вместе', () => { c.view.together(true); c.expected = seq(); c.view.expect(c.expected); });
+  btn(btnHost, 'Ты', () => { c.view.together(false); c.expected = seq(); c.view.expect(c.expected); });
+  btn(btnHost, 'Карточка: 🐸', () => c.view.setInstruction(...CARD_P));
+  btn(btnHost, 'Карточка: 😴', () => c.view.setInstruction(...CARD_I));
+  btn(btnHost, '↺ сначала', () => { c.done = 0; c.view.setProgress(0); c.expected = null; c.view.expect(null); });
+  c.key = n => {
+    const total = c.cur.targets.length * c.cur.count;
+    if (c.expected == null) c.expected = seq();
+    if (n === c.expected) {
+      c.view.feedback('hit', n);
+      c.done = Math.min(c.done + 1, total);
+      c.view.setProgress(c.done);
+      c.expected = c.done >= total ? null : seq();
+      c.view.expect(c.expected);
+    } else c.view.feedback('wrong', n);
+  };
+  c.open(key);
+  ctrls.push(c);
+  return c;
 }
-for (const k of Object.keys(EX)) { const b = btn($('ex-pick'), EX[k].title, () => open(k)); b.dataset.k = k; }
-btn(exBtns, '👀 Покажи (demo)', async () => { const a = await audio(); await view.demo({ tempo: 60, ...a }); });
-btn(exBtns, 'Вместе', () => { mode = 'together'; view.together(true); expected = seqString(); view.expect(expected); });
-btn(exBtns, 'Ты', () => { mode = 'you'; view.together(false); expected = seqString(); view.expect(expected); });
-btn(exBtns, 'Карточка: 🐸', () => view.setInstruction(...CARD_P));
-btn(exBtns, 'Карточка: 😴', () => view.setInstruction(...CARD_I));
-btn(exBtns, '↺ сначала', () => { done = 0; view.setProgress(0); expected = null; view.expect(null); });
+mountExercise($('ex-host'), $('ex-btns'), $('ex-pick'), 'R2');
+mountExercise($('fr1-host'), $('fr1-btns'), $('fr1-pick'), 'R2', { compact: true });
+mountExercise($('fr2-host'), $('fr2-btns'), $('fr2-pick'), 'R3', { compact: false });
 document.addEventListener('keydown', e => {
   const n = Number(e.key);
-  if (!(n >= 1 && n <= 6) || !view) return;
-  if (expected == null) expected = seqString();
-  if (n === expected) {
-    view.feedback('hit', n);
-    done = Math.min(done + 1, cur.targets.length * cur.count);
-    view.setProgress(done);
-    expected = done >= cur.targets.length * cur.count ? null : seqString();
-    view.expect(expected);
-  } else view.feedback('wrong', n);
+  if (!(n >= 1 && n <= 6)) return;
+  ctrls[0].key(n);
 });
-open('R2');
+// в рамках 1–6 тоже работают: ловим по фокусу на рамке
+for (const [id, i] of [['fr1', 1], ['fr2', 2]]) {
+  const f = $(id); f.tabIndex = 0;
+  f.addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 6) { ctrls[i].key(n); e.stopPropagation(); e.preventDefault(); } });
+}
+window.__ctrls = ctrls;

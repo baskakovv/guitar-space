@@ -7,11 +7,12 @@ import { s, tween, reduceMotion } from './svg.js';
 
 const W = 360, H = 204;
 const Y = n => 24 + (n - 1) * 31;
-const LX0 = 58, LX1 = 222;        // линии струн
-const HOME_X = 284;               // «кроватка»: где персонаж ждёт
-const TOUCH_X = 218;              // у конца струны
+const LX0 = 58, LX1 = 200;        // линии струн
+const HOME_X = 266;               // «кроватка»: где персонаж ждёт
+const TOUCH_X = 196;              // у конца струны
 const DUR = 1200;
 const HOME = { i: 3, m: 2, a: 1 };
+const OFF = { i: 0, m: 26, a: 0 };   // m чуть правее: лица не налезают друг на друга
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
 function track(keys, t) {
@@ -34,7 +35,7 @@ export function createTechnique(el, { finger = 'p' } = {}) {
   const svg = s('svg', { class: 'tech', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': kind === 'thumb' ? 'Как играет большой палец' : 'Как играют пальцы' });
   svg.append(s('defs', {}, s('marker', { id: `${id}-ar`, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, s('path', { d: 'M0 0 L10 5 L0 10 Z', fill: '#fff' }))));
   svg.append(s('rect', { x: 0, y: 0, width: W, height: H, rx: 24, fill: 'rgba(10,16,48,.6)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 2 }),
-    s('rect', { x: 46, y: 6, width: 200, height: H - 12, rx: 18, fill: 'rgba(168,95,34,.30)' }));
+    s('rect', { x: 46, y: 6, width: 178, height: H - 12, rx: 18, fill: 'rgba(168,95,34,.30)' }));
 
   // строки-струны
   const rows = {};
@@ -43,8 +44,8 @@ export function createTechnique(el, { finger = 'p' } = {}) {
     const glow = s('path', { fill: 'none', stroke: col, 'stroke-width': 16, 'stroke-linecap': 'round', opacity: 0 });
     const line = s('path', { fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' });
     svg.append(glow, line,
-      s('circle', { cx: 26, cy: Y(n), r: 15, fill: col, stroke: '#fff', 'stroke-width': 2.5 }),
-      s('text', { x: 26, y: Y(n) + 7, 'text-anchor': 'middle', class: 'tech-badge', fill: ['#ffd60a', '#4cc9f0', '#ff9f1c'].includes(col) ? '#0b1030' : '#fff', text: n }));
+      s('circle', { cx: 26, cy: Y(n), r: 17, fill: col, stroke: '#fff', 'stroke-width': 2.5 }),
+      s('text', { x: 26, y: Y(n) + 8.5, 'text-anchor': 'middle', class: 'tech-badge', fill: ['#ffd60a', '#4cc9f0', '#ff9f1c'].includes(col) ? '#0b1030' : '#fff', text: n }));
     rows[n] = { glow, line };
   }
   const bow = (n, A, glow = 0) => {
@@ -57,7 +58,7 @@ export function createTechnique(el, { finger = 'p' } = {}) {
   // стрелки «персонаж → своя струна» и кочка
   const arrows = {};
   const mkArrow = key => { const a = s('line', { stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '7 6', 'stroke-linecap': 'round', opacity: .8, 'marker-end': `url(#${id}-ar)`, style: 'display:none' }); svg.append(a); arrows[key] = a; return a; };
-  const placeArrow = (key, row) => { const a = arrows[key]; a.setAttribute('x1', HOME_X - 28); a.setAttribute('x2', LX1 + 16); a.setAttribute('y1', Y(row)); a.setAttribute('y2', Y(row)); a.style.display = ''; };
+  const placeArrow = (key, row) => { const a = arrows[key]; const ox = OFF[key] ?? 0; a.setAttribute('x1', HOME_X + ox - 26); a.setAttribute('x2', LX1 + 16); a.setAttribute('y1', Y(row)); a.setAttribute('y2', Y(row)); a.style.display = ''; };
   const restMark = s('circle', { r: 21, fill: 'rgba(30,90,56,.75)', stroke: '#3ddc84', 'stroke-width': 3.5, 'stroke-dasharray': '6 6', class: 'tech-rest', style: 'display:none' });
   svg.append(restMark);
 
@@ -114,7 +115,7 @@ export function createTechnique(el, { finger = 'p' } = {}) {
     if (frog) place.frog = { x: HOME_X, y: Y(cur ?? 6), sx: 1, sy: 1 };
     if (kind === 'fingers') for (const f of set) {
       const r = rowOf(f);
-      place[f] = { x: HOME_X, y: Y(r) };
+      place[f] = { x: HOME_X + (OFF[f] ?? 0), y: Y(r) };
       placeArrow(f, r);
     }
     draw();
@@ -155,6 +156,7 @@ export function createTechnique(el, { finger = 'p' } = {}) {
         const start = { ...place.frog };
         const ys = Y(str), yr = r != null ? Y(r) : ys;
         const xr = r != null ? TOUCH_X : HOME_X;
+        const dir = r != null ? Math.sign(yr - ys) : 1;   // струна выгибается в сторону кочки
         cancel = tween(rm ? 200 : DUR, t => {
           const x = track([[0, start.x], [.22, TOUCH_X], [.46, TOUCH_X], [.72, xr], [1, xr]], t);
           const y = track([[0, start.y], [.12, ys - 16], [.26, ys - 3], [.46, ys + 5], [.58, Math.min(ys, yr) - 12], [.72, yr], [1, yr]], t);
@@ -162,18 +164,19 @@ export function createTechnique(el, { finger = 'p' } = {}) {
           const sy = track([[0, 1], [.14, .85], [.26, 1.1], [.46, .82], [.72, 1], [1, 1]], t);
           place.frog = { x, y, sx, sy };
           let A = 0, g = 0;
-          if (t < .46) A = track([[.26, 0], [.46, 11]], Math.max(.26, t));
-          else { const tau = t - .46; A = 11 * Math.cos(tau * 75) * Math.exp(-tau * 9); g = Math.max(0, .8 - tau * 2); }
+          if (t < .46) A = dir * track([[.26, 0], [.46, 11]], Math.max(.26, t));
+          else { const tau = t - .46; A = dir * 11 * Math.cos(tau * 75) * Math.exp(-tau * 9); g = Math.max(0, .8 - tau * 2); }
           bow(str, A, g);
           draw();
           onProg?.(t);
-        }, () => { place.frog.sat = r != null ? str - 1 : undefined; place.frog.x = xr; draw(); done(); });
+        }, () => { place.frog.sat = r != null ? r : undefined; place.frog.x = xr; draw(); done(); });
       } else {
         const f = awake ?? activeFinger(str);
         const p = place[f];
         const row = rowOf(f), y = Y(row);
         cancel = tween(rm ? 200 : DUR, t => {
-          p.x = track([[0, HOME_X], [.28, TOUCH_X + 6], [.4, TOUCH_X + 6], [.58, HOME_X + 24], [.62, HOME_X + 24], [.82, HOME_X], [1, HOME_X]], t);
+          const hx = HOME_X + (OFF[f] ?? 0);
+          p.x = track([[0, hx], [.28, TOUCH_X + 6], [.4, TOUCH_X + 6], [.58, hx + 20], [.62, hx + 20], [.82, hx], [1, hx]], t);
           p.y = y;
           let A = 0, g = 0;
           if (t < .58) A = -track([[.4, 0], [.58, 12]], Math.max(.4, t)); else { const tau = t - .58; A = -12 * Math.cos(tau * 70) * Math.exp(-tau * 9); g = Math.max(0, .8 - tau * 2); }

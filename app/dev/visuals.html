@@ -16,12 +16,13 @@
   .v-row button.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); }
   .v-row input[type=range] { flex: 1; min-width: 240px; height: 40px; }
   .v-note { font-size: 22px; color: #cfe0ff; }
+  .v-frame { box-sizing: border-box; padding: 8px 10px; overflow: hidden; outline: 3px dashed #ff9f1c; background: rgba(5, 8, 30, .45); margin: 8px 0; }
   #nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
   #nav a { color: #08112e; background: #ffd60a; border-radius: 24px; padding: 10px 20px; font-weight: 800; text-decoration: none; font-size: 22px; }
 </style>
 </head>
 <body>
-<div id="nav"><a href="#s1">Гриф</a><a href="#s2">Табы</a><a href="#s3">Пульт</a></div>
+<div id="nav"><a href="#s1">Гриф</a><a href="#s2">Табы</a><a href="#s3">Пульт</a><a href="#s4">В плеере</a></div>
 
 <section class="v-panel" id="s1"><h2>1. Гриф</h2><div id="fb-host"></div>
   <div class="v-row" id="fb-btns"></div></section>
@@ -39,6 +40,14 @@
   <div id="ex-host"></div>
   <div class="v-row" id="ex-btns"></div>
   <div class="v-note">Клавиши 1–6 = попадание по струне. Звук: <span id="snd">выкл</span></div></section>
+
+<section class="v-panel" id="s4" style="max-width:1340px"><h2>4. В плеере: сцена 1024×510 (компакт) и 1280×710</h2>
+  <div class="v-note">Рамка ровно 1024×510:</div>
+  <div class="v-frame" id="fr1" style="width:1024px;height:510px"><div id="fr1-host"></div></div>
+  <div class="v-row" id="fr1-pick"></div><div class="v-row" id="fr1-btns"></div>
+  <div class="v-note">Рамка ровно 1280×710 (R3):</div>
+  <div class="v-frame" id="fr2" style="width:1280px;height:710px"><div id="fr2-host"></div></div>
+  <div class="v-row" id="fr2-pick"></div><div class="v-row" id="fr2-btns"></div></section>
 
 <script type="module" src="visuals-dev.js"></script>
 </body>

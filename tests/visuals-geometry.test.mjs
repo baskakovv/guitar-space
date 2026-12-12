@@ -110,3 +110,12 @@ test('validateLesson: дополнительные плохие show', () => {
   assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [3, 2], finger: 'im' })), []);
   assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [1, 2, 3], finger: 'ima' })), []);
 });
+
+test('demoSequence: целые круги, минимум 4 ноты', async () => {
+  const { demoSequence } = await import('../app/js/ui/visuals/geometry.js');
+  assert.equal(demoSequence([6], undefined).length, 4);
+  assert.equal(demoSequence([6, 5, 4, 3], undefined).length, 4);
+  assert.equal(demoSequence([1, 2, 3], undefined).length, 6);
+  assert.deepEqual(demoSequence([1, 2, 3], undefined).map(x => x[0]), [1, 2, 3, 1, 2, 3]);
+  assert.equal(demoSequence([6, 5], 3).length, 6);
+});

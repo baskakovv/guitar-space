@@ -64,3 +64,14 @@ export function restString(finger, string) {
   if (finger !== 'p') return null;
   return string - 1 >= 1 ? string - 1 : null;
 }
+
+/**
+ * Последовательность для demo(): целые круги targets, минимум 4 ноты (rounds — явное число кругов).
+ * Возвращает [[string, indexInRound], …].
+ */
+export function demoSequence(targets, rounds) {
+  const R = rounds ?? Math.max(1, Math.ceil(4 / targets.length));
+  const seq = [];
+  for (let r = 0; r < R; r++) targets.forEach((st, i) => seq.push([st, i]));
+  return seq;
+}
