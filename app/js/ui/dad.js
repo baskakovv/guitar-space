@@ -32,7 +32,7 @@ function gate(el, app, onPass) {
     h('div', { class: 'gate-q' }, `${a} × ${b} =`),
     display,
     h('div', { class: 'keypad' }, keys),
-    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Назад'),
+    h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Назад'),
   );
   el.append(h('div', { class: 'center-wrap' }, h('div', { class: 'gate-title' }, 'Только для взрослых'), panel));
 }
@@ -145,7 +145,7 @@ function panelScreen(el, app, note = '') {
 
   el.append(
     h('div', { class: 'topbar' },
-      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '⬅ Домой'),
+      h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
       h('h1', { class: 'screen-title' }, 'Папина панель')),
     h('div', { class: 'dad-grid' },
       h('div', { class: 'panel dad-card' },

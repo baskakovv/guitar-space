@@ -12,7 +12,7 @@ export function songStepsOf(lesson) {
  * buildRepertoire({lessons:{id: урок}, order:[id…], state}) →
  *  {cards:[{id, known, firstLesson, levels:[{level, open, accuracy, tempo, stars}], finger:{level: карта}}], nextLesson}
  * Песня известна по пройденному уроку с её шагом `song` (иначе — силуэт «?»); уровень открыт, если был в таком уроке
- * (при unlockAll открыто всё). Звёзды берутся из точности (starsForAccuracy), а не из записанного поля.
+ * (при unlockAll открыто всё). Уровень, что встретился только в listenOnly-шаге, открыт для «Послушать» (open), но не для «Играть» (playable). Звёзды берутся из точности (starsForAccuracy), а не из записанного поля.
  * nextLesson — ближайший непройденный урок со song-шагом (для пустого состояния).
  */
 export function buildRepertoire({ lessons, order, state }) {
@@ -27,8 +27,8 @@ export function buildRepertoire({ lessons, order, state }) {
     if (!met && !nextLesson) nextLesson = lid;
     for (const st of steps) {
       let c = byId.get(st.song);
-      if (!c) { c = { id: st.song, known: false, firstLesson: lid, open: new Set(), finger: {} }; byId.set(st.song, c); }
-      if (met) { c.known = true; c.open.add(st.level); if (st.finger && !c.finger[st.level]) c.finger[st.level] = st.finger; }
+      if (!c) { c = { id: st.song, known: false, firstLesson: lid, open: new Set(), play: new Set(), finger: {} }; byId.set(st.song, c); }
+      if (met) { c.known = true; c.open.add(st.level); if (!st.listenOnly) c.play.add(st.level); if (st.finger && !c.finger[st.level]) c.finger[st.level] = st.finger; }
     }
   }
   const cards = [...byId.values()].map(c => ({
@@ -36,7 +36,7 @@ export function buildRepertoire({ lessons, order, state }) {
     levels: LEVELS.map(level => {
       const rec = state.songs?.[c.id]?.[level];
       const acc = typeof rec?.accuracy === 'number' ? rec.accuracy : null;
-      return { level, open: all || c.open.has(level), accuracy: acc, tempo: acc === null ? null : rec.tempo ?? null, stars: acc === null ? 0 : starsForAccuracy(acc) };
+      return { level, open: all || c.open.has(level), playable: all || c.play.has(level), accuracy: acc, tempo: acc === null ? null : rec.tempo ?? null, stars: acc === null ? 0 : starsForAccuracy(acc) };
     }),
   }));
   return { cards, nextLesson };

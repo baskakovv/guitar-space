@@ -64,3 +64,11 @@ test('нет результата — нет звёзд', () => {
   const g = cards(st({ Z3: { stars: 2 } })).cards.find(c => c.id === 'elochka').levels[0];
   assert.deepEqual([g.accuracy, g.tempo, g.stars], [null, null, 0]);
 });
+
+test('уровень только из listenOnly-шага: открыт для «Послушать», закрыт для «Играть»', () => {
+  const lessons = { A: { steps: [{ type: 'song', song: 'jingle', level: 'green' }, { type: 'song', song: 'jingle', level: 'yellow', listenOnly: true }] } };
+  const j = buildRepertoire({ lessons, order: ['A'], state: st({ A: { stars: 3 } }) }).cards[0];
+  assert.deepEqual(j.levels.map(l => [l.level, l.open, l.playable]), [['green', true, true], ['yellow', true, false], ['red', false, false]]);
+  const all = buildRepertoire({ lessons, order: ['A'], state: st({}, { settings: { ...emptyState().settings, unlockAll: true } }) }).cards[0];
+  assert.ok(all.levels.every(l => l.open && l.playable));
+});
