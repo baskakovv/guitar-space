@@ -7,7 +7,7 @@ import { stringFromOnset, listen, muteFor, voiceTalking } from './mic-util.js';
 
 const OPT = {
   high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
-  up: { icon: '⬆️', label: 'Вверх' }, down: { icon: '⬇️', label: 'Вниз' },
+  up: { icon: '⬆️', label: 'Выше' }, down: { icon: '⬇️', label: 'Ниже' },
   same: { icon: '🟰', label: 'Одинаково' }, different: { icon: '↔️', label: 'Разные' },
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
