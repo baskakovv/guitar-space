@@ -16,7 +16,7 @@
       "explain": { "id": "T1-09", "text": "Точно! Самая толстая струна — шестая." } },
     { "type": "video", "block": "game", "platform": "rutube", "videoId": "b408522f8699f20af984407f44f7a804", "title": "Части гитары", "seconds": 76, "dad": "Видео можно пропустить кнопкой «Дальше»." },
     { "type": "play", "block": "game", "prompt": { "id": "T1-11", "text": "Лягушка прыгает по басам: шестая, пятая. Два раза." }, "targets": [6, 5], "count": 2, "finger": "p" },
-    { "type": "play", "block": "game", "prompt": { "id": "T1-12", "text": "Теперь Колечко и Средняк: первая и вторая струна." }, "targets": [2, 1], "count": 2, "finger": "ima" },
+    { "type": "play", "block": "game", "prompt": { "id": "T1-12", "text": "Теперь безымянный и средний пальцы: первая и вторая струна." }, "targets": [2, 1], "count": 2, "finger": "ima" },
     { "type": "tune", "block": "game", "prompt": { "id": "T1-13", "text": "Настроим две струны. Играй и лови зелёный." }, "strings": [6, 5] },
     { "type": "ear", "block": "game", "prompt": { "id": "T1-14", "text": "Кто поёт: медведь или комарик?" }, "game": "high-low", "strings": [6, 1], "rounds": 3 },
     { "type": "echo", "block": "game", "prompt": { "id": "T1-15", "text": "Игра «Эхо»! Я похлопаю, а ты повтори." }, "patterns": ["ta ta ta ta", "ta ti-ti ta-a"], "input": "clap", "tempo": 60 },
