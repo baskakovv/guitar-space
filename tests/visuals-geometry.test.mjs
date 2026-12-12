@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, ANIMALS } from '../app/js/ui/visuals/geometry.js';
+import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, fingerFor, fingersUsed, ANIMALS } from '../app/js/ui/visuals/geometry.js';
 import { validateLesson } from '../app/js/core/lesson.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -128,4 +128,30 @@ test('fitScale: помещается → 1, высокий, широкий, ну
   assert.equal(fitScale(1200, 800, 600, 400), 0.5);
   assert.equal(fitScale(900, 600, 0, 0), 1);
   assert.equal(fitScale(900, 600, 1000, 0), 1);
+});
+
+test('fingerFor: строковые коды как раньше (по струне R3), одна буква — для всех', () => {
+  assert.deepEqual(fingerFor('p', [6, 5, 4]), ['p', 'p', 'p']);
+  assert.deepEqual(fingerFor('ima', [1, 2, 3]), ['a', 'm', 'i']);
+  assert.deepEqual(fingerFor('im', [3, 2, 1]), ['i', 'm', 'i']);   // нет своего у 1-й: первый из кода
+});
+test('fingerFor: карта по струнам, im чередует i/m и каждый круг одинаково', () => {
+  const spec = { 3: 'p', 1: 'im' };
+  assert.deepEqual(fingerFor(spec, [3, 1, 3, 1]), ['p', 'i', 'p', 'm']);
+  assert.deepEqual(fingerFor(spec, [3, 1, 3, 1]), ['p', 'i', 'p', 'm']);   // следующий круг — то же
+  assert.deepEqual(fingerFor(spec, ['3-0', '1-0', '3-0', '1-0']), ['p', 'i', 'p', 'm']);
+  assert.deepEqual(fingerFor({ 2: 'im', 3: 'a' }, [2, 2, 2, 3]), ['i', 'm', 'i', 'a']);
+});
+test('fingersUsed: различные пальцы в порядке появления', () => {
+  assert.deepEqual(fingersUsed({ 3: 'p', 1: 'im' }, [3, 1, 3, 1]), ['p', 'i', 'm']);
+  assert.deepEqual(fingersUsed('p', [6]), ['p']);
+  assert.deepEqual(fingersUsed('ima', [1, 2, 3]), ['a', 'm', 'i']);
+});
+test('validateLesson: finger-карта по струнам', () => {
+  const ex = finger => lesson({ kind: 'exercise', targets: [3, 1, 3, 1], finger });
+  assert.deepEqual(validateLesson(ex({ 3: 'p', 1: 'im' })), []);
+  assert.match(validateLesson(ex({ 3: 'p', 7: 'i' })).join('\n'), /finger/);
+  assert.match(validateLesson(ex({ 3: 'p', 1: 'z' })).join('\n'), /finger/);
+  assert.match(validateLesson(ex({ 3: 'p' })).join('\n'), /струн/);
+  assert.match(validateLesson(ex({ 3: 'ima', 1: 'p' })).join('\n'), /finger/);
 });

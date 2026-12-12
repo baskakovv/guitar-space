@@ -85,6 +85,7 @@ const EX = {
   R1: { targets: [6], count: 8, finger: 'p', title: 'R1 · лягушка на 6-й' },
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
+  R5: { targets: [3, 1, 3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · н-в: {3:p, 1:im}' },
 };
 const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }]];
 const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }]];
@@ -98,7 +99,7 @@ function mountExercise(host, btnHost, pickHost, key, opts = {}) {
     c.view?.destroy();
     c.cur = EX[k]; c.done = 0; c.expected = null;
     c.view = createExerciseView(host, { targets: c.cur.targets, count: c.cur.count, finger: c.cur.finger, labels: 'numbers', ...opts });
-    c.view.setInstruction(...(c.cur.finger === 'p' ? CARD_P : CARD_I));
+    c.view.setInstruction(...(typeof c.cur.finger === 'object' ? ['Н-в: большой и пальчики', { p: CARD_P[1], fingers: CARD_I[1] }] : c.cur.finger === 'p' ? CARD_P : CARD_I));
     for (const b of pickHost.children) b.classList.toggle('on', b.dataset.k === k);
   };
   for (const k of Object.keys(EX)) { const b = btn(pickHost, EX[k].title, () => c.open(k)); b.dataset.k = k; }
@@ -126,6 +127,7 @@ function mountExercise(host, btnHost, pickHost, key, opts = {}) {
 mountExercise($('ex-host'), $('ex-btns'), $('ex-pick'), 'R2');
 mountExercise($('fr1-host'), $('fr1-btns'), $('fr1-pick'), 'R2', { compact: true });
 mountExercise($('fr5-stage'), $('fr5-btns'), $('fr5-pick'), 'R2', { compact: true });
+mountExercise($('fr6-host'), $('fr6-btns'), $('fr6-pick'), 'R5', { compact: true });
 mountExercise($('fr3-host'), $('fr3-btns'), $('fr3-pick'), 'R2', { compact: true });
 mountExercise($('fr4-host'), $('fr4-btns'), $('fr4-pick'), 'R2', { compact: true, labels: 'animals' });
 mountExercise($('fr2-host'), $('fr2-btns'), $('fr2-pick'), 'R3', { compact: false });

@@ -76,10 +76,24 @@ function checkShow(show, err, sprites) {
       break;
     case 'exercise':
       if (!stringList(show.targets)) err('show.exercise: targets — номера струн 1–6');
-      if (!['p', 'i', 'm', 'a', 'im', 'ima'].includes(show.finger)) err('show.exercise: finger должен быть p|i|m|a|im|ima');
+      { const fe = fingerError(show.finger, show.targets); if (fe) err(`show.exercise: ${fe}`); }
       break;
     default: err(`show: неизвестный вид «${show.kind}»`);
   }
+}
+
+const FINGER_CODES = ['p', 'i', 'm', 'a', 'im', 'ima'];
+const MAP_FINGERS = ['p', 'i', 'm', 'a', 'im'];
+/** Проверка finger у упражнения: код или карта {струна: палец}; возвращает текст ошибки или null. */
+function fingerError(f, targets) {
+  if (typeof f === 'string') return FINGER_CODES.includes(f) ? null : 'finger должен быть p|i|m|a|im|ima или карта по струнам';
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return 'finger должен быть p|i|m|a|im|ima или карта по струнам';
+  for (const [k, v] of Object.entries(f)) {
+    if (!/^[1-6]$/.test(k)) return `finger-карта: ключ «${k}» — номер струны 1–6`;
+    if (!MAP_FINGERS.includes(v)) return `finger-карта: значение «${v}» — p|i|m|a|im`;
+  }
+  const miss = (Array.isArray(targets) ? targets : []).find(t => !(String(t) in f));
+  return miss === undefined ? null : `finger-карта: для струны ${miss} нет пальца`;
 }
 
 export function validateLesson(lesson, ctx = {}) {
@@ -156,7 +170,7 @@ export function validateLesson(lesson, ctx = {}) {
         line(s.prompt, 'prompt');
         if (!stringList(s.targets)) err('targets: номера струн 1–6');
         if (!(isInt(s.count) && s.count > 0)) err('count должно быть > 0');
-        if (!['p', 'i', 'm', 'a', 'im', 'ima'].includes(s.finger)) err('finger должен быть p|i|m|a|im|ima');
+        { const fe = fingerError(s.finger, s.targets); if (fe) err(fe); }
         break;
       case 'tune':
         line(s.prompt, 'prompt');
@@ -206,7 +220,8 @@ export function validateLesson(lesson, ctx = {}) {
   return errors;
 }
 
-const playKey = s => `${s.finger}|${s.targets.join(',')}`;
+const fingerKey = f => (typeof f === 'string' ? f : Object.keys(f).sort().map(k => `${k}:${f[k]}`).join('+'));
+const playKey = s => `${fingerKey(s.finger)}|${s.targets.join(',')}`;
 /**
  * Первое ли это в уроке упражнение play с теми же finger+targets (на нём идут этапы «Смотри» и «Вместе»).
  * `from` — шаг, с которого урок открыт: «Смотри» до него не показывали, поэтому считаем с него.

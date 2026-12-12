@@ -3,7 +3,7 @@
 import { h } from '../ui/screens.js';
 import { createExerciseView, DEFAULT_STEPS } from '../ui/visuals/exercise-view.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
-import { demoSequence } from '../ui/visuals/geometry.js';
+import { demoSequence, fingersUsed } from '../ui/visuals/geometry.js';
 import { isFirstPlay } from '../core/lesson.js';
 import { startTempo } from '../core/tempo.js';
 import { createPlayLogic } from './play-logic.js';
@@ -14,16 +14,21 @@ const TIPS = {
   p: 'Большой палец толкает струну к полу и останавливается на соседней, более тонкой струне («кочка»). Запястье прямое.',
   fingers: 'Палец берёт струну к ладони и возвращается. Кончик не упирается в соседнюю струну. Указка на 3-й, Средняк на 2-й, Колечко на 1-й.',
 };
+// у карты пальцев по струнам (finger: {3:'p', 1:'im'}) подсказка папе без привязки «палец = струна»
+const TIP_FINGERS_MAP = 'Палец берёт струну к ладони и возвращается. Если у струны написано «im», Указка и Средняк играют по очереди, как ходьба. Кончик не упирается в соседнюю струну.';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
   const { targets, count, finger } = step;
-  const group = ICON_GROUP(finger);
+  const mapMode = typeof finger === 'object';
+  const used = fingersUsed(finger, targets);
+  const groups = [...new Set(used.map(ICON_GROUP))]; // какие «Что делать» нужны, в порядке появления
+  const group = groups[0];
   const first = ui.lesson?.steps ? isFirstPlay(ui.lesson.steps, ui.info.index, ui.info.from) : true;
   ui.layout('wide');
   ui.pose('explain');
-  ui.showDadTip(step.dad ?? TIPS[group]);
+  ui.showDadTip(step.dad ?? groups.map((g) => (mapMode && g === 'fingers' ? TIP_FINGERS_MAP : TIPS[g])).join(' '));
   ensureMic(app);
 
   const host = h('div', { class: 'pl-host' });
@@ -32,8 +37,9 @@ export async function run(stage, step, app, ui) {
   const view = createExerciseView(host, { targets, count, finger, labels: 'numbers' });
   ui.onCancel(() => view.destroy());
 
-  const lines = common.howTo[group];
-  view.setInstruction(step.prompt.text, lines.map((l, i) => ({ ...DEFAULT_STEPS[group][i], text: l.text })));
+  const stepsFor = (g) => common.howTo[g].map((l, i) => ({ ...DEFAULT_STEPS[g][i], text: l.text }));
+  view.setInstruction(step.prompt.text, mapMode ? Object.fromEntries(groups.map((g) => [g, stepsFor(g)])) : stepsFor(group));
+  const lines = groups.flatMap((g) => common.howTo[g]); // «Смотри»: howTo каждого из нужных пальцев один раз
   const total = targets.length * count;
   const logic = createPlayLogic({ targets, count, startMs: performance.now() });
   const settings = app.progress.get().settings;

@@ -56,6 +56,29 @@ export const LEFT_FINGERS = { 1: 'Указка', 2: 'Средняк', 3: 'Кол
 /** Какой палец правой руки берёт струну (закрепление R3). */
 export function fingerForString(s) { return s >= 4 ? 'p' : s === 3 ? 'i' : s === 2 ? 'm' : 'a'; }
 
+const strOf = t => (typeof t === 'string' ? parseInt(t, 10) : t);
+/**
+ * Какой палец играет каждую цель круга. spec: 'p'|'i'|'m'|'a' (все одним), 'im'/'ima' (по струне, R3),
+ * либо карта {струна: 'p'|'i'|'m'|'a'|'im'}: 'im' чередует i, m на подряд идущих нотах этой струны внутри круга
+ * (каждый круг начинается с i, поэтому круги одинаковы). targets — номера струн или sf-строки '3-0'.
+ */
+export function fingerFor(spec, targets) {
+  const ss = targets.map(strOf);
+  if (spec && typeof spec === 'object') {
+    const seen = {};
+    return ss.map(st => {
+      const f = spec[st];
+      if (f !== 'im') return f;
+      const k = seen[st] = (seen[st] ?? -1) + 1;
+      return k % 2 === 0 ? 'i' : 'm';
+    });
+  }
+  if (spec.length === 1) return ss.map(() => spec);
+  return ss.map(st => (spec.includes(fingerForString(st)) ? fingerForString(st) : spec[0]));
+}
+/** Различные пальцы упражнения в порядке появления. */
+export function fingersUsed(spec, targets) { return [...new Set(fingerFor(spec, targets))]; }
+
 /**
  * Струна-«кочка»: куда садится палец после апояндо.
  * p (апояндо) толкает струну к полу и садится на более тонкую (string-1); i/m/a — тирандо, опоры нет.

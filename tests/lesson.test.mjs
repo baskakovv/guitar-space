@@ -45,3 +45,18 @@ test('estimateSeconds: play — первое вхождение +15 с, повт
   assert.equal(isFirstPlay(l.steps, 0), true); assert.equal(isFirstPlay(l.steps, 1), false);
   assert.equal(isFirstPlay(l.steps, 1, 1), true); // урок открыт с середины: «Смотри» ещё не было
 });
+
+test('validateLesson: play.finger — карта по струнам; isFirstPlay различает карты', () => {
+  const play = (id, targets, finger) => ({ type: 'play', block: 'new', id, prompt: { id, text: 'x' }, targets, count: 2, finger });
+  const mk = steps => ({ id: 'T7', planet: 'p', title: 't', kind: 'new', steps: [...steps, { type: 'finish', block: 'final', id: 'T7-99', text: 'пока' }] });
+  const errs = f => validateLesson(mk([play('T7-01', [3, 1, 3, 1], f)])).join('\n');
+  assert.equal(errs({ 3: 'p', 1: 'im' }), '');
+  assert.match(errs({ 3: 'p', 0: 'i' }), /finger/);
+  assert.match(errs({ 3: 'p', 1: 'x' }), /finger/);
+  assert.match(errs({ 3: 'p' }), /струн/);
+  assert.equal(errs('im'), '');
+  const s = [play('a', [3, 1], { 3: 'p', 1: 'im' }), play('b', [3, 1], { 1: 'im', 3: 'p' }), play('c', [3, 1], { 3: 'p', 1: 'i' }), play('d', [3, 1], 'im')];
+  assert.equal(isFirstPlay(s, 1), false);   // та же карта, другой порядок ключей
+  assert.equal(isFirstPlay(s, 2), true);
+  assert.equal(isFirstPlay(s, 3), true);
+});

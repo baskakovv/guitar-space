@@ -1,6 +1,6 @@
 // Пульт упражнения: порядок струн, счётчик-«топливо», карточка «Что делать», гриф, дорожка, анимация приёма.
 import { OPEN_STRINGS, stringColor } from '../../core/notes.js';
-import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents, demoSequence, fitScale } from './geometry.js';
+import { ANIMALS, RIGHT_FINGERS, fingerFor, fingersUsed, sequenceToEvents, demoSequence, fitScale } from './geometry.js';
 import { renderFretboard } from './fretboard.js';
 import { createLane } from './lane.js';
 import { createTechnique } from './technique.js';
@@ -28,7 +28,12 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   const total = targets.length * count;
   const root = h('div', compact ? 'ex ex-compact' : 'ex');
   if ((el.getBoundingClientRect?.().width || globalThis.innerWidth || 0) >= 1200) root.classList.add('ex-wide');
-  const sFinger = st => (finger.length === 1 ? finger : (finger.includes(fingerForString(st)) ? fingerForString(st) : finger[0]));
+  // палец каждой цели круга; finger — код ('p', 'ima'…) или карта по струнам {3:'p', 1:'im'}
+  const perTarget = fingerFor(finger, targets);
+  const used = fingersUsed(finger, targets);
+  const mapMode = typeof finger === 'object';
+  const fingerAt = (st, idx) => (multi || mapMode ? perTarget[idx] ?? perTarget[0] : perTarget[0]);
+  const groupOf = f => (f === 'p' ? 'p' : 'fingers');
 
   // --- верх: порядок + счётчик
   const top = h('div', 'ex-top');
@@ -38,6 +43,11 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     c.style.setProperty('--c', stringColor(st));
     c.style.setProperty('--ink', inkOn(stringColor(st)));
     c.append(h('div', 'ex-chip-glow'), h('div', 'ex-chip-n', labels === 'animals' ? ANIMALS[st].emoji : st));
+    if (mapMode || used.length > 1) {   // у каждой цели свой палец: буква на кружке
+      const f = h('div', 'ex-chip-f', perTarget[i]);
+      f.style.setProperty('--f', RIGHT_FINGERS[perTarget[i]].color);
+      c.append(f);
+    }
     order.append(c);
     if (i < targets.length - 1) order.append(h('div', 'ex-arrow', '→'));
     return c;
@@ -74,24 +84,27 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   root.append(top, main);
   el.replaceChildren(root);
 
-  legend.append(...(finger === 'p' ? ['p'] : [...finger]).map(f => {
+  legend.append(...(mapMode ? used : finger === 'p' ? ['p'] : [...finger]).map(f => {
     const r = RIGHT_FINGERS[f];
     return h('span', 'ex-leg', `${r.emoji} ${r.letter} ${r.name}`);
   }));
 
   const fb = renderFretboard(fbHost, { frets: 5, labels, compact });
   fbHost.append(mode);
-  const tech = createTechnique(techHost, { finger });
+  // приём: у карты — по одному персонажу на палец (лягушка для p, пальчик для i/m/a), меняем, когда цель сменила палец
+  let tech = createTechnique(techHost, { finger: mapMode ? perTarget[0] : finger });
+  let techFinger = mapMode ? perTarget[0] : null;
+  let curFinger = mapMode ? perTarget[0] : (finger === 'p' ? 'p' : finger);
   const rows = [...new Set(targets)].sort((a, b) => a - b);
   const laneLabels = labels === 'animals' ? 'animals' : labels === 'numbers' ? 'string' : 'notes';
   const events = sequenceToEvents(targets, count);
   const lane = createLane(laneHost, { events, beatsPerBar: multi ? targets.length : 4, countInBeats: 0, labels: laneLabels, compact: true, rows, totalBeats: total, syllables: !compact });
 
   // --- карточка «Что делать»
-  let steps = [];
-  function setInstruction(text, st) {
-    steps = st ?? [];
-    cardText.textContent = text || 'Что делать';
+  // st — массив шагов или {p:[…], fingers:[…]}: тогда карточка показывает шаги пальца текущей цели и переключается вместе с ней
+  let activeStep = -1;
+  let steps = [], stepSets = null, cardTitle = '', shownGroup = null;
+  function paintSteps() {
     stepsEl.replaceChildren(...steps.map((x, i) => {
       const row = h('div', 'ex-step');
       const tx = h('div', 'ex-step-text');
@@ -100,16 +113,30 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
       return row;
     }));
   }
-  const defaultText = finger === 'p' ? 'Лягушка-большой' : 'Пальчики-пилоты';
-  setInstruction(defaultText, finger === 'p' ? DEFAULT_STEPS.p : DEFAULT_STEPS.fingers);
-  let activeStep = -1;
+  function setInstruction(text, st) {
+    cardTitle = text || 'Что делать';
+    stepSets = st && !Array.isArray(st) ? st : null;
+    shownGroup = groupOf(curFinger);
+    steps = (stepSets ? stepSets[shownGroup] : st) ?? [];
+    cardText.textContent = cardTitle;
+    activeStep = -1;
+    paintSteps();
+  }
+  function useFinger(f) {
+    if (f === curFinger && shownGroup) return;
+    curFinger = f;
+    if (mapMode && f !== techFinger) { tech.destroy(); tech = createTechnique(techHost, { finger: f }); techFinger = f; }
+    const g = groupOf(f);
+    if (stepSets && g !== shownGroup) { shownGroup = g; steps = stepSets[g] ?? []; activeStep = -1; paintSteps(); }
+  }
+  setInstruction(finger === 'p' ? 'Лягушка-большой' : 'Пальчики-пилоты', mapMode ? { p: DEFAULT_STEPS.p, fingers: DEFAULT_STEPS.fingers } : finger === 'p' ? DEFAULT_STEPS.p : DEFAULT_STEPS.fingers);
   function stepProgress(t) {
     const n = steps.length;
     const idx = t == null || !n ? -1 : Math.min(n - 1, Math.floor(t * n));
     if (idx === activeStep) return;
     activeStep = idx;
     [...stepsEl.children].forEach((c, i) => c.classList.toggle('on', i === idx));
-    fb.highlightRest(finger === 'p' && idx === 2);
+    fb.highlightRest(curFinger === 'p' && idx === 2);
   }
   const play = st => tech.play(st, { onProgress: stepProgress });
 
@@ -136,7 +163,9 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     curIdx = idx;
     paintChips(string == null ? null : idx);
     if (string == null) { fb.setTarget(null); tech.idle(); stepProgress(null); return; }
-    fb.setTarget({ string, finger: sFinger(string) });
+    const f = fingerAt(string, idx);
+    useFinger(f);
+    fb.setTarget({ string, finger: f });
   }
   function setMode(kind) {
     root.dataset.mode = kind ?? '';
