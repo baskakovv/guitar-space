@@ -177,7 +177,7 @@ assert.equal(judgeExpected(196, [55, 64]).nearestMidi, 55);
   "accompaniment": { "melody": "red", "melodyShift": 12, "bass": true, "pad": [] },
   "reference": "G3 E4 E4 D4 E4 C4 G3 G3 G3 E4 E4 D4 A4 G4 G4 A3 A3 F4 F4 E4 D4 C4 G3 E4 E4 D4 E4 C4 G4 C4" }
 ```
-Нота: `{"sf": "1-0" | ["6-0","3-0","2-0","1-0"], "d": доли (четверть = 1), "f"?: палец левой руки, "lyric"?: слог}`; пауза: `{"rest": true, "d": 1}`. `bars[level][i]` — такт с индексом `i`; `form` — порядок тактов при исполнении (повторы и концы). Для «Ёлочки»: индекс 0 — затакт (0,5 доли), 1–7 — такты, 8 — конец 1, 9 — конец 2. `reference` — последовательность нот уровня red по индексам 0…9 подряд (без повторов `form`).
+Нота: `{"sf": "1-0" | ["6-0","3-0","2-0","1-0"], "d": доли (четверть = 1), "f"?: палец левой руки, "lyric"?: слог}`; пауза: `{"rest": true, "d": 1}`. `bars[level][i]` — такт с индексом `i`; `form` — порядок тактов при исполнении (повторы и концы): массив (общий для всех уровней) или объект `{green:[…], yellow:[…], red:[…]}`, если число тактов у уровней разное; без `form` такты идут подряд. `chords` необязателен (массив по индексам тактов). Для «Ёлочки»: индекс 0 — затакт (0,5 доли), 1–7 — такты, 8 — конец 1, 9 — конец 2. `reference` — последовательность нот уровня red по индексам 0…9 подряд (без повторов `form`).
 
 Данные песен — из Песенника (`docs/course-program.md`, раздел 2): «Позывные» 🟢 4 такта + 🟡 такты 5–6 (уровень red = 🟡 + финальный «ёжик» Em `["6-0","3-0","2-0","1-0"]`); «Ёлочка» 🟢🟡🔴 по трём таблицам (ноты 🔴 сверены с нотной записью 12.12.2026); «Jingle Bells» 🟢 и 🟡 (red = yellow). Аккомпанемент «Позывных»: `{"melody": null, "bass": false, "pad": [76, 83]}`; «Jingle Bells»: `{"melody":"yellow","melodyShift":12,"bass":true,"pad":[]}`, аккорд C во всех тактах.
 
@@ -324,7 +324,7 @@ test('уровень', () => assert.deepEqual(akkordiyLevel(250), { level: 3, in
 - Consumes: `loadSong` (Task 3) — для проверки ссылок на песни в `content.test.mjs`
 - Produces:
   - `STEP_TYPES: string[]`, `BLOCKS = ['ritual','warmup','new','game','song','final']`
-  - `validateLesson(lesson, ctx?:{songs?:Set<string>, sprites?:Set<string>}): string[]` — пустой массив = валиден; сообщения по-русски с `id` шага
+  - `validateLesson(lesson, ctx?:{songs?:Set<string>, sprites?:Set<string>}): string[]` — пустой массив = валиден; сообщения по-русски с `id` шага. `id` урока: `/^[A-Z]\d+$/` (K1, Z10, T1 для фикстур)
   - `voiceLines(obj): Array<{id, text, tts?}>` — рекурсивно все объекты с `id` и `text`
   - `estimateSeconds(lesson, songs?:Map<string,Song>): number` — сумма: каждая реплика `len(text)/14`; `play` `targets.length*count*2.5`; `tune` 60; `ear` `rounds*7`; `echo` `patterns.length*10`; `pulse` `beats*60/tempo + 5`; `song` длительность `timeline`×`repeats` + 10; `melt` `rounds*6`; `checklist` `items*5`; `mistake` 15; `video` `seconds`; `record` `seconds + 10`; `finish` 15
   - `textHash(text:string): Promise<string>` в `hash.js` — первые 10 hex-символов SHA-1 от UTF-8 (через `globalThis.crypto.subtle`)
@@ -341,11 +341,11 @@ test('хеш совпадает с Python', async () => assert.equal(await textH
 ```
 `tests/content.test.mjs` (контент проверяется целиком при каждом запуске; уроков пока может не быть):
 ```js
-// для каждого файла app/content/lessons/*.json: validateLesson(...) → [] (songs из app/content/songs, sprites из app/assets)
+// для каждого файла app/content/lessons/*.json, кроме начинающихся с «_» (локальные dev-фикстуры): validateLesson(...) → [] (songs из app/content/songs, sprites из app/assets)
 // урок есть в planets.order, и каждый id из order имеет файл, КРОМЕ ещё не написанных (список TODO_LESSONS в тесте, пустеет по мере задач 13–14)
 // id реплик уникальны во всём контенте, включая common.json
 // для уроков kind 'new' и 'review': 240 ≤ estimateSeconds ≤ 660
-// каждый урок содержит хотя бы один шаг mistake (❗ ошибка Аккордия)
+// (наличие шага mistake тестом не проверяется: он обязателен там, где в программе стоит ❗, — это проверяет ревью задач 13–14)
 ```
 - [ ] **Step 2: Run** `npm test` → FAIL
 - [ ] **Step 3: Implement** `lesson.js`, `hash.js`, фикстуры, `planets.json`, `common.json` (реплики — по стилю из Global Constraints).
@@ -546,7 +546,7 @@ test('pulse', () => assert.equal(judgePulse([0, 1010, 1990, 3020], 1000).steady,
   - К.5: `play` R3 i→3, m→2, a→1 по 8; «дождик» `play` [1,2,3] ×4 (`finger:'ima'`); `ear` `up-down`; `song` pozyvnye green целиком
   - К.6: концерт: `checklist` «Паспорт Космодрома» (сел, настроил, назвал струны, сыграл басы, сыграл тонкие), `echo` (`input:'string'`, 2 такта), `song` pozyvnye green ×2, `record` «Первая посадка», финал объявляет Зимнюю планету
 - [ ] **Step 1: Write** шесть JSON-файлов.
-- [ ] **Step 2: Run** `npm test` → PASS (валидность, уникальность id, 240–660 с, есть `mistake`)
+- [ ] **Step 2: Run** `npm test` → PASS (валидность, уникальность id, 240–660 с). Шаг `mistake` есть в каждом уроке, где в строке программы стоит ❗; в остальных — по желанию (Аккордий «иногда» ошибается)
 - [ ] **Step 3: Manual check:** `?dev=1` — пройти К.1 и К.4 целиком (клавиши), реплики читаются естественно (запасной голос), нет повторов одних и тех же фраз подряд.
 - [ ] **Step 4: Commit** `"Контент: Космодром К.1–К.6"`
 
