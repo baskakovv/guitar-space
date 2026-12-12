@@ -6,3 +6,4 @@ node_modules/
 voice/samples/
 .private-words
 .claude/
+app/content/lessons/_*.json

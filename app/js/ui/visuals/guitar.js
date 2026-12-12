@@ -9,7 +9,7 @@ export const PART_NAMES = {
 };
 
 const W = 1000, H = 440, CY = 220;
-const NECK_X0 = 190, NECK_X1 = 580, NECK_Y0 = 178, NECK_Y1 = 262;
+const NECK_X0 = 190, NECK_X1 = 530, NECK_Y0 = 178, NECK_Y1 = 262;
 
 export function renderGuitar(el, opts = {}) {
   const showLabels = opts.labels ?? false;
@@ -27,48 +27,49 @@ export function renderGuitar(el, opts = {}) {
     return g;
   };
 
-  // корпус: две дуги и талия
+  // корпус: один контур с талией
+  const BODY = 'M500 152 C540 150 560 105 610 105 C665 105 690 160 725 160 C765 160 790 58 860 58 C940 58 985 130 985 220 '
+    + 'C985 310 940 382 860 382 C790 382 765 280 725 280 C690 280 665 335 610 335 C560 335 540 290 500 288 Z';
   svg.append(part('body',
-    s('ellipse', { cx: 640, cy: CY, rx: 120, ry: 112, fill: 'url(#gt-body)', stroke: '#6b3a12', 'stroke-width': 4 }),
-    s('ellipse', { cx: 830, cy: CY, rx: 152, ry: 160, fill: 'url(#gt-body)', stroke: '#6b3a12', 'stroke-width': 4 }),
-    s('rect', { x: 690, y: CY - 92, width: 80, height: 184, fill: 'url(#gt-body)' }),
-    s('ellipse', { cx: 830, cy: CY, rx: 140, ry: 148, fill: 'none', stroke: '#fff2cf', 'stroke-opacity': .35, 'stroke-width': 3 })));
+    s('path', { d: BODY, fill: '#d98f3f', stroke: '#6b3a12', 'stroke-width': 5, 'stroke-linejoin': 'round' }),
+    s('path', { d: BODY, fill: 'none', stroke: '#fff2cf', 'stroke-opacity': .4, 'stroke-width': 3, transform: 'translate(492 220) scale(.94) translate(-492 -220)' })));
   // гриф
   svg.append(part('neck', s('rect', { x: NECK_X0, y: NECK_Y0, width: NECK_X1 - NECK_X0, height: NECK_Y1 - NECK_Y0, fill: 'url(#gt-neck)', stroke: '#2a150a', 'stroke-width': 3 })));
   // лады
   const fr = s('g');
   for (let n = 1; n <= 7; n++) {
-    const x = NECK_X0 + fretX(n, 7, NECK_X1 - NECK_X0 + 40);
-    fr.append(s('rect', { x: x - 3, y: NECK_Y0, width: 6, height: NECK_Y1 - NECK_Y0, fill: '#e9edf8' }));
+    const x = NECK_X0 + fretX(n, 7, NECK_X1 - NECK_X0);
+    fr.append(s('rect', { x: x - 9, y: NECK_Y0, width: 18, height: NECK_Y1 - NECK_Y0, fill: 'transparent' }), s('rect', { x: x - 3, y: NECK_Y0, width: 6, height: NECK_Y1 - NECK_Y0, fill: '#e9edf8' }));
   }
   fr.append(s('rect', { x: NECK_X0 - 4, y: NECK_Y0 - 3, width: 10, height: NECK_Y1 - NECK_Y0 + 6, rx: 3, fill: '#f6efdc' }));
-  svg.append(part('frets', s('rect', { x: NECK_X0 - 8, y: NECK_Y0, width: NECK_X1 - NECK_X0 + 8, height: NECK_Y1 - NECK_Y0, fill: 'transparent' }), fr));
+  svg.append(part('frets', fr));
   // головка и колки
-  svg.append(part('head', s('path', { d: `M26 ${CY - 70} Q26 ${CY - 86} 46 ${CY - 86} H${NECK_X0 - 6} V${CY + 86} H46 Q26 ${CY + 86} 26 ${CY + 70} Z`, fill: '#2b1a40', stroke: '#9b7be0', 'stroke-width': 4 })));
+  svg.append(part('head', s('path', { d: `M40 ${CY - 48} Q22 ${CY} 40 ${CY + 48} H${NECK_X0 - 4} V${CY - 48} Z`, fill: '#2b1a40', stroke: '#9b7be0', 'stroke-width': 4, 'stroke-linejoin': 'round' })));
   const pegs = [];
-  for (const x of [58, 104, 150]) for (const y of [CY - 112, CY + 112]) {
-    pegs.push(s('rect', { x: x - 5, y: y < CY ? y + 8 : y - 30, width: 10, height: 22, fill: '#aeb9d8' }), s('circle', { cx: x, cy: y, r: 17, fill: '#f4d77a', stroke: '#8a6a14', 'stroke-width': 3 }));
+  for (const x of [66, 110, 154]) for (const up of [true, false]) {
+    const y = up ? CY - 64 : CY + 64;
+    pegs.push(s('rect', { x: x - 4, y: up ? y : y - 16, width: 8, height: 16, fill: '#aeb9d8' }), s('circle', { cx: x, cy: up ? y - 8 : y + 8, r: 15, fill: '#f4d77a', stroke: '#8a6a14', 'stroke-width': 3 }));
   }
   svg.append(part('pegs', ...pegs));
   // розетка
   svg.append(part('soundhole',
-    s('circle', { cx: 790, cy: CY, r: 68, fill: 'none', stroke: '#f2c27a', 'stroke-width': 8 }),
-    s('circle', { cx: 790, cy: CY, r: 60, fill: 'url(#gt-hole)' }),
-    s('circle', { cx: 790, cy: CY, r: 76, fill: 'none', stroke: '#6b3a12', 'stroke-width': 3, 'stroke-dasharray': '4 9', 'stroke-linecap': 'round' })));
+    s('circle', { cx: 800, cy: CY, r: 62, fill: 'none', stroke: '#f2c27a', 'stroke-width': 8 }),
+    s('circle', { cx: 800, cy: CY, r: 55, fill: 'url(#gt-hole)' }),
+    s('circle', { cx: 800, cy: CY, r: 72, fill: 'none', stroke: '#6b3a12', 'stroke-width': 3, 'stroke-dasharray': '4 9', 'stroke-linecap': 'round' })));
   // подставка
-  svg.append(part('bridge', s('rect', { x: 926, y: CY - 50, width: 30, height: 100, rx: 10, fill: '#3a1d0b', stroke: '#150a05', 'stroke-width': 3 })));
+  svg.append(part('bridge', s('rect', { x: 920, y: CY - 52, width: 30, height: 104, rx: 10, fill: '#3a1d0b', stroke: '#150a05', 'stroke-width': 3 })));
   // струны: нажимаются на корпусе между розеткой и подставкой
   const str = s('g');
   for (let n = 1; n <= 6; n++) {
-    const y = CY - 33 + (n - 1) * 13.2;
-    str.append(s('line', { x1: NECK_X0 - 2, y1: y, x2: 940, y2: y, stroke: stringColor(n), 'stroke-width': 1.6 + (n - 1) * 0.7, 'pointer-events': 'none' }));
+    const y = 188 + (n - 1) * 12.8;
+    str.append(s('line', { x1: NECK_X0 - 2, y1: y, x2: 935, y2: y, stroke: stringColor(n), 'stroke-width': 1.8 + (n - 1) * 0.8, 'pointer-events': 'none' }));
   }
-  svg.append(part('strings', str, s('rect', { x: 868, y: CY - 44, width: 58, height: 88, fill: 'transparent' })));
+  svg.append(part('strings', str, s('rect', { x: 876, y: 176, width: 42, height: 88, fill: 'transparent' })));
 
   if (showLabels) {
     const L = (name, x, y) => svg.append(s('text', { class: 'vz-plabel', x, y, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 800, fill: '#fff', stroke: '#0b1030', 'stroke-width': 7, 'paint-order': 'stroke', 'pointer-events': 'none', text: PART_NAMES[name] }));
-    L('head', 100, 56); L('pegs', 100, 424); L('neck', 385, 150); L('frets', 385, 305);
-    L('body', 760, 400); L('soundhole', 790, 220); L('bridge', 941, 150);
+    L('head', 110, 120); L('pegs', 110, 348); L('neck', 355, 150); L('frets', 355, 300);
+    L('body', 700, 400); L('soundhole', 800, 320); L('bridge', 935, 150); L('strings', 640, 220);
   }
 
   let current = null;

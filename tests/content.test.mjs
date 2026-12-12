@@ -51,7 +51,7 @@ test('общие реплики: id с C-, ≤140 символов, нужное
   for (const [k, n] of Object.entries(want)) assert.equal(common[k].length, n, k);
   assert.deepEqual(Object.keys(common.ear), ['high', 'low', 'up', 'down', 'same', 'different']);
   assert.ok(common.tuneUp && common.tuneDown);
-  for (const k of ['homeContinue', 'locked', 'allDone', 'namePlanet']) assert.ok(common[k]?.id, k);
+  for (const k of ['homeContinue', 'locked', 'allDone', 'namePlanet', 'mistakeStop', 'mistakeRetry', 'needInternet', 'finishAsk', 'finishThanks', 'stepFailed', 'soonStep']) assert.ok(common[k]?.id, k);
   for (const l of voiceLines(common)) {
     assert.match(l.id, /^C-/);
     assert.ok(l.text.length <= 140, `${l.id}: ${l.text.length}`);

@@ -14,7 +14,7 @@ export function renderHand(el, opts = {}) {
   const right = opts.hand !== 'left';
   const map = right ? opts.map : null;
   const svg = s('svg', { class: 'vz-svg vz-hand', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': right ? 'Правая рука' : 'Левая рука' });
-  svg.append(s('rect', { x: 8, y: 8, width: W - 16, height: H - 16, rx: 34, fill: 'rgba(8,12,44,.55)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 3 }));
+  svg.append(s('rect', { x: 8, y: 8, width: W - 16, height: H - 16, rx: 34, fill: 'rgba(8,12,44,.72)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 3 }));
 
   const shift = map ? 0 : 150; // без струн — рука по центру
   const rowY = i => 78 + i * 94;

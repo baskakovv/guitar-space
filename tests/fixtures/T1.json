@@ -1,0 +1,21 @@
+{
+  "id": "T1", "planet": "kosmodrom", "title": "Тестовый урок: все простые шаги", "kind": "new",
+  "dad": "Это демонстрационный урок для проверки плеера. Папа, сядь рядом.",
+  "steps": [
+    { "type": "say", "id": "T1-01", "block": "ritual", "text": "Привет! Это проверка корабля. Нажми «Дальше».", "pose": "wave", "show": { "kind": "sprite", "src": "crew/boy_wave" }, "dad": "Первый шаг: просто поздоровались." },
+    { "type": "checklist", "block": "ritual", "prompt": { "id": "T1-02", "text": "Что у нас готово? Нажми на каждую карточку." },
+      "items": [ { "icon": "🍉", "label": "Гитара в руках" }, { "icon": "🪑", "label": "Сел удобно" }, { "icon": "😸", "label": "Улыбаюсь" } ] },
+    { "type": "say", "id": "T1-03", "block": "warmup", "text": "Вот шесть струн. Тонкая сверху, толстая снизу.", "pose": "explain", "show": { "kind": "strings", "labels": "animals", "highlight": [6, 1] } },
+    { "type": "say", "id": "T1-04", "block": "warmup", "text": "Нажимай на части корабля, и я скажу, как они называются.", "pose": "explain", "show": { "kind": "guitar" } },
+    { "type": "say", "id": "T1-05", "block": "new", "text": "Правая рука: большой палец и три пилота.", "pose": "explain", "show": { "kind": "hand", "hand": "right", "map": { "p": [6, 5, 4], "i": 3, "m": 2, "a": 1 } } },
+    { "type": "say", "id": "T1-06", "block": "new", "text": "А левая рука считает пальцы от одного до четырёх.", "pose": "explain", "show": { "kind": "hand", "hand": "left" } },
+    { "type": "say", "id": "T1-07", "block": "new", "text": "Это нота до. Она красная.", "pose": "guitar", "show": { "kind": "note", "sf": "2-1" } },
+    { "type": "mistake", "block": "new", "prompt": { "id": "T1-08", "text": "Ой, я забыл! Самая толстая струна — первая. Да?" },
+      "show": { "kind": "strings", "labels": "numbers", "highlight": [6] },
+      "options": [ { "label": "Да, первая", "correct": false, "icon": "1️⃣" }, { "label": "Нет, шестая", "correct": true, "icon": "6️⃣" } ],
+      "explain": { "id": "T1-09", "text": "Точно! Самая толстая струна — шестая." } },
+    { "type": "video", "block": "game", "platform": "rutube", "videoId": "b408522f8699f20af984407f44f7a804", "title": "Части гитары", "seconds": 76, "dad": "Видео можно пропустить кнопкой «Дальше»." },
+    { "type": "say", "id": "T1-10", "block": "final", "text": "Проверка закончена. Ты молодец!", "pose": "celebrate" },
+    { "type": "finish", "block": "final" }
+  ]
+}

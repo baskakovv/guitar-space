@@ -100,5 +100,12 @@
  "homeContinue": { "id": "C-homeContinue-1", "text": "Продолжим полёт? Мы остановились на самом интересном!" },
  "locked": { "id": "C-locked-1", "text": "Сначала пролетим предыдущие. Так по порядку интереснее!" },
  "allDone": { "id": "C-allDone-1", "text": "Все уроки пройдены! Скоро появятся новые планеты." },
- "namePlanet": { "id": "C-namePlanet-1", "text": "Мы долетели! Придумай планете имя, а папа поможет напечатать." }
+ "namePlanet": { "id": "C-namePlanet-1", "text": "Мы долетели! Придумай планете имя, а папа поможет напечатать." },
+ "mistakeStop": { "id": "C-mistakeStop-1", "text": "Ой, ты меня поймал! Скажи, как же правильно?" },
+ "mistakeRetry": { "id": "C-mistakeRetry-1", "text": "Хм, давай ещё подумаем." },
+ "needInternet": { "id": "C-needInternet-1", "text": "Нужен интернет. Мультик посмотрим в другой раз." },
+ "finishAsk": { "id": "C-finishAsk-1", "text": "Что понравилось?" },
+ "finishThanks": { "id": "C-finishThanks-1", "text": "Спасибо, что сказал! Мне очень приятно." },
+ "stepFailed": { "id": "C-stepFailed-1", "text": "Ой, тут что-то сломалось. Полетим дальше!" },
+ "soonStep": { "id": "C-soonStep-1", "text": "Это задание ещё строится. Пока пропустим его." }
 }

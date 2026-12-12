@@ -12,6 +12,7 @@ import { registerHome } from './ui/home.js';
 import { registerMap } from './ui/map.js';
 import { registerDad } from './ui/dad.js';
 import { registerNamePlanet } from './ui/name-planet.js';
+import { registerLesson } from './ui/lesson-player.js';
 
 const params = new URLSearchParams(location.search);
 const dev = params.has('dev') && params.get('dev') !== '0';
@@ -73,8 +74,12 @@ async function boot() {
   registerMap();
   registerDad();
   registerNamePlanet();
+  registerLesson();
   globalThis.app = app; // для отладки и проверок в консоли
-  await showScreen('start');
+  // Только для разработки: ?dev=1&lesson=T1[&step=3] открывает урок сразу, без стартового экрана.
+  const devLesson = dev ? params.get('lesson') : null;
+  if (devLesson) await showScreen('lesson', { lessonId: devLesson, step: Number(params.get('step')) || 0 });
+  else await showScreen('start');
 }
 
 boot().catch((e) => {

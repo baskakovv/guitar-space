@@ -16,7 +16,7 @@ export function renderStrings(el, opts = {}) {
   let highlight = opts.highlight ?? [];
   const onString = opts.onString;
   const svg = s('svg', { class: 'vz-svg vz-strings', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Шесть струн гитары' });
-  svg.append(s('rect', { x: 8, y: 8, width: W - 16, height: H - 16, rx: 34, fill: 'rgba(8,12,44,.55)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 3 }));
+  svg.append(s('rect', { x: 8, y: 8, width: W - 16, height: H - 16, rx: 34, fill: 'rgba(8,12,44,.72)', stroke: 'rgba(126,240,217,.35)', 'stroke-width': 3 }));
   const groups = new Map();
 
   for (let n = 1; n <= 6; n++) {
