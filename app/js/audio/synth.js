@@ -56,19 +56,26 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     if (typeof node.addEventListener === 'function') node.addEventListener('ended', done); else node.onended = done;
     return rec;
   }
-  /** Оборвать всё, что стартует не раньше `after` (по умолчанию сейчас); уже звучащее гасится за 30 мс. */
-  function cancel(after = ctx.currentTime) {
+  /**
+   * cancel(after): остановить то, что ещё НЕ началось к моменту `after` (start >= after); уже начавшееся не трогаем: хвост колокольчика
+   * и последний щипок дозвучат. cancel() без аргумента — жёсткая отмена (выход, «Назад», «Ещё раз»): будущее обрывается,
+   * звучащее гасится за 30 мс.
+   */
+  function cancel(after) {
+    const hard = after === undefined;
     const now = ctx.currentTime;
+    const from = hard ? now : after;
     for (const rec of [...live]) {
       try {
-        if (rec.start >= after) { rec.node.stop(); live.delete(rec); continue; }
+        if (rec.start >= from) { rec.node.stop(); live.delete(rec); continue; }
+        if (!hard) continue;
         if (rec.gain?.gain) {
           const gp = rec.gain.gain;
           gp.cancelScheduledValues?.(now);
           gp.setValueAtTime(Math.max(0.0001, gp.value ?? 0.0001), now);
           gp.linearRampToValueAtTime(0.0001, now + 0.03);
-          rec.node.stop(now + 0.04);
-        } else rec.node.stop(now + 0.04);
+        }
+        rec.node.stop(now + 0.04);
       } catch { live.delete(rec); }
     }
   }

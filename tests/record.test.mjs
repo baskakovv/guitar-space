@@ -24,7 +24,7 @@ const L = {
   quota: { id: 'q', text: 'Мало места' }, fail: { id: 'f', text: 'Помешало' },
 };
 
-async function harness({ seconds = 1, stream = {}, addImpl } = {}) {
+async function harness({ seconds = 1, stream = {}, addImpl, stopWatchdogMs } = {}) {
   const dom = fakeDom();
   globalThis.MediaRecorder = FakeRecorder; globalThis.Audio = FakeAudio; FakeRecorder.made = [];
   const said = [], adds = [];
@@ -42,7 +42,7 @@ async function harness({ seconds = 1, stream = {}, addImpl } = {}) {
   let dead = false; const cancelled = () => dead;
   const stage = dom('div');
   const { run } = await import('../app/js/steps/record.js');
-  const result = run(stage, { type: 'record', title: 'До', seconds, prompt: { id: 'p', text: 'Играй' } }, app, ui);
+  const result = run(stage, { type: 'record', title: 'До', seconds, ...(stopWatchdogMs ? { stopWatchdogMs } : {}), prompt: { id: 'p', text: 'Играй' } }, app, ui);
   return {
     app, ui, stage, said, adds, result, FakeRecorder,
     hooks: () => hooks, next: () => nextResolve, nextCalls: () => nextCalls,
@@ -226,7 +226,7 @@ test('record: двойной тап «Сохранить в альбом» со�
 });
 
 test('record: M4 — onstop не пришёл: через ~3 с сторожок открывает прослушивание, повторно не открывает', async () => {
-  const t = await harness({ seconds: 5 });
+  const t = await harness({ seconds: 5, stopWatchdogMs: 150 });
   await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
   t.btn('⏺ Запись').click();
   await until(() => t.has('⏹ Стоп'));
@@ -235,7 +235,7 @@ test('record: M4 — onstop не пришёл: через ~3 с сторожок
   rec.stop = function () { this.stops++; this.state = 'inactive'; }; // как на Android: onstop молчит
   t.btn('⏹ Стоп').click();
   assert.equal(t.has('Сохранить в альбом'), false, 'сразу прослушивания нет');
-  await until(() => t.has('Сохранить в альбом'), 5000);
+  await until(() => t.has('Сохранить в альбом'), 2000);
   rec.onstop?.(); // запоздалый onstop не должен ничего сломать
   await sleep(30);
   assert.ok(t.has('Сохранить в альбом'));

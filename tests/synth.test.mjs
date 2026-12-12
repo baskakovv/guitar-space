@@ -42,7 +42,7 @@ function fakeCtx() {
   return { ctx, srcs, gains };
 }
 
-test('synth.cancel: будущие щипки останавливаются, звучащий гаснет за 30 мс, закончившиеся не трогаем', () => {
+test('synth.cancel(): жёсткая — будущие щипки останавливаются, звучащий гаснет за 30 мс, закончившиеся не трогаем', () => {
   const { ctx, srcs } = fakeCtx();
   const synth = createSynth(ctx, { output: { connect() {} } });
   synth.pluck(52, 10.5);           // впереди
@@ -59,11 +59,15 @@ test('synth.cancel: будущие щипки останавливаются, з
   synth.cancel(); // повтор безопасен
 });
 
-test('synth.cancel(after): ноты раньше after не обрываются целиком', () => {
+test('synth.cancel(after): обрывается только то, что стартует не раньше after; начавшееся (хвост колокольчика) не трогаем', () => {
   const { ctx, srcs } = fakeCtx();
   const synth = createSynth(ctx, { output: { connect() {} } });
-  synth.bell(60, 10.2); synth.click(10.3);
+  synth.bell(60, 10.2);   // 2 осциллятора, старт раньше after
+  synth.click(10.3);      // старт позже after
+  const before = srcs.map((s) => s.stops.length);
   synth.cancel(10.25);
-  const o = srcs.filter((s) => s.stops.at(-1) === undefined);
-  assert.equal(o.length, 1, 'click (10.3) оборван сразу, колокольчик (10.2) гасится');
+  const bell = srcs.slice(0, 2), click = srcs[2];
+  bell.forEach((s, i) => assert.equal(s.stops.length, before[i], 'колокольчик не тронут'));
+  assert.equal(click.stops.length, before[2] + 1);
+  assert.equal(click.stops.at(-1), undefined, 'click оборван сразу');
 });

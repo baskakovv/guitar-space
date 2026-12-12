@@ -183,18 +183,19 @@ function cleanAec(a) {
 }
 
 const BROKEN_KEEP = 3;
-/** Копия испорченного файла для папы: последняя в `:broken`, плюс до трёх штук `:broken-<время>` (вторая порча не стирает первую). */
+/** Копия испорченного файла для папы: до трёх штук `:broken-<время>` (вторая порча не стирает первую; та же порча подряд не плодит копии). */
 function keepBroken(raw, storage) {
   try {
-    storage.setItem(KEY + ':broken', raw);
     let idx = [];
     try { const a = JSON.parse(storage.getItem(KEY + ':broken-index') ?? '[]'); if (Array.isArray(a)) idx = a.filter((x) => typeof x === 'string'); } catch { /* ignore */ }
+    if (idx.length && storage.getItem(`${KEY}:broken-${idx[idx.length - 1]}`) === raw) return; // тот же испорченный файл уже сохранён
     let id = `${Date.now()}`;
     while (idx.includes(id)) id += 'x';
     storage.setItem(`${KEY}:broken-${id}`, raw);
     idx.push(id);
-    while (idx.length > BROKEN_KEEP) { const old = idx.shift(); try { storage.removeItem(`${KEY}:broken-${old}`); } catch { /* ignore */ } }
-    storage.setItem(KEY + ':broken-index', JSON.stringify(idx));
+    const drop = idx.splice(0, Math.max(0, idx.length - BROKEN_KEEP));
+    storage.setItem(KEY + ':broken-index', JSON.stringify(idx)); // сначала индекс, потом удаления: сбой на удалении оставит лишнюю копию, но не потеряет индекс
+    for (const old of drop) { try { storage.removeItem(`${KEY}:broken-${old}`); } catch { /* ignore */ } }
   } catch { /* ignore */ }
 }
 

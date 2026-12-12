@@ -124,7 +124,7 @@ export async function run(stage, step, app, ui) {
     discard = false; reviewed = false;
     const rec = recorder;
     rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-    rec.onstop = () => { clearTimeout(stopWd); if (!discard && !dead) review(); };
+    rec.onstop = () => { if (rec !== recorder) return; clearTimeout(stopWd); if (!discard && !dead) review(); }; // запоздалый onstop прежнего рекордера игнорируем
     rec.onerror = () => { if (!dead && rec === recorder) failed(); };
     const time = h('div', { class: 'rec-time' }), dot = h('div', { class: 'rec-dot' }, '● идёт запись');
     const paint = () => { time.textContent = `${durationText(timer.elapsedSec())} / ${durationText(seconds)}`; };
@@ -138,7 +138,7 @@ export async function run(stage, step, app, ui) {
       if (timer.done()) stop();
     }, 200);
   }
-  const STOP_WATCHDOG_MS = 3000;
+  const STOP_WATCHDOG_MS = step.stopWatchdogMs ?? 3000; // шаг может задать меньше (тесты)
   function stop() {
     clearInterval(tickIv);
     const rec = recorder;

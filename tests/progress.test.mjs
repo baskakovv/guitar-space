@@ -31,7 +31,7 @@ test('прерванный урок продолжается и очищаетс
 });
 test('экспорт/импорт', () => { const s = completeLesson(emptyState(), 'K1', 3, '2026-12-14'); assert.deepEqual(parse(serialize(s)), s);
   assert.throws(() => parse('{"foo":1}'), /не файл прогресса/); });
-test('битое хранилище не роняет приложение', () => { const st = fakeStorage({ 'akkordiy:progress': '{oops' }); assert.deepEqual(load(st), emptyState()); assert.equal(st.getItem('akkordiy:progress:broken'), '{oops'); });
+test('битое хранилище не роняет приложение', () => { const st = fakeStorage({ 'akkordiy:progress': '{oops' }); assert.deepEqual(load(st), emptyState()); const k = JSON.parse(st.getItem('akkordiy:progress:broken-index'))[0]; assert.equal(st.getItem(`akkordiy:progress:broken-${k}`), '{oops'); });
 test('уровень', () => assert.deepEqual(akkordiyLevel(250), { level: 3, into: 50, need: 100 }));
 
 test('чистота: вход не мутируется', () => {
@@ -126,7 +126,16 @@ test('M11: вторая порча не стирает первую копию; 
   const keys = [...st.m.keys()].filter((k) => k.startsWith('akkordiy:progress:broken-') && !k.endsWith('index'));
   assert.equal(keys.length, 3);
   assert.deepEqual(keys.map((k) => st.m.get(k)).sort(), ['{bad3', '{bad4', '{bad5']);
-  assert.equal(st.m.get('akkordiy:progress:broken'), '{bad5');
+  assert.equal(JSON.parse(st.m.get('akkordiy:progress:broken-index')).length, 3);
+});
+test('M11: тот же испорченный файл при повторной загрузке не плодит копии; сбой удаления не теряет индекс', () => {
+  const st = richStorage();
+  st.m.set('akkordiy:progress', '{same');
+  load(st); load(st); load(st);
+  assert.equal(JSON.parse(st.m.get('akkordiy:progress:broken-index')).length, 1);
+  const bad = richStorage(); bad.removeItem = () => { throw new Error('boom'); };
+  for (let i = 1; i <= 5; i++) { bad.m.set('akkordiy:progress', `{b${i}`); load(bad); }
+  assert.equal(JSON.parse(bad.m.get('akkordiy:progress:broken-index')).length, 3, 'индекс записан до удалений');
 });
 test('M12: unlockAll открывает любой id, даже неизвестный', () => {
   const s = { ...emptyState(), settings: { ...emptyState().settings, unlockAll: true } };

@@ -26,6 +26,7 @@
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
 import { hotkeys } from './hotkeys.js';
+import { shortenMute } from '../steps/mic-util.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
@@ -306,8 +307,13 @@ async function run(lessonId, opts, app, hooks) {
     }
     const aborted = Boolean(signal?.aborted);
     c.cancel();
-    // недоигранные щипки шага (демо, образец) не должны звучать на следующем экране; при обычном «готово» хвост колокольчика не режем
-    try { const sy = app.audio?.synth; if (sy?.cancel) sy.cancel(ev === 'done' ? (app.audio.ctx?.currentTime ?? 0) + 0.4 : undefined); } catch { /* ignore */ }
+    // недоигранные щипки шага (демо, образец) не должны звучать на следующем экране. «Готово»: режем только то, что стартует позже чем через 0,4 с
+    // (хвосты уже звучащего дозвучат). Выход, «Назад», «Ещё раз»: жёсткая отмена и микрофон снова слышит через 0,4 с, а не через конец демо.
+    try {
+      const sy = app.audio?.synth, now = app.audio?.ctx?.currentTime;
+      if (ev === 'done') { if (sy?.cancel && Number.isFinite(now)) sy.cancel(now + 0.4); }
+      else { sy?.cancel?.(); shortenMute(app, 400); }
+    } catch { /* ignore */ }
     if (!aborted) { app.voice.stop(); akk.clear(); }
     stage.remove();
     if (ev === 'done' && scores[i] === undefined) scores[i] = null;

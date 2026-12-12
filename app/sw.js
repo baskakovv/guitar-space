@@ -1,7 +1,8 @@
 // Аккордий: офлайн. VERSION подставляет CI (build_precache.py --stamp-sw); локально остаётся '__VERSION__' (dev).
 const VERSION = '__VERSION__';
 importScripts('sw-lib.js');
-const { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall } = self.SWLIB;
+const { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall, sha16 } = self.SWLIB;
+const FETCH_TIMEOUT_MS = 30000; // зависший запрос — как сетевая ошибка: повторяем
 const SHA_KEY = 'precache-sha.json'; // внутри самого кэша: какой файл какого хэша там лежит
 const DEV = VERSION === '__VERSION__';
 
@@ -35,6 +36,7 @@ self.addEventListener('install', (event) => {
         oldCache = await caches.open(olds[olds.length - 1]);
         const r = await oldCache.match(scopeUrl(SHA_KEY));
         oldShas = r ? await r.json() : null;
+        if (!oldShas || typeof oldShas !== 'object' || Array.isArray(oldShas)) oldShas = null; // битая карта хэшей: качаем всё
       } catch { oldCache = null; oldShas = null; }
     }
     await caches.delete(name);
@@ -44,15 +46,30 @@ self.addEventListener('install', (event) => {
       const have = {};
       const rest = [...fetchList];
       for (const e of copy) {
-        const hit = await oldCache.match(scopeUrl(e.url));
-        if (hit) { await cache.put(scopeUrl(e.url), hit); have[e.url] = e.sha; } else rest.push(e);
+        // копию тоже сверяем с sha: повреждённый или подменённый файл в старом кэше не переезжает в новый
+        let ok = false;
+        try {
+          const hit = await oldCache.match(scopeUrl(e.url));
+          if (hit && (e.sha == null || (await sha16(await hit.clone().arrayBuffer())) === e.sha)) { await cache.put(scopeUrl(e.url), hit); have[e.url] = e.sha; ok = true; }
+        } catch { ok = false; }
+        if (!ok) rest.push(e);
       }
       // Всё или ничего: после повторов любая ошибка роняет установку и удаляет неполный кэш (прежний остаётся рабочим).
       await pool(rest, 5, async (e) => {
         await withRetry(async () => {
-          const res = await fetch(scopeUrl(e.url), { cache: 'reload' });
-          if (!res.ok) { const err = new Error(e.url + ': ' + res.status); err.permanent = res.status >= 400 && res.status < 500; throw err; }
-          await cache.put(scopeUrl(e.url), res);
+          const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined;
+          const res = await fetch(scopeUrl(e.url), signal ? { cache: 'reload', signal } : { cache: 'reload' });
+          if (!res.ok) {
+            const err = new Error(e.url + ': ' + res.status);
+            err.permanent = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429; // 408/429: сервер просит подождать
+            throw err;
+          }
+          if (res.redirected) throw new Error(e.url + ': редирект (captive-портал?)');
+          const type = (res.headers.get('Content-Type') || '').toLowerCase();
+          if (type.includes('text/html') && !/(\.html?|\/)$/.test(e.url)) throw new Error(e.url + ': пришёл HTML вместо файла'); // страница входа вместо картинки
+          const buf = await res.arrayBuffer();
+          if (e.sha != null && (await sha16(buf)) !== e.sha) throw new Error(e.url + ': sha не совпал (файл изменился во время установки?)');
+          await cache.put(scopeUrl(e.url), new Response(buf, { status: res.status, statusText: res.statusText, headers: res.headers }));
         });
         if (e.sha) have[e.url] = e.sha;
       });

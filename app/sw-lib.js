@@ -61,6 +61,12 @@
     }
   }
 
+  // Первые 16 hex-символов SHA-1 (как в build_precache.py): проверка, что в кэш лёг ровно тот файл, что в списке.
+  async function sha16(buf) {
+    const d = await root.crypto.subtle.digest('SHA-1', buf);
+    return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  }
+
   // Что копировать из прежнего кэша, а что качать: entries [{url, sha}] новый список, oldShas {url: sha} прежний. Без sha — качаем.
   function planInstall(entries, oldShas) {
     const copy = []; const fetchList = [];
@@ -68,5 +74,5 @@
     return { copy, fetchList };
   }
 
-  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall };
+  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall, sha16 };
 })(typeof self !== 'undefined' ? self : globalThis);

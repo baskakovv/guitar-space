@@ -221,3 +221,18 @@ test('prefetch: расшифровывает до 3 реплик из маниф
   assert.deepEqual(fetched.filter((u) => u.endsWith('.mp3')).length, 3);
   await v.prefetch([{ id: 'nope', text: 'нет в манифесте' }]); // не падает
 });
+
+test('say и prefetch одной реплики: файл качается один раз (общий запрос), в LRU попадает свежим', async () => {
+  const text = 'Один раз';
+  const { fetched, make } = install({ manifest: { a: await textHash(text) } });
+  const v = make();
+  await v.load();
+  fetched.length = 0;
+  const pre = v.prefetch([{ id: 'a', text }]);
+  const say = v.say({ id: 'a', text });
+  await pre;
+  await until(() => true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fetched.filter((u) => u.endsWith('a.mp3')).length, 1);
+  v.stop(); await say;
+});

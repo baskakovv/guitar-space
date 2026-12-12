@@ -44,13 +44,23 @@ export function createVoice({ base = 'audio/voice/', manifestUrl = 'audio/voice/
     return vs.find((v) => /^ru/i.test(v.lang)) || null;
   }
 
-  async function decode(c, url) {
-    if (cache.has(url)) {
+  const inflight = new Map(); // url → Promise: say и prefetch не качают один файл дважды
+  function decode(c, url) {
+    if (cache.has(url)) { // попадание обновляет давность (prefetch ближайших реплик «подогревает» их в LRU)
       const b = cache.get(url);
       cache.delete(url);
       cache.set(url, b);
-      return b;
+      return Promise.resolve(b);
     }
+    let p = inflight.get(url);
+    if (!p) {
+      p = fetchDecode(c, url).finally(() => inflight.delete(url));
+      inflight.set(url, p);
+    }
+    return p;
+  }
+
+  async function fetchDecode(c, url) {
     // таймаут на всю загрузку: зависший запрос не должен оставлять шаг с немым Аккордием
     const ac = typeof AbortController === 'function' ? new AbortController() : null;
     let timer;
