@@ -306,3 +306,17 @@ test('папин пропуск: неверный ответ не пропуск
     await p2;
   } finally { Math.random = realRandom; }
 });
+
+// ---------- тренировки: ui.info.training ----------
+test('inline-тренировка: ui.info.training берётся из opts.training, а шаг `_training` важнее; конец — finished и scores', async () => {
+  const app = seeded();
+  const seen = [];
+  const inl = { id: 'T-day', steps: [{ type: 'a', block: 'game', _training: 't02' }, { type: 'b', block: 'game' }] };
+  const res = await playLesson('T-day', { el: new FakeEl('div'), inline: inl, training: 't01', loadStep: () => ({ run: async (s, st, a, ui) => { seen.push(ui.info.training); return { score: 0.9 }; } }) }, app);
+  assert.deepEqual(seen, ['t02', 't01']);
+  assert.equal(res.finished, true);
+  assert.deepEqual(res.scores, [0.9, 0.9]);
+  const none = [];
+  await playLesson('S-x', { el: new FakeEl('div'), inline, loadStep: () => ({ run: async (s, st, a, ui) => { none.push(ui.info.training); return { score: 1 }; } }) }, app);
+  assert.deepEqual(none, [null]);
+});

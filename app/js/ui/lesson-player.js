@@ -32,6 +32,7 @@ import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
+import { afterTrainingRun } from './trainings-logic.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
@@ -129,7 +130,7 @@ async function run(lessonId, opts, app, hooks) {
     h('div', { class: 'lp-mid' }, strip, h('div', { class: 'lp-prog' }, prog)), againBtn, dadBtn);
   if (opts.inline) { // песня вне урока: «Назад» ведёт к списку песен, отдельной кнопки «Домой» нет
     homeBtn.hidden = true;
-    backBtn.textContent = '◀ Песни';
+    backBtn.textContent = opts.backLabel ?? '◀ Песни';
   }
   el.replaceChildren(top, stageBox, nextBtn, dadPanel);
 
@@ -225,7 +226,8 @@ async function run(lessonId, opts, app, hooks) {
       /** Привязать кнопки шага к клавишам: ui.hotkeys.bind({main, again, next, slower, faster, loop, wait, mode, metro}); снимается при конце/отмене шага. */
       hotkeys: { bind(actions) { const off = hotkeys.bind(actions); c.onCancel(off); return off; } },
       layout(mode) { if (alive()) setLayout(mode); },
-      info: { index: idx, count: n, from: fromStep, stars: () => starsFromScores(scores) },
+      // training — id тренировки (экран «Тренировки»): шаг `_training` важнее, чтобы «Тренировка дня» из трёх шла одним уроком
+      info: { index: idx, count: n, from: fromStep, stars: () => starsFromScores(scores), training: steps[idx]?._training ?? opts.training ?? null },
       showDadTip(text) { dadTip = text; dadBtn.hidden = false; },
       onCancel: (fn) => c.onCancel(fn),
       /** Отложенный вызов. Пока открыто объяснение («нажми — объясню»), сработавший вызов ждёт «Понятно» и выполняется после него. */
@@ -353,7 +355,8 @@ async function run(lessonId, opts, app, hooks) {
   }
   ctl = null;
   if (result) { stopNavWatch(); return result; }
-  if (opts.inline) { stopNavWatch(); return LEFT; } // вне урока: ни звёзд урока, ни наград, возвращаемся на экран песен
+  // вне урока: ни звёзд урока, ни наград, возвращаемся на экран песен; finished и scores — для тренировок (итог без песни)
+  if (opts.inline) { stopNavWatch(); return { ...LEFT, finished: true, scores: scores.slice() }; }
 
   // ---------- конец урока ----------
   const stars = starsFromScores(scores);
@@ -431,10 +434,16 @@ async function inlineScreen(el, params, app) {
   abort = new AbortController();
   const mine = abort;
   app.akkordiy.pose('guitar');
-  await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal }, app);
+  const toTrainings = params.back === 'trainings';
+  const ids = params.day ?? (params.training ? [params.training] : []);
+  const playsBefore = Object.fromEntries(ids.map((id) => [id, app.progress.get().trainings?.[id]?.plays ?? 0]));
+  const res = await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal, backLabel: toTrainings ? '◀ Тренировки' : undefined }, app);
   if (mine.signal.aborted) return;
   abort = null;
-  return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
+  if (!toTrainings) return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
+  // тренировки: дошли до конца — записываем то, что не записал шаг-песня, и возвращаемся к карточкам
+  const out = afterTrainingRun(app, params, res, playsBefore);
+  return showScreen('trainings', out);
 }
 
 export function registerLesson() {

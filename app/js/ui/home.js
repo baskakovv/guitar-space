@@ -1,7 +1,9 @@
 // Стартовый экран и «кабина» (home).
 import { h, registerScreen, showScreen } from './screens.js';
 import { unlockAudio } from '../audio/context.js';
-import { akkordiyLevel, nextLesson } from '../store/progress.js';
+import { akkordiyLevel, nextLesson, daysWithGuitar, TRAINING_CAPS } from '../store/progress.js';
+import { dayBadge, shelfCaps } from './trainings-logic.js';
+import { startDay } from './trainings.js';
 import { installPersistOnGesture } from '../store/persist.js';
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -33,8 +35,7 @@ function startScreen(el, params, app) {
 
 function shelf(app, st) {
   const earned = new Set(st.rewards);
-  const caps = app.content.planets.planets.map((p) => p.reward).filter(Boolean);
-  for (const id of st.rewards) if (!caps.some((c) => c.id === id)) caps.push({ id, label: id });
+  const caps = shelfCaps(app.content.planets.planets.map((p) => p.reward).filter(Boolean), st.rewards, TRAINING_CAPS); // кепки за звёзды тренировок: подпись из TRAINING_CAPS
   return h('div', { class: 'panel shelf' },
     h('div', { class: 'panel-title' }, 'Мои кепки'),
     h('div', { class: 'shelf-row' }, caps.map((c) => {
@@ -81,12 +82,14 @@ function homeScreen(el, params, app) {
         h('div', { class: 'bar', title: `${lv.into} из ${lv.need}` }, h('div', { class: 'bar-fill', style: { width: `${lv.into}%` } })),
         h('div', { class: 'plate-sub' }, `${lv.into} / ${lv.need} ✨`)),
       h('div', { class: 'panel plate' },
-        h('div', { class: 'plate-title' }, `⭐ × ${st.days.length}`),
-        h('div', { class: 'plate-sub' }, 'дней в полёте')),
+        h('div', { class: 'plate-title day-badge' }, dayBadge(daysWithGuitar(st)))),
       h('button', { class: 'btn btn-ghost dad-btn', 'aria-label': 'Папа', onclick: () => showScreen('dad') }, '👨 Папа')),
     h('div', { class: 'home-main' },
       h('div', { class: 'home-buttons' },
         ...buttons,
+        h('div', { class: 'row3 row-train' },
+          h('button', { class: 'btn btn-gold', onclick: () => showScreen('trainings') }, h('span', { class: 'ico' }, '🎯'), 'Тренировки'),
+          h('button', { class: 'btn btn-gold', onclick: () => startDay(app) }, h('span', { class: 'ico' }, '⭐'), 'Тренировка дня')),
         h('div', { class: 'row3' },
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('map') }, h('span', { class: 'ico' }, '🗺'), 'Карта'),
           h('button', { class: 'btn btn-teal', onclick: () => showScreen('songs') }, h('span', { class: 'ico' }, '🎵'), 'Мои песни'),

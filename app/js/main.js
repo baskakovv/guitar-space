@@ -19,6 +19,8 @@ import { registerTuner } from './ui/tuner.js';
 import { registerGramota } from './ui/gramota.js';
 import { registerAlbum } from './ui/album.js';
 import { registerSongs } from './ui/songs.js';
+import { registerTrainings } from './ui/trainings.js';
+import { validateTrainings } from './core/lesson.js';
 import { registerSoundcheck } from './ui/soundcheck.js';
 import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
@@ -67,6 +69,12 @@ async function boot() {
   applyVolume();
 
   const [planets, common, terms] = await Promise.all([getJson('content/planets.json'), getJson('content/common.json'), getJson('content/terms.json').catch(() => [])]);
+  // тренировки: нет файла или он сломан — пустой список, экран покажет дружелюбную заглушку
+  const trainings = await getJson('content/trainings.json').then((d) => {
+    const errs = validateTrainings(d);
+    if (errs.length) { console.warn('trainings.json отклонён', errs); return { trainings: [] }; }
+    return d;
+  }).catch(() => ({ trainings: [] }));
   const cache = new Map();
   const cached = (key, make) => {
     if (!cache.has(key)) cache.set(key, make().catch((e) => { cache.delete(key); throw e; }));
@@ -80,6 +88,7 @@ async function boot() {
       planets,
       common,
       terms,
+      trainings,
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
@@ -108,6 +117,7 @@ async function boot() {
   registerGramota();
   registerAlbum();
   registerSongs();
+  registerTrainings();
   registerSoundcheck();
   globalThis.app = app; // для отладки и проверок в консоли
   installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)
