@@ -50,14 +50,14 @@ function layout(song, level, opts = {}) {
   const form = formOf(song, level);
   const [from, to] = opts.bars ?? [0, form.length - 1];
   const placed = [];
-  let cursor = countInBeats, total = countInBeats;
+  let cursor = countInBeats, total = countInBeats; // total = конец последнего такта; затакт лежит внутри счёта
   for (let fi = from; fi <= to && fi < form.length; fi++) {
     const bar = form[fi];
     const len = barBeats(song.bars[level][bar]);
     const pickup = !!song.pickup && bar === 0;
     if (pickup) { placed.push({ bar, formIdx: fi, start: countInBeats - len, len, pickup }); }
     else { placed.push({ bar, formIdx: fi, start: cursor, len, pickup }); cursor += len; }
-    total += len;
+    total = Math.max(total, pickup ? countInBeats : cursor);
   }
   return { placed, countInBeats, beatsPerBar, totalBeats: total };
 }

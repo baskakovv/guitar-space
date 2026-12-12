@@ -34,7 +34,17 @@ test('затакт и счёт', () => {
 });
 test('длина формы Ёлочки', () => {
   const t = timeline(el, 'green');
-  assert.equal(t.totalBeats, 2 + 0.5 + 2 * 12);
+  assert.equal(t.totalBeats, 2 + 12 * 2);
+  const last = t.events.at(-1);
+  assert.equal(t.totalBeats, last.beat + 2); // конец 2: та + пауза
+  const clicks = orchestra(el, 'green').filter(e => e.voice === 'click');
+  assert.equal(clicks.at(-1).beat, 25);
+});
+test('bars [0,2]: totalBeats = конец последнего события', () => {
+  const t = timeline(el, 'green', { bars: [0, 2] });
+  assert.equal(t.totalBeats, 2 + 4);
+  const last = t.events.at(-1);
+  assert.equal(t.totalBeats, last.beat + last.durBeats);
 });
 test('диапазон тактов и countInBars', () => {
   const t = timeline(el, 'green', { countInBars: 2, bars: [1, 2] });
