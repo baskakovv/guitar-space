@@ -11,7 +11,7 @@
 .fb-pill-text { font-size: 38px; font-weight: 800; }
 .fb-finger-letter { font-size: 44px; font-weight: 900; }
 .fb-rock { font-size: 50px; }
-.fb-emoji-c { font-size: 34px; }
+.fb-emoji-c { font-size: 37px; }
 .fb-rest.active .fb-rest-ring { animation: fb-rest-pulse .8s ease-in-out infinite; }
 .fb-rest.active .fb-rock { animation: fb-rock-pulse .8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .fb-mark-text { font-size: 38px; font-weight: 900; }
@@ -88,7 +88,7 @@
 .ex-chip.on { opacity: 1; transform: scale(1.16); }
 .ex-chip.on .ex-chip-glow { animation: ex-glow 1.2s ease-in-out infinite; }
 .ex-chip.done { opacity: .45; }
-.ex-chip.done::after { content: "✓"; position: absolute; right: -6px; top: -8px; width: 28px; height: 28px; border-radius: 50%; background: #3ddc84; color: #08331b; font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.ex-chip.done::after { content: "✓"; position: absolute; right: -8px; top: -10px; width: 32px; height: 32px; border-radius: 50%; background: #3ddc84; color: #08331b; font-size: 24px; line-height: 32px; text-align: center; font-weight: 900; display: flex; align-items: center; justify-content: center; }
 .ex-chip.next { opacity: 1; border-style: dashed; border-color: #fff; }
 .ex-chip.hit { animation: ex-hit .6s ease-out; }
 .ex-chip.wrong { animation: ex-wrong .6s ease-in-out; }
@@ -134,7 +134,7 @@
 .ex-compact .ex-order { min-height: 0; padding: 8px 18px; border-radius: 22px; }
 .ex-compact .ex-chip { width: 48px; height: 48px; border-width: 3px; }
 .ex-compact .ex-chip-n { font-size: 30px; }
-.ex-compact .ex-chip.done::after { width: 22px; height: 22px; font-size: 16px; right: -8px; top: -9px; }
+.ex-compact .ex-chip.done::after { width: 30px; height: 30px; font-size: 23px; line-height: 30px; right: -9px; top: -11px; }
 .ex-compact .ex-arrow { font-size: 28px; margin: 0 2px; }
 .ex-compact .ex-round { font-size: 24px; margin-left: 10px; }
 .ex-compact .ex-counter { flex-basis: 230px; padding: 4px 14px 8px; gap: 2px; border-radius: 22px; }

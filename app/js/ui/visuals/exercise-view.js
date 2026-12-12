@@ -10,7 +10,7 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const DEFAULT_STEPS = {
-  p: [{ icon: '🐸', text: 'Большой палец на струну', short: 'Палец на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }],
+  p: [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }],
   fingers: [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }],
 };
 
@@ -212,14 +212,39 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     if (expecting != null) expect(expecting); else highlight(null);
   }
 
+  // страховка: если панель выше контейнера, уменьшаем её целиком (transform), ничего не обрезая молча
+  const boxOf = () => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) if (getComputedStyle(a).overflowY !== 'visible') return a; return el; };
+  const fit = () => {
+    if (destroyed) return;
+    const box = boxOf();
+    const cs = getComputedStyle(box);
+    root.style.transform = ''; root.style.marginBottom = '';
+    const avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (root.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(cs.paddingTop) - parseFloat(cs.borderTopWidth || 0) + box.scrollTop);
+    const natural = root.offsetHeight;
+    if (box.clientHeight > 0 && natural > avail && avail > 0) {
+      const k = avail / natural;
+      root.style.transformOrigin = 'top center';
+      root.style.transform = `scale(${k.toFixed(4)})`;
+      root.style.marginBottom = `${(natural * (k - 1)).toFixed(1)}px`;
+      root.dataset.fit = k.toFixed(3);
+    } else delete root.dataset.fit;
+  };
+  let ro = null;
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(() => fit());
+    ro.observe(boxOf());
+  }
+  requestAnimationFrame(fit);
+
   setProgress(0);
   setMode(null);
   return {
-    setProgress, expect, feedback, demo, setInstruction,
+    setProgress, expect, feedback, demo, setInstruction, fit,
     together(on) { together = !!on; if (expecting != null) { setMode(together ? 'together' : 'you'); stopLoop(); if (!together) loopTimer = setInterval(() => play(expecting), 3400); } },
     destroy() {
       destroyed = true; demoToken++; stopLoop(); cancelAnimationFrame(laneRaf);
       for (const t of timers) clearTimeout(t); timers.clear();
+      ro?.disconnect();
       tech.destroy(); fb.destroy(); lane.destroy(); root.remove();
     },
   };

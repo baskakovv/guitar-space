@@ -86,7 +86,7 @@ const EX = {
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
 };
-const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Палец на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }]];
+const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👉', text: 'Толкни к кочке', short: 'Толкни к кочке' }, { icon: '🪨', text: 'Сядь на кочку', short: 'Сядь на кочку' }]];
 const CARD_I = ['Пальчики-пилоты', [{ icon: '😴', text: 'Пальчик спит на своей струне', short: 'Пальчик спит' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '↩️', text: 'Вернись в кроватку', short: 'Вернись домой' }]];
 const ctrls = [];
 
@@ -125,6 +125,8 @@ function mountExercise(host, btnHost, pickHost, key, opts = {}) {
 }
 mountExercise($('ex-host'), $('ex-btns'), $('ex-pick'), 'R2');
 mountExercise($('fr1-host'), $('fr1-btns'), $('fr1-pick'), 'R2', { compact: true });
+mountExercise($('fr3-host'), $('fr3-btns'), $('fr3-pick'), 'R2', { compact: true });
+mountExercise($('fr4-host'), $('fr4-btns'), $('fr4-pick'), 'R2', { compact: true, labels: 'animals' });
 mountExercise($('fr2-host'), $('fr2-btns'), $('fr2-pick'), 'R3', { compact: false });
 document.addEventListener('keydown', e => {
   const n = Number(e.key);
@@ -132,7 +134,7 @@ document.addEventListener('keydown', e => {
   ctrls[0].key(n);
 });
 // в рамках 1–6 тоже работают: ловим по фокусу на рамке
-for (const [id, i] of [['fr1', 1], ['fr2', 2]]) {
+for (const [id, i] of [['fr1', 1], ['fr3', 2], ['fr4', 3], ['fr2', 4]]) {
   const f = $(id); f.tabIndex = 0;
   f.addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 6) { ctrls[i].key(n); e.stopPropagation(); e.preventDefault(); } });
 }
