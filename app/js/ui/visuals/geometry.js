@@ -75,3 +75,9 @@ export function demoSequence(targets, rounds) {
   for (let r = 0; r < R; r++) targets.forEach((st, i) => seq.push([st, i]));
   return seq;
 }
+
+/** Масштаб, с которым содержимое contentW×contentH помещается в хост hostW×hostH (не больше 1; нулевой хост — без изменений). */
+export function fitScale(contentW, contentH, hostW, hostH) {
+  if (!(hostW > 0) || !(hostH > 0) || !(contentW > 0) || !(contentH > 0)) return 1;
+  return Math.min(1, hostH / contentH, hostW / contentW);
+}

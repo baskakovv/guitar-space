@@ -119,3 +119,13 @@ test('demoSequence: целые круги, минимум 4 ноты', async () 
   assert.deepEqual(demoSequence([1, 2, 3], undefined).map(x => x[0]), [1, 2, 3, 1, 2, 3]);
   assert.equal(demoSequence([6, 5], 3).length, 6);
 });
+
+test('fitScale: помещается → 1, высокий, широкий, нулевой хост', async () => {
+  const { fitScale } = await import('../app/js/ui/visuals/geometry.js');
+  assert.equal(fitScale(900, 400, 1000, 500), 1);
+  assert.equal(fitScale(900, 600, 1000, 450), 0.75);
+  assert.equal(fitScale(1200, 400, 900, 500), 0.75);
+  assert.equal(fitScale(1200, 800, 600, 400), 0.5);
+  assert.equal(fitScale(900, 600, 0, 0), 1);
+  assert.equal(fitScale(900, 600, 1000, 0), 1);
+});

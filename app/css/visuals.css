@@ -147,6 +147,7 @@
 .ex-compact .ex-card { padding: 8px 10px; border-radius: 20px; }
 .ex-compact .ex-steps { gap: 6px; }
 .ex-compact .ex-step { padding: 4px 8px 4px 6px; }
-.ex-compact .ex-step-text { font-size: 24px; white-space: nowrap; }
+.ex-compact .ex-step-text { font-size: 23px; white-space: nowrap; }
+.ex-compact .ex-main { grid-template-columns: minmax(0, 1fr) 356px; }
 .ex-compact .ex-fb { border-radius: 22px; padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .fb-string.is-target .glow, .fb-finger-halo, .lane-note.next .ring, .ex-chip.on .ex-chip-glow, .tech-rest, .tech-z { animation: none; } .fb-string.is-target .glow { opacity: .8; } }

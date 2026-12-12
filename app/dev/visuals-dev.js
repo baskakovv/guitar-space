@@ -125,6 +125,7 @@ function mountExercise(host, btnHost, pickHost, key, opts = {}) {
 }
 mountExercise($('ex-host'), $('ex-btns'), $('ex-pick'), 'R2');
 mountExercise($('fr1-host'), $('fr1-btns'), $('fr1-pick'), 'R2', { compact: true });
+mountExercise($('fr5-stage'), $('fr5-btns'), $('fr5-pick'), 'R2', { compact: true });
 mountExercise($('fr3-host'), $('fr3-btns'), $('fr3-pick'), 'R2', { compact: true });
 mountExercise($('fr4-host'), $('fr4-btns'), $('fr4-pick'), 'R2', { compact: true, labels: 'animals' });
 mountExercise($('fr2-host'), $('fr2-btns'), $('fr2-pick'), 'R3', { compact: false });
@@ -134,7 +135,7 @@ document.addEventListener('keydown', e => {
   ctrls[0].key(n);
 });
 // в рамках 1–6 тоже работают: ловим по фокусу на рамке
-for (const [id, i] of [['fr1', 1], ['fr3', 2], ['fr4', 3], ['fr2', 4]]) {
+for (const [id, i] of [['fr1', 1], ['fr5-stage', 2], ['fr3', 3], ['fr4', 4], ['fr2', 5]]) {
   const f = $(id); f.tabIndex = 0;
   f.addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 6) { ctrls[i].key(n); e.stopPropagation(); e.preventDefault(); } });
 }

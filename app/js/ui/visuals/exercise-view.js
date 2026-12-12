@@ -1,6 +1,6 @@
 // Пульт упражнения: порядок струн, счётчик-«топливо», карточка «Что делать», гриф, дорожка, анимация приёма.
 import { OPEN_STRINGS, stringColor } from '../../core/notes.js';
-import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents, demoSequence } from './geometry.js';
+import { ANIMALS, RIGHT_FINGERS, fingerForString, sequenceToEvents, demoSequence, fitScale } from './geometry.js';
 import { renderFretboard } from './fretboard.js';
 import { createLane } from './lane.js';
 import { createTechnique } from './technique.js';
@@ -212,17 +212,19 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     if (expecting != null) expect(expecting); else highlight(null);
   }
 
-  // страховка: если панель выше контейнера, уменьшаем её целиком (transform), ничего не обрезая молча
-  const boxOf = () => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) if (getComputedStyle(a).overflowY !== 'visible') return a; return el; };
+  // страховка: если панель больше хоста (el), уменьшаем её целиком от верхнего края; ничего не обрезается молча
+  let lastK = 1;
   const fit = () => {
     if (destroyed) return;
-    const box = boxOf();
-    const cs = getComputedStyle(box);
     root.style.transform = ''; root.style.marginBottom = '';
-    const avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (root.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(cs.paddingTop) - parseFloat(cs.borderTopWidth || 0) + box.scrollTop);
+    const cs = getComputedStyle(el);
+    const hw = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const hh = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const natural = root.offsetHeight;
-    if (box.clientHeight > 0 && natural > avail && avail > 0) {
-      const k = avail / natural;
+    let k = fitScale(root.scrollWidth, natural, hw, hh);
+    if (Math.abs(k - lastK) < 0.01) k = lastK;
+    lastK = k;
+    if (k < 1) {
       root.style.transformOrigin = 'top center';
       root.style.transform = `scale(${k.toFixed(4)})`;
       root.style.marginBottom = `${(natural * (k - 1)).toFixed(1)}px`;
@@ -232,7 +234,7 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   let ro = null;
   if (typeof ResizeObserver === 'function') {
     ro = new ResizeObserver(() => fit());
-    ro.observe(boxOf());
+    ro.observe(el); ro.observe(root);
   }
   requestAnimationFrame(fit);
 

@@ -17,6 +17,9 @@
   .v-row input[type=range] { flex: 1; min-width: 240px; height: 40px; }
   .v-note { font-size: 22px; color: #cfe0ff; }
   .v-frame { box-sizing: border-box; padding: 8px 10px; overflow: hidden; outline: 3px dashed #ff9f1c; background: rgba(5, 8, 30, .45); margin: 8px 0; }
+  .v-outer { box-sizing: border-box; outline: 3px dashed #7ef0d9; background: rgba(5, 8, 30, .55); margin: 8px 0; }
+  .v-stage { display: flex; align-items: flex-start; overflow: hidden; background: rgba(40, 20, 80, .35); }
+  .v-chrome { height: 90px; display: flex; align-items: center; justify-content: center; color: #9fe8ff; font-size: 24px; }
   #nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
   #nav a { color: #08112e; background: #ffd60a; border-radius: 24px; padding: 10px 20px; font-weight: 800; text-decoration: none; font-size: 22px; }
 </style>
@@ -45,6 +48,9 @@
   <div class="v-note">Рамка ровно 1024×510:</div>
   <div class="v-frame" id="fr1" style="width:1024px;height:510px"><div id="fr1-host" style="height:100%"></div></div>
   <div class="v-row" id="fr1-pick"></div><div class="v-row" id="fr1-btns"></div>
+  <div class="v-note">Как в плеере: внешний ящик 1024×600, внутри сцена 1024×510 (flex, overflow hidden):</div>
+  <div class="v-outer" style="width:1024px;height:600px"><div class="v-stage" id="fr5-stage" style="width:1024px;height:510px"></div><div class="v-chrome">Аккордий / кнопки плеера</div></div>
+  <div class="v-row" id="fr5-pick"></div><div class="v-row" id="fr5-btns"></div>
   <div class="v-note">Подпись «звери» (labels:'animals'), 1024×510:</div>
   <div class="v-frame" id="fr4" style="width:1024px;height:510px"><div id="fr4-host" style="height:100%"></div></div>
   <div class="v-row" id="fr4-pick"></div><div class="v-row" id="fr4-btns"></div>
