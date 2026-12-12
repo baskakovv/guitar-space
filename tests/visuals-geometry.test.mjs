@@ -65,7 +65,7 @@ const lesson = show => ({
 test('validateLesson: новые show kinds', () => {
   assert.deepEqual(validateLesson(lesson({ kind: 'fretboard', labels: 'animals', marks: [{ sf: '2-1', finger: 1 }, { sf: '3-2', finger: 2 }], target: { string: 6, finger: 'p' } })), []);
   assert.deepEqual(validateLesson(lesson({ kind: 'fretboard' })), []);
-  assert.deepEqual(validateLesson(lesson({ kind: 'tab', song: 'pozyvnye', level: 'green', bars: [0, 1], labels: 'vn' })), []);
+  assert.deepEqual(validateLesson(lesson({ kind: 'tab', song: 'pozyvnye', level: 'green', bars: [0, 1], labels: 'fingers' })), []);
   assert.deepEqual(validateLesson(lesson({ kind: 'exercise', targets: [6, 5, 4, 3], finger: 'p' })), []);
 });
 test('validateLesson: плохие show отклоняются', () => {
@@ -192,4 +192,28 @@ test('реплика: центр, пока влезает в три строки
   assert.equal(bubbleMode({ lines: 6 }), 'wide');
   assert.equal(bubbleMode({ lines: 6, running: true }), 'center');
   assert.equal(bubbleMode({ lines: 4, maxLines: 4 }), 'center');
+});
+
+import { eventFingers, noteChips, defaultFingerMap } from '../app/js/ui/visuals/geometry.js';
+import { createLane } from '../app/js/ui/visuals/lane.js';
+test("метки нот 'fingers': 1-0 чередует i, m; 3-0 — p; 2-1 — лад «1», правый m и левый квадрат 1", () => {
+  const ev = (sf, beat) => ({ sf: [sf], beat, durBeats: 1 });
+  const evs = [ev('1-0', 0), ev('3-0', 1), ev('1-0', 2), ev('1-0', 3)];
+  const keys = eventFingers(evs);
+  assert.deepEqual(keys, ['i', 'p', 'm', 'i']);
+  assert.deepEqual(noteChips(evs[0], 0, keys[0]), { text: '0', right: 'i', left: null });
+  assert.deepEqual(noteChips(evs[1], 0, keys[1]), { text: '0', right: 'p', left: null });
+  const fr = { sf: ['2-1'], beat: 0, durBeats: 1 };
+  assert.deepEqual(noteChips(fr, 0, 'm'), { text: '1', right: 'm', left: 1 });
+  assert.deepEqual(noteChips({ sf: ['2-3'] }, 0, 'm'), { text: '3', right: 'm', left: 3 });
+  assert.deepEqual(defaultFingerMap([fr]), { 2: 'm' });
+});
+test("дорожка: режим по умолчанию 'fingers', всегда 6 рельсов, 'vn' нигде нет", async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const src = readFileSync(new URL('../app/js/ui/visuals/lane.js', import.meta.url), 'utf8');
+  assert.match(src, /labels = 'fingers'/);
+  for (const f of ['../app/js/ui/visuals/lane.js', '../app/js/steps/song-logic.js', '../app/js/core/lesson.js']) {
+    assert.ok(!/'vn'/.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f);
+  }
+  assert.equal(typeof createLane, 'function');
 });

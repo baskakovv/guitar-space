@@ -87,15 +87,10 @@ export function defaultFinger(events) {
   if (strs.every(s => s === 1 || s === 3)) return { 3: 'p', 1: 'im' };
   return Object.fromEntries(strs.map(s => [s, fingerForString(s)]));
 }
+/** Подписи кружков дорожки у песен: номер лада с пальцами (стандарт табулатуры + подсказки поверх). */
+export const SONG_LABELS = 'fingers';
 /** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */
 export function songFingers(events, spec) { return fingerFor(spec, events.map(stringOf), 1); }
-/** Подписи кружков дорожки. */
-export function laneLabels(events) {
-  const sfs = events.flatMap(e => e.sf).map(parseSF);
-  if (sfs.some(x => x.fret > 0)) return 'notes';
-  return sfs.every(x => x.string === 1 || x.string === 3) ? 'vn' : 'string';
-}
-
 // ---------- расписание звуков ----------
 const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1 };
 /**

@@ -8,7 +8,7 @@ import { midiToFreq } from '../app/js/core/notes.js';
 import { emptyState, parse, recordSong } from '../app/js/store/progress.js';
 import {
   classifyTiming, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice, bestRecord,
-  songFingers, defaultFinger, laneLabels, scheduleItems, matchOnset,
+  songFingers, defaultFinger, SONG_LABELS, scheduleItems, matchOnset,
   dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from '../app/js/steps/song-logic.js';
 
@@ -137,11 +137,7 @@ test('пальцы: песня на басах — по струне (R3), ша�
   assert.equal(typeof f, 'object');
   assert.ok(Object.values(f).every(v => ['p', 'i', 'm', 'a'].includes(v)));
 });
-test('подписи дорожки: только открытые 1 и 3 → «в/н», ноты с ладом → сольфеджио, басы → номера струн', () => {
-  assert.equal(laneLabels(timeline(eloc, 'green').events), 'vn');
-  assert.equal(laneLabels(timeline(eloc, 'yellow').events), 'notes');
-  assert.equal(laneLabels(timeline(song('pozyvnye'), 'green').events), 'string');
-});
+
 
 // ---------- звук: оркестр не в регистре ребёнка, удвоение звонкое и выше ----------
 test('оркестр никогда не звучит в регистре ребёнка ±1 (все песни и уровни)', () => {

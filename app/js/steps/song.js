@@ -15,7 +15,7 @@ import { recordSong } from '../store/progress.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
-  songFingers, defaultFinger, laneLabels, scheduleItems, formLength,
+  songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether,
 } from './song-logic.js';
 
@@ -39,8 +39,7 @@ export async function run(stage, step, app, ui) {
   const full = timeline(song, level, { bars: step.bars });
   const fingerSpec = step.finger ?? defaultFinger(full.events);
   const used = [...new Set(songFingers(full.events, fingerSpec))];
-  const labels = laneLabels(full.events);
-  const rows = [...new Set(full.events.flatMap((e) => e.sf.map((sf) => parseSF(sf).string)))].sort((a, b) => a - b);
+  const labels = SONG_LABELS;
   const canJudge = () => micOk(app) && !listenOnly;
   let together = !listenOnly && defaultTogether({ record: app.progress.get().songs?.[song.id]?.[level], double: step.double });
 
@@ -134,7 +133,7 @@ export async function run(stage, step, app, ui) {
   let lane = null, cur = null; // cur — текущий прогон {kind, ...}
   function mountLane(tl, count, bars) {
     lane?.destroy();
-    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, totalBeats: tl.totalBeats, rows, tags: true, count, firstBarNo: firstBarNo(song, bars) });
+    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, firstBarNo: firstBarNo(song, bars) });
     return lane;
   }
   let lastFinger;

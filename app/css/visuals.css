@@ -181,3 +181,10 @@
 .ex-mode-t { margin-left: 8px; }
 .ex-compact { gap: 5px; }
 @media (prefers-reduced-motion: reduce) { .fl-chip.play { animation: none; } }
+
+/* дорожка 'fingers': подсказки пальцев на нотах (правая — над кружком, левая — слева); текущая нота — крупнее, прошедшие тускнеют вместе с нотой */
+.lane-note .chips { transition: opacity .25s; pointer-events: none; }
+.lane-note .chip { transform-box: fill-box; transform-origin: center; transition: transform .18s ease-out; }
+.lane-note.now .chip-r, .lane-note.now .chip-l { transform: scale(1.3); }
+.lane-note.now .chip .finger-badge circle, .lane-note.now .chip .finger-badge rect { stroke-width: 4.5; filter: drop-shadow(0 0 5px #fff); }
+.lane-note[data-state="hit"] .chips { opacity: .9; }

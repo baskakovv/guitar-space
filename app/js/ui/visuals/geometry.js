@@ -106,3 +106,22 @@ export function fitScale(contentW, contentH, hostW, hostH) {
 
 /** Центр метки шириной w, зажатый в видимую часть дорожки [clipX + w/2, vbW − w/2]. */
 export function clampTagX(x, w, clipX, vbW) { return Math.min(vbW - w / 2, Math.max(clipX + w / 2, x)); }
+
+// ---------- пальцы на нотах дорожки ----------
+const evString = (e) => parseInt(String(e.sf[0]).split('-')[0], 10);
+const evFret = (sf) => parseInt(String(sf).split('-')[1], 10) || 0;
+/** Карта пальцев правой руки по струнам. Только открытые 1 и 3 → {3:'p', 1:'im'}; иначе по струне, как в R3. */
+export function defaultFingerMap(events) {
+  const strs = [...new Set(events.map(evString))];
+  if (strs.every(x => x === 1 || x === 3) && events.every(e => e.sf.every(sf => evFret(sf) === 0))) return { 3: 'p', 1: 'im' };
+  return Object.fromEntries(strs.map(x => [x, fingerForString(x)]));
+}
+/** Палец правой руки на каждой ноте (im чередуется непрерывно по всем нотам струны). */
+export function eventFingers(events, spec = defaultFingerMap(events)) { return fingerFor(spec, events.map(evString), 1); }
+/** Палец левой руки для лада в первой позиции: лад 1 → 1, 2 → 2, 3 → 3, 4 → 4; открытая струна — без пальца (null). */
+export function leftFingerFor(fret, override = null) { return override ?? (fret > 0 ? Math.min(4, fret) : null); }
+/** Что рисуется на ноте дорожки в режиме 'fingers': номер лада внутри кружка, правый палец сверху, левый слева (только с ладом). */
+export function noteChips(e, k, rightKey) {
+  const fret = evFret(e.sf[k]);
+  return { text: String(fret), right: k === 0 ? rightKey : null, left: leftFingerFor(fret, e.leftFinger ?? null) };
+}

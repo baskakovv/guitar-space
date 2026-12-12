@@ -1,33 +1,39 @@
 // Табулатура-дорожка: рельсы-струны, ноты плывут справа налево к линии «сейчас».
 import { midiToName, parseSF, sfToMidi, stringColor } from '../../core/notes.js';
-import { stringY, stringWidth, rhythmSyllable, ANIMALS, clampTagX } from './geometry.js';
+import { stringY, stringWidth, rhythmSyllable, ANIMALS, clampTagX, eventFingers, noteChips } from './geometry.js';
 import { s, inkOn } from './svg.js';
+import { fingerBadge } from './finger-badge.js';
 
 let uid = 0;
 
 /**
- * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fret'|'vn'|'notes'|'animals'|'string',
+ * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fingers'|'fret'|'notes'|'animals'|'string', finger?,
  *                 totalBeats?, fit?, compact?, rows?, tags?, count?, firstBarNo?})
  *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), tag(idx, 'early'|'ok'|'late'|null), destroy()}
  * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
- * rows — какие струны рисовать (по возрастанию), по умолчанию все 6.
+ * rows — какие струны рисовать (по возрастанию), по умолчанию все 6 (неиспользуемые тоньше и тусклее).
+ * 'fingers' — как настоящая табулатура: номер лада в кружке, плюс подсказки: правый палец p/i/m/a над нотой, левый 1–4 слева (только с ладом); finger — карта пальцев.
  * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, firstBarNo = 1 }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, firstBarNo = 1 }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
-  const R = compact ? 17 : 21;
-  const rowGap = compact ? 32 : 52;
-  const TOP = (compact ? 28 : 40) + (tags ? 100 : 0);
+  const chipsOn = labels === 'fingers' && !compact;
+  const six = rowList.length >= 6;
+  const R = compact ? 17 : six ? 19 : 21;
+  const rowGap = compact ? 32 : six ? 36 : 52;
+  const TOP = (compact ? 28 : 40) + (tags ? (chipsOn ? 60 : 100) : 0) + (chipsOn ? 24 : 0);
   const BOT = TOP + (rowList.length - 1) * rowGap;
-  const SYL_Y = BOT + (compact ? 50 : 66);
+  const SYL_Y = BOT + (compact ? 50 : six ? 52 : 66);
   const VB_H = syllables ? SYL_Y + 16 : BOT + (compact ? 26 : 40);
   const railY = n => TOP + Math.max(0, rowList.indexOf(n)) * rowGap;
   const sfMidi = (e, k) => e.midis?.[k] ?? sfToMidi(e.sf[k]);
 
   const evs = [...events].sort((a, b) => a.beat - b.beat);
+  const used = new Set(evs.flatMap(e => e.sf.map(sf => parseSF(sf).string)));
+  const rightKeys = chipsOn ? eventFingers(evs, finger) : [];
   const end = totalBeats ?? Math.max(0, ...evs.map(e => e.beat + e.durBeats));
   const startBeat = fit ? Math.max(0, Math.floor((evs[0]?.beat ?? 0) / beatsPerBar) * beatsPerBar) : 0;
   const ppb = fit ? Math.min(150, (VB_W - CLIP_X - 70) / Math.max(1, end - startBeat)) : (VB_W - NOW_X - 30) / (compact ? 6 : 2 * beatsPerBar);
@@ -45,8 +51,8 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   for (const n of rowList) {
     const col = stringColor(n), w = stringWidth(n);
     rails.append(
-      s('line', { x1: 8, x2: VB_W - 6, y1: railY(n), y2: railY(n), stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', opacity: .62 }),
-      s('line', { x1: 8, x2: VB_W - 6, y1: railY(n) - w * .22, y2: railY(n) - w * .22, stroke: '#fff', 'stroke-opacity': .22, 'stroke-width': Math.max(.8, w * .2) }));
+      s('line', { class: used.has(n) ? 'rail' : 'rail unused', x1: 8, x2: VB_W - 6, y1: railY(n), y2: railY(n), stroke: col, 'stroke-width': used.has(n) ? w : Math.max(1.5, w * .55), 'stroke-linecap': 'round', opacity: used.has(n) ? .62 : .3 }),
+      used.has(n) ? s('line', { x1: 8, x2: VB_W - 6, y1: railY(n) - w * .22, y2: railY(n) - w * .22, stroke: '#fff', 'stroke-opacity': .22, 'stroke-width': Math.max(.8, w * .2) }) : null);
   }
   svg.append(rails);
 
@@ -75,7 +81,6 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   const label = (sf, midi) => {
     const { string, fret } = parseSF(sf);
     switch (labels) {
-      case 'vn': return string === 1 ? 'в' : string === 3 ? 'н' : String(fret);
       case 'notes': return midiToName(midi).solfege;
       case 'animals': return ANIMALS[string].emoji;
       case 'string': return String(string);
@@ -90,6 +95,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     e.sf.forEach((sf, k) => {
       const color = midiToName(sfMidi(e, k)).color;
       const txt = label(sf, sfMidi(e, k));
+      const chips = chipsOn ? noteChips(e, k, rightKeys[i]) : null;
       const tailW = e.durBeats * ppb - R * 2 - 8;
       const pos = s('g', { transform: `translate(${x} ${ys[k]})` });
       const body = s('g', { class: 'body' });
@@ -100,6 +106,12 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
         s('text', { class: `lane-note-text${txt.length > 2 ? ' sm' : ''}`, y: txt.length > 2 ? 8 : 9, fill: inkOn(color), text: txt }),
         s('path', { class: 'star', d: 'M0 -17 L5 -6 L17 -5 L8 3 L11 15 L0 9 L-11 15 L-8 3 L-17 -5 L-5 -6 Z', transform: `translate(${R - 4} ${-R - 8}) scale(.7)`, fill: '#fff4b8', stroke: '#ffb21e', 'stroke-width': 2 }));
       pos.append(body);
+      if (chips) {
+        const cg = s('g', { class: 'chips' });
+        if (chips.right) cg.append(s('g', { transform: `translate(0 ${-R - 10})` }, s('g', { class: 'chip chip-r' }, fingerBadge(chips.right, { r: 12, fontSize: 18, strokeW: 2.5 }))));
+        if (chips.left) cg.append(s('g', { transform: `translate(${-R - 12} 0)` }, s('g', { class: 'chip chip-l' }, fingerBadge(chips.left, { r: 11, fontSize: 17, strokeW: 2.5 }))));
+        pos.append(cg);
+      }
       g.append(pos);
     });
     if (syllables) g.append(s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }));
@@ -177,8 +189,8 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     const [word, col] = TAGS[kind];
     const w = word.length * 15 + 12;
     const x = clampTagX(NOW_X + (e.beat - beatNow) * ppb, w, CLIP_X, VB_W);
-    const slot = tagSlot++ % 3; // три «места» по высоте: соседние метки не налезают
-    const el = s('text', { class: `lane-tag lane-tag-${kind}`, x, y: TOP - 40 - slot * 26, 'text-anchor': 'middle', fill: col, text: word });
+    const slot = tagSlot++ % (chipsOn ? 2 : 3); // три «места» по высоте: соседние метки не налезают
+    const el = s('text', { class: `lane-tag lane-tag-${kind}`, x, y: TOP - (chipsOn ? 60 : 40) - slot * 22, 'text-anchor': 'middle', fill: col, text: word });
     tagLayer.append(el);
     el.animate?.([{ opacity: 1 }, { opacity: 1, offset: .65 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' });
     tagEls.set(idx, { el, timer: setTimeout(() => dropTag(idx), 1250) });

@@ -73,7 +73,7 @@ function checkShow(show, err, sprites) {
       if (!isStr(show.song)) err('show.tab: нет song');
       if (!['green', 'yellow', 'red'].includes(show.level)) err('show.tab: level должен быть green|yellow|red');
       if (show.bars !== undefined && !(Array.isArray(show.bars) && show.bars.length === 2 && show.bars.every(isInt) && show.bars[0] <= show.bars[1])) err('show.tab: bars [from,to]');
-      if (show.labels !== undefined && !['fret', 'vn', 'notes', 'animals'].includes(show.labels)) err('show.tab: labels должен быть fret|vn|notes|animals');
+      if (show.labels !== undefined && !['fingers', 'fret', 'notes', 'animals'].includes(show.labels)) err('show.tab: labels должен быть fingers|fret|notes|animals');
       break;
     case 'exercise':
       if (!stringList(show.targets)) err('show.exercise: targets — номера струн 1–6');
