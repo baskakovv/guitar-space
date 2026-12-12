@@ -1,0 +1,125 @@
+// Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков.
+import { WINDOW_MS } from '../core/judge.js';
+import { judgeExpected } from '../core/match.js';
+import { suggest, slower } from '../core/tempo.js';
+import { parseSF } from '../core/notes.js';
+import { fingerFor, fingerForString } from '../ui/visuals/geometry.js';
+
+// ---------- рано / вовремя / поздно ----------
+/** Ошибка errMs = момент атаки − момент ноты (минус — рано). Окно то же, что у judgeSong; «вовремя» — внутри трети окна. */
+export function classifyTiming(errMs, windowMs = WINDOW_MS) {
+  if (!Number.isFinite(errMs) || Math.abs(errMs) > windowMs) return null;
+  if (Math.abs(errMs) <= windowMs / 3) return 'ok';
+  return errMs < 0 ? 'early' : 'late';
+}
+
+/** Ближайшая ещё не занятая нота в окне вокруг атаки → {idx, errMs} или null (как жадный разбор judgeSong). */
+export function matchOnset({ events, used, tMs, startMs, msPerBeat, latencyMs = 0, windowMs = WINDOW_MS }) {
+  let best = null;
+  events.forEach((ev, i) => {
+    if (used.has(i)) return;
+    const err = tMs - (startMs + ev.beat * msPerBeat + latencyMs);
+    if (Math.abs(err) <= windowMs && (!best || Math.abs(err) < Math.abs(best.errMs))) best = { idx: i, errMs: err };
+  });
+  return best;
+}
+
+/** Верна ли высота атаки для ноты (как в judgeSong: ±60 центов, без октавы). */
+export const pitchOk = (freq, ev) => freq != null && freq > 0 && judgeExpected(freq, ev.midis, { toleranceCents: 60, allowOctave: false }).ok;
+
+// ---------- ждущий режим ----------
+/** Ждёт нужную струну на каждой ноте; тайминга и оценки нет. */
+export function createWaitLogic(events) {
+  let i = 0, hits = 0, wrong = 0;
+  return {
+    index: () => i,
+    expected: () => events[i] ?? null,
+    beat: () => (events[Math.min(i, events.length - 1)]?.beat ?? 0),
+    feed(freq) {
+      const ev = events[i];
+      if (!ev || !(freq > 0)) return { kind: 'ignored', idx: i };
+      if (pitchOk(freq, ev)) { const idx = i++; hits++; return { kind: 'hit', idx }; }
+      wrong++;
+      return { kind: 'wrong', idx: i };
+    },
+    isDone: () => i >= events.length,
+    stats: () => ({ hits, wrong }),
+  };
+}
+
+// ---------- повтор кусочка ----------
+/** Тап по номерам тактов: первый — один такт, второй — диапазон, тап по выбранному одному — снять, иначе новый выбор. */
+export function toggleLoopBar(sel, i, n) {
+  if (!Number.isInteger(i) || i < 0 || i >= n) return null;
+  if (!sel) return [i, i];
+  const [a, b] = sel;
+  if (a === b) return i === a ? null : [Math.min(a, i), Math.max(a, i)];
+  return [i, i];
+}
+/** Параметры timeline() для круга pass: те же такты; счёт — на первом круге и там, где есть затакт (он живёт внутри счёта). */
+export function loopPass(pass, range, song) {
+  if (!range) return { countInBars: 1 };
+  const withPickup = Boolean(song?.pickup) && range[0] === 0;
+  return { bars: [range[0], range[1]], countInBars: pass === 0 || withPickup ? 1 : 0 };
+}
+
+// ---------- темп ----------
+/** Совет по итогам прогона: suggest получает base, иначе «вернуться» не сработает никогда. */
+export function tempoAdvice({ accuracy, tempo, base }) {
+  const action = suggest(accuracy, tempo, base);
+  if (action === 'slower') return { action, tempo: slower(tempo), line: 'tempoSlower' };
+  if (action === 'back') return { action, tempo: base, line: 'tempoBack' };
+  return { action: null, tempo, line: null };
+}
+
+// ---------- рекорд ----------
+export function bestRecord(prev, { accuracy, tempo }) {
+  if (prev && prev.accuracy >= accuracy) return prev;
+  return { accuracy, tempo, stars: accuracy >= 0.85 ? 3 : accuracy >= 0.6 ? 2 : 1 };
+}
+
+// ---------- пальцы и подписи ----------
+const stringOf = (e) => parseSF(e.sf[0]).string;
+/** Карта пальцев по струнам. Только открытые «в/н» (1-я и 3-я) → {3:'p', 1:'im'}; иначе по струне, как в R3. */
+export function defaultFinger(events) {
+  const strs = [...new Set(events.map(stringOf))];
+  if (strs.every(s => s === 1 || s === 3)) return { 3: 'p', 1: 'im' };
+  return Object.fromEntries(strs.map(s => [s, fingerForString(s)]));
+}
+/** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */
+export function songFingers(events, spec) { return fingerFor(spec, events.map(stringOf), 1); }
+/** Подписи кружков дорожки. */
+export function laneLabels(events) {
+  const sfs = events.flatMap(e => e.sf).map(parseSF);
+  if (sfs.some(x => x.fret > 0)) return 'notes';
+  return sfs.every(x => x.string === 1 || x.string === 3) ? 'vn' : 'string';
+}
+
+// ---------- расписание звуков ----------
+const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1 };
+/**
+ * Что играет приложение: оркестр (клики, мелодия, бас, пэд), при kidPlays — ещё партия ребёнка (щипок),
+ * при double — удвоение партии колокольчиком на октаву выше. Ждущий режим молчит целиком.
+ * → [{beat, kind:'click'|'pluck'|'bell', midi, dur, gain, accent}] — всё уйдёт через synth и транспорт.
+ */
+export function scheduleItems({ orch = [], events = [], kidPlays = false, double = false, wait = false }) {
+  if (wait) return [];
+  const out = [];
+  for (const o of orch) {
+    if (o.voice === 'click') out.push({ beat: o.beat, kind: 'click', midi: 0, dur: 0.1, gain: 0.2, accent: Boolean(o.accent) });
+    else out.push({ beat: o.beat, kind: 'pluck', midi: o.midi, dur: Math.min(o.durBeats, 1.5), gain: GAIN[o.voice] ?? 0.2, accent: false });
+  }
+  for (const e of events) for (const m of e.midis) {
+    if (kidPlays) out.push({ beat: e.beat, kind: 'pluck', midi: m, dur: e.durBeats, gain: 0.3, accent: false });
+    if (double) out.push({ beat: e.beat, kind: 'bell', midi: m + 12, dur: Math.max(0.5, e.durBeats), gain: 0.22, accent: false });
+  }
+  return out.sort((a, b) => a.beat - b.beat);
+}
+
+/** Сколько тактов в форме песни на уровне. */
+export function formLength(song, level) {
+  const f = song.form;
+  if (Array.isArray(f)) return f.length;
+  if (f && Array.isArray(f[level])) return f[level].length;
+  return song.bars[level].length;
+}

@@ -30,7 +30,7 @@ import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_IC
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
-export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse', 'quiz'];
+export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse', 'quiz', 'song', 'melt'];
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -12,8 +12,35 @@ export function emptyState() {
     planetColors: {},
     rewards: [],
     current: null,
+    songs: {},
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true },
   };
+}
+
+const SONG_LEVELS = ['green', 'yellow', 'red'];
+const songStars = (acc) => (acc >= 0.85 ? 3 : acc >= 0.6 ? 2 : 1);
+/** Лучший результат по песне и уровню: {accuracy 0..1, tempo, stars}. Хуже прежнего не затирает. */
+export function recordSong(s, songId, level, { accuracy, tempo }) {
+  const prev = s.songs?.[songId]?.[level];
+  if (prev && prev.accuracy >= accuracy) return s;
+  const entry = { accuracy, tempo, stars: songStars(accuracy) };
+  return { ...s, songs: { ...(s.songs ?? {}), [songId]: { ...(s.songs?.[songId] ?? {}), [level]: entry } } };
+}
+function cleanSongs(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [id, lv] of Object.entries(raw)) {
+    if (!isObj(lv)) continue;
+    const e = {};
+    for (const l of SONG_LEVELS) {
+      const r = lv[l];
+      if (!isObj(r) || !isNum(r.accuracy) || !isNum(r.tempo)) continue;
+      const accuracy = Math.min(1, Math.max(0, r.accuracy));
+      e[l] = { accuracy, tempo: r.tempo, stars: songStars(accuracy) };
+    }
+    if (Object.keys(e).length) out[id] = e;
+  }
+  return out;
 }
 
 export function completeLesson(s, lessonId, stars, dateISO) {
@@ -113,6 +140,7 @@ function normalize(o) {
     planetColors: colors(o.planetColors),
     rewards: Array.isArray(o.rewards) ? o.rewards.filter((r) => typeof r === 'string') : [],
     current: c,
+    songs: cleanSongs(o.songs),
     settings: {
       unlockAll: typeof st.unlockAll === 'boolean' ? st.unlockAll : e.settings.unlockAll,
       latencyMs: isNum(st.latencyMs) ? st.latencyMs : e.settings.latencyMs,

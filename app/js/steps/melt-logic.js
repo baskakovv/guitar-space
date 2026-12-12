@@ -1,0 +1,38 @@
+// «Растопи лёд»: цели идут в случайном порядке без повтора подряд, верная нота растапливает льдину.
+import { sfToMidi, parseSF } from '../core/notes.js';
+
+/**
+ * createMelt({targets:string[] (sf: '1-0', '2-1'), rounds, rng=Math.random}) →
+ *  {current(), feed(midi) → 'melt'|'wrong'|null, isDone(), score(), done()}
+ * feed получает округлённый MIDI и сравнивает на точное равенство с нотой цели (лад не важен, важна высота).
+ * score = rounds / (rounds + wrong).
+ */
+export function createMelt({ targets, rounds, rng = Math.random }) {
+  if (!targets?.length) throw new Error('melt: нет целей');
+  const midis = targets.map(sfToMidi);
+  let done = 0, wrong = 0, cur = null;
+  const pick = () => {
+    const pool = targets.length > 1 ? targets.filter(t => t !== cur) : targets;
+    const i = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+    cur = pool[i];
+  };
+  pick();
+  return {
+    current: () => (done >= rounds ? null : cur),
+    feed(midi) {
+      if (done >= rounds || typeof midi !== 'number' || !Number.isFinite(midi)) return null;
+      if (midi === midis[targets.indexOf(cur)]) { done++; if (done < rounds) pick(); return 'melt'; }
+      wrong++;
+      return 'wrong';
+    },
+    isDone: () => done >= rounds,
+    done: () => done,
+    score: () => rounds / (rounds + wrong),
+  };
+}
+
+/** Каким пальцем левой руки прижать цель: лад 1–4 → палец 1–4; открытая струна и далёкие лады — никаким. */
+export function meltLeftFinger(sf) {
+  const { fret } = parseSF(sf);
+  return fret >= 1 && fret <= 4 ? fret : null;
+}

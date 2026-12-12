@@ -7,19 +7,20 @@ let uid = 0;
 
 /**
  * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fret'|'vn'|'notes'|'animals'|'string',
- *                 totalBeats?, fit?, compact?, rows?})
- *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), destroy()}
+ *                 totalBeats?, fit?, compact?, rows?, tags?, count?})
+ *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), tag(idx, 'early'|'ok'|'late'|null), destroy()}
  * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6.
+ * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fret', totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
   const R = compact ? 17 : 21;
   const rowGap = compact ? 32 : 52;
-  const TOP = compact ? 28 : 40;
+  const TOP = (compact ? 28 : 40) + (tags ? 70 : 0);
   const BOT = TOP + (rowList.length - 1) * rowGap;
   const SYL_Y = BOT + (compact ? 50 : 66);
   const VB_H = syllables ? SYL_Y + 16 : BOT + (compact ? 26 : 40);
@@ -143,7 +144,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
         lastBeatInt = bi;
         nowLine.firstChild.animate([{ strokeWidth: '14px', opacity: .55 }, { strokeWidth: '4px', opacity: 1 }], { duration: 320, easing: 'ease-out' });
       }
-      const inCount = countInBeats > 0 && b >= 0 && b < countInBeats;
+      const inCount = count && countInBeats > 0 && b >= 0 && b < countInBeats;
       if (inCount) {
         const n = Math.floor(b) + 1;
         if (n !== lastCount) {
@@ -162,7 +163,19 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     if (state) g.dataset.state = state; else delete g.dataset.state;
   }
 
+  const TAGS = { early: ['рано', '#ffc266'], ok: ['вовремя', '#7ef0d9'], late: ['поздно', '#ff9bd2'] };
+  const tagEls = new Map();
+  /** Тихая метка над нотой после её сыгрывания (без голоса). */
+  function tag(idx, kind) {
+    tagEls.get(idx)?.remove(); tagEls.delete(idx);
+    const e = evs[idx];
+    if (!e || !TAGS[kind]) return;
+    const [word, col] = TAGS[kind];
+    const t = s('text', { class: `lane-tag lane-tag-${kind}`, x: px(e.beat), y: TOP - 42 - (idx % 2) * 26, 'text-anchor': 'middle', fill: col, text: word });
+    world.append(t); tagEls.set(idx, t);
+  }
+
   el.replaceChildren(wrap);
   if (!fit) update(-0.01);
-  return { update, mark, destroy() { dead = true; wrap.remove(); }, get beatNow() { return beatNow; }, count: evs.length };
+  return { update, mark, tag, destroy() { dead = true; wrap.remove(); }, get beatNow() { return beatNow; }, count: evs.length };
 }

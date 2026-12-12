@@ -1,10 +1,15 @@
 // Оценка игры: сопоставление атак микрофона с нотами песни.
 import { judgeExpected } from './match.js';
 
+/** Окно засчитывания атаки вокруг ноты (мс). Метки «рано / вовремя / поздно» используют то же окно. */
+export const WINDOW_MS = 180;
+
 export function judgeSong(events, onsets, opts) {
-  const { msPerBeat, startMs, windowMs = 180, latencyMs = 0, toleranceCents = 60 } = opts;
+  const { msPerBeat, startMs, windowMs = WINDOW_MS, latencyMs = 0, toleranceCents = 60 } = opts;
   const used = new Array(onsets.length).fill(false);
-  const results = events.map(ev => {
+  const errors = [];
+  const results = events.map((ev, k) => {
+    errors[k] = null;
     const target = startMs + ev.beat * msPerBeat + latencyMs;
     let best = -1, bestDt = Infinity;
     onsets.forEach((o, i) => {
@@ -14,6 +19,7 @@ export function judgeSong(events, onsets, opts) {
     });
     if (best < 0) return 'miss';
     used[best] = true;
+    errors[k] = onsets[best].tMs - target; // минус — рано, плюс — поздно
     const { freq } = onsets[best];
     if (freq == null) return 'wrong'; // атака без высоты — не попадание
     return judgeExpected(freq, ev.midis, { toleranceCents, allowOctave: false }).ok ? 'hit' : 'wrong';
@@ -23,5 +29,5 @@ export function judgeSong(events, onsets, opts) {
   const wrong = results.filter(r => r === 'wrong').length;
   const accuracy = n ? (hits + 0.5 * wrong) / n : 0;
   const stars = accuracy >= 0.85 ? 3 : accuracy >= 0.6 ? 2 : 1;
-  return { results, accuracy, stars };
+  return { results, errors, accuracy, stars };
 }
