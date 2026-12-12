@@ -42,14 +42,18 @@ export function muteFor(app, ms) {
 export function holdMute(app) {
   const st = (app.muteState ??= { until: 0, timer: 0 });
   clearTimeout(st.timer);
+  if (Number.isFinite(st.until)) st.held = st.until; // глушение звука приложения (образец, щелчки), которое ещё не кончилось
   st.until = Infinity;
   app.mic.mute?.();
 }
 /** Карточку закрыли: микрофон размыкается после хвоста голоса. */
 export function releaseMute(app, tailMs = 900) {
   const st = (app.muteState ??= { until: 0, timer: 0 });
+  const now = performance.now();
+  const until = Math.max(st.held ?? 0, now + tailMs); // не раньше, чем кончится звук, начатый до объяснения
+  st.held = 0;
   st.until = 0;
-  muteFor(app, tailMs);
+  muteFor(app, until - now);
 }
 
 /** Поправка на задержку микрофона (папина настройка): время события минус latencyMs. */

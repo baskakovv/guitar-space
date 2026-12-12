@@ -2,6 +2,7 @@
 import { h } from '../ui/screens.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { judgePulse } from './echo-logic.js';
+import { createRoundGate } from './pulse-logic.js';
 import { startTempo } from '../core/tempo.js';
 import { ensureMic, listen, voiceTalking, muteFor, micTime } from './mic-util.js';
 
@@ -42,7 +43,13 @@ export async function run(stage, step, app, ui) {
     if (audible) app.audio.synth.click(app.audio.ctx.currentTime, i % 4 === 0);
   };
 
+  // Объяснение открыто: круг обрывается, «Понятно» — круг заново с отсчёта (иначе в записи дыра и ровность посчитана неверно)
+  const gate = createRoundGate();
+  ui.onExplain({ pause() { recording = false; gate.pause(); }, resume() { gate.resume(); } });
+  const ABORT = Symbol('abort');
+
   async function runOnce() {
+    const my = gate.begin();
     taps = []; recording = false;
     // «хлопай» — щелчки только на вступлении: иначе микрофон услышит их как хлопки
     const clickAlways = action !== 'clap';
@@ -53,6 +60,7 @@ export async function run(stage, step, app, ui) {
       beat(0, true);
       await new Promise((r) => ui.later(mpb(), r));
       if (!ui.alive()) return null;
+      if (!gate.alive(my)) return ABORT;
     }
     sub.textContent = hintTxt;
     recording = true;
@@ -61,22 +69,33 @@ export async function run(stage, step, app, ui) {
       beat(i, clickAlways);
       await new Promise((r) => ui.later(mpb(), r));
       if (!ui.alive()) return null;
+      if (!gate.alive(my)) return ABORT;
     }
     recording = false;
     count.textContent = '';
     return action === 'step' ? null : taps.length >= Math.max(3, Math.floor(beats / 2)) ? judgePulse(taps, mpb()) : null;
   }
 
+  /** Круг с повтором после паузы: пауза не тратит попытку. */
+  async function attempt() {
+    for (;;) {
+      const r = await runOnce();
+      if (r !== ABORT) return r;
+      await gate.whenResumed();
+      if (!ui.alive()) return null;
+    }
+  }
+
   await ui.say(step.prompt);
   if (!ui.alive()) return { score: null };
-  let res = await runOnce();
+  let res = await attempt();
   if (!ui.alive()) return { score: null };
   let score = null;
   if (res) {
     if (res.steady) score = 1;
     else {
       await ui.say(L.again, 'think');
-      res = await runOnce();
+      res = await attempt();
       if (!ui.alive()) return { score: null };
       score = res ? (res.steady ? 1 : 0.6) : null;
     }

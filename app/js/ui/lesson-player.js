@@ -202,7 +202,7 @@ async function run(lessonId, opts, app) {
     stageBox.append(stage);
     const c = ctl = makeCtl();
     const ui = makeUi(c, stage, i);
-    c.onCancel(() => { closeExplain(); app.explainHooks = null; });
+    c.onCancel(() => { app.explainHooks = null; closeExplain(); }); // сначала снимаем хуки: умирающий шаг не получит resume()
     scores[i] = undefined; // «Ещё раз» и «Назад» переоценивают шаг заново
     let ev = 'done';
     let crashed = false;

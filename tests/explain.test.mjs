@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildTermMatcher, splitTerms, termLine, stepLine, fingerTerm, termRegExp } from '../app/js/core/terms.js';
 import { createPlayLogic } from '../app/js/steps/play-logic.js';
-import { holdMute, releaseMute } from '../app/js/steps/mic-util.js';
+import { holdMute, releaseMute, muteFor } from '../app/js/steps/mic-util.js';
+import { createRoundGate } from '../app/js/steps/pulse-logic.js';
 import { explain, closeExplain } from '../app/js/ui/explain.js';
 import { createAkkordiy } from '../app/js/ui/akkordiy.js';
 import { emptyState, parse } from '../app/js/store/progress.js';
@@ -114,6 +115,35 @@ test('mic-util: holdMute держит микрофон глухим, releaseMute
   assert.equal(app.mic.muted, true, 'хвост голоса ещё идёт');
   await new Promise(r => setTimeout(r, 90));
   assert.equal(app.mic.muted, false);
+});
+
+test('mic-util: releaseMute не размыкает раньше конца глушения, начатого до объяснения', async () => {
+  const app = { mic: { muted: false, mute() { this.muted = true; }, unmute() { this.muted = false; } } };
+  muteFor(app, 250); // звук образца ещё идёт
+  holdMute(app);
+  releaseMute(app, 40);
+  await new Promise(r => setTimeout(r, 120));
+  assert.equal(app.mic.muted, true, 'образец ещё звучит');
+  await new Promise(r => setTimeout(r, 200));
+  assert.equal(app.mic.muted, false);
+});
+
+test('pulse-logic: пауза обрывает круг, резюме даёт новый круг, попытка не тратится', async () => {
+  const g = createRoundGate();
+  const a = g.begin();
+  assert.equal(g.alive(a), true);
+  g.pause();
+  assert.equal(g.alive(a), false);
+  let woke = false;
+  const w = g.whenResumed().then(() => { woke = true; });
+  await Promise.resolve();
+  assert.equal(woke, false);
+  g.resume(); await w;
+  const b = g.begin();
+  assert.equal(g.alive(b), true); assert.equal(g.alive(a), false);
+  assert.equal(g.pauses(), 1);
+  assert.equal(g.alive(g.begin()), true);
+  await g.whenResumed(); // без паузы не ждёт
 });
 
 // ---------- подделка DOM ----------
