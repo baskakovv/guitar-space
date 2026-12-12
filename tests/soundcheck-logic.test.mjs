@@ -140,7 +140,7 @@ test('ход: say дорассказал до «вжух»; listening(false) в 
   assert.ok(at('say:play:done') < at('accompaniment'));
   assert.equal(stat.heard, 5);
   assert.equal(stat.erleDb, 22);
-  assert.equal(L.at(-1), 'listening:true', 'в конце фильтр снова в режиме игры');
+  assert.equal(L.at(-1), 'listening:false', 'в конце никто не слушает: фильтр снова учится (listening(true) замораживает его)');
 });
 test('ход: онсеты во время речи Аккордия не считаются ни в одной фазе', async () => {
   // say(listen): 0–3 с; слушаю 3–11; say(play) 11–14; играет 14+

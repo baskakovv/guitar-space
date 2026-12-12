@@ -68,7 +68,7 @@ function soundcheckScreen(el, params, app) {
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); };
   let offs = [];
   const stopListening = () => { offs.forEach((f) => f()); offs = []; };
-  current = { destroy() { dead = true; runId++; timers.forEach(clearTimeout); stopListening(); app.mic.listening?.(true); } };
+  current = { destroy() { dead = true; runId++; timers.forEach(clearTimeout); stopListening(); app.mic.listening?.(false); } }; // ушли с экрана: никто не слушает — фильтр снова учится
 
   app.akkordiy.pose('guitar');
   const back = () => showScreen('dad', { pass: true });
@@ -134,7 +134,7 @@ function soundcheckScreen(el, params, app) {
       // что-то сломалось (микрофон, звук): не оставляем экран висеть и не даём отказу промиса уйти в никуда
       console.warn('soundcheck failed', e);
       stopListening();
-      try { app.mic.listening?.(true); } catch { /* ignore */ }
+      try { app.mic.listening?.(false); } catch { /* ignore */ }
       if (!dead) showResult({ erleDb: null, delayMs: null, falseEvents: 0, heard: 0 }); // «не включилось — наушники» + переключатель
     }
   }
