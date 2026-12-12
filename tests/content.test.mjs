@@ -216,3 +216,32 @@ test('estimateSeconds: song с perform считает «Смотри» + реп�
 test('estimateSeconds: checkStrings — 40 с', () => {
   assert.equal(estimateSeconds({ id: 'Z1', steps: [{ type: 'checkStrings', block: 'warmup' }] }), 40);
 });
+
+// ---- реальные тренировки и этюды (Task 6) ----
+test('trainings.json: 15 тренировок по аудиту, схема валидна, песни и уроки существуют', () => {
+  const t = read('app/content/trainings.json');
+  const lessonIds = new Set(lessons.map(l => l.data.id));
+  assert.deepEqual(validateTrainings(t, { ...ctx, lessons: lessonIds }), []);
+  assert.deepEqual(t.trainings.map(x => x.id), Array.from({ length: 15 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`));
+  const unlock = ['K3', 'K3', 'K3', 'K3', 'K3', 'K3', 'K4', 'K4', 'K5', 'K6', 'Z1', 'Z7', 'Z2', 'Z3', 'Z6'];
+  assert.deepEqual(t.trainings.map(x => x.unlockAfter), unlock);
+  for (const x of t.trainings) for (const s of x.steps.filter(s => s.type === 'song')) {
+    assert.ok(songs.has(s.song), `${x.id}: нет песни ${s.song}`);
+    assert.equal(s.perform, true, `${x.id}: выступление`);
+    if (s.bars) assert.ok(s.bars[1] < songs.get(s.song).bars[s.level].length, `${x.id}: bars за пределами`);
+  }
+  // id реплик тренировок не пересекаются с уроками и общими
+  const seen = new Set([...voiceLines(common), ...lessons.flatMap(l => voiceLines(l.data))].map(l => l.id));
+  for (const l of voiceLines(t)) { assert.ok(!seen.has(l.id), l.id); seen.add(l.id); }
+});
+test('этюды: kind etude, пустой аккомпанемент, ≥ 10 нот или петля, на реальных этюдах', () => {
+  const files = songFiles.filter(f => f.startsWith('etude-'));
+  assert.ok(files.length >= 8);
+  for (const f of files) {
+    const j = read(`app/content/songs/${f}`);
+    assert.equal(f, `${j.id}.json`);
+    assert.equal(j.kind, 'etude', f);
+    assert.deepEqual(j.accompaniment, { melody: null, melodyShift: 0, bass: false, pad: null }, f);
+    assert.ok(timeline(songs.get(j.id), 'green').events.length >= 10, `${f}: мало нот`);
+  }
+});
