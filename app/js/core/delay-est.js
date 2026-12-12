@@ -8,8 +8,13 @@ const FRAME_SEC = 0.5; // окно микрофона
 const BAND_LO_HZ = 100;
 const BAND_HI = 0.45; // верх полосы, доля частоты после прореживания (≈1,8 кГц)
 const ACTIVE_RMS2 = 1e-6; // опора громче −60 dBFS
-const CONF_MIN = 0.12; // ниже — пик не отличить от шума
-const CONF_STRONG = 0.35; // первую оценку при таком пике принимаем сразу
+const CONF_MIN = 0.2; // ниже — пик не отличить от шума или от соседнего периода повторяющейся ноты
+const SECOND_MAX = 0.7; // второй пик должен быть ниже 0,7 главного, иначе пик неоднозначен (повтор одной ноты, бас)
+const CONF_STRONG = 0.4; // такой пик при первой оценке принимаем сразу
+const FIRST_CONFIRM = 4; // слабее — четыре согласных оценки подряд (≈1 с; первый щипок даёт ложный устойчивый пик)
+const SMALL_SHIFT_MS = 15; // сдвиг меньше этого — вероятно соседний период ноты: нужно больше подтверждений
+const CHANGE_CONFIRM = 3; // согласных оценок подряд, чтобы сдвинуть принятую задержку на малую величину (на большую хватает двух)
+const EDGE_MS = 2; // пик ближе 2 мс к верхнему краю диапазона — скорее всего мусор, не принимаем
 
 export const decimationFactor = (sr) => Math.max(1, Math.round(sr / TARGET_RATE));
 
@@ -68,8 +73,9 @@ function createGcc(rate, maxDelayMs) {
   const kLo = Math.max(1, Math.ceil((BAND_LO_HZ * Nf) / rate));
   const kHi = Math.min(K - 2, Math.floor(BAND_HI * Nf));
   const nBand = kHi - kLo + 1;
+  const searchMax = tauMax - Math.ceil((EDGE_MS * rate) / 1000);
   const guard = Math.max(2, Math.round(rate * 0.001)); // ±1 мс вокруг главного пика
-  const peak = { lag: 0, conf: 0, second: 0 };
+  const peak = { lag: 0, conf: 0, second: 0, secondLag: 0, edge: false, ok: false };
   let eR = 0, eM = 0;
 
   const energyOf = (b) => { let s = 0; for (let i = 0; i < Nf; i++) s += b[i] * b[i]; return s; };
@@ -96,16 +102,20 @@ function createGcc(rate, maxDelayMs) {
       }
       fft.inverse(PR, PI, corr);
       const scale = Nf / (2 * nBand);
+      // Пики у самого верхнего края диапазона (кольцевая корреляция, бас) в поиск не берём: они же глушили настоящий пик как «второй»
       let best = 0;
-      for (let t = 1; t <= tauMax; t++) if (corr[t] > corr[best]) best = t;
+      for (let t = 1; t <= searchMax; t++) if (corr[t] > corr[best]) best = t;
       const a = corr[(best - 1 + Nf) % Nf], b = corr[best], c = corr[best + 1];
       const den = a - 2 * b + c;
       const shift = den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0;
-      let second = 0;
-      for (let t = 0; t <= tauMax; t++) if (Math.abs(t - best) > guard && corr[t] > second) second = corr[t];
+      let second = 0, secondAt = 0;
+      for (let t = 0; t <= searchMax; t++) if (Math.abs(t - best) > guard && corr[t] > second) { second = corr[t]; secondAt = t; }
       peak.lag = best + shift;
       peak.conf = b * scale;
       peak.second = second * scale;
+      peak.secondLag = secondAt;
+      peak.edge = best >= searchMax - 1;
+      peak.ok = !peak.edge && peak.second < SECOND_MAX * peak.conf;
       return peak;
     },
   };
@@ -132,6 +142,7 @@ export function estimateDelay(ref, mic, sampleRate, maxDelayMs = 400) {
   }
   if (!frames) return { delayMs: null, confidence: 0 };
   const p = g.findPeak(GR, GI);
+  if (!p.ok) return { delayMs: null, confidence: p.conf };
   return { delayMs: (Math.max(0, p.lag) * 1000) / dr.rate, confidence: p.conf };
 }
 
@@ -150,28 +161,34 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
   const ringR = new Float64Array(size), ringM = new Float64Array(size);
   const GR = new Float64Array(g.K), GI = new Float64Array(g.K);
   const hop = g.L / 2;
-  let written = 0, nextAt = need, job = -1, end = 0, haveG = false, cand = null;
+  let written = 0, nextAt = need, job = -1, end = 0, haveG = false, cand = null, candN = 0;
   const state = { delayMs: null, confidence: 0, raw: null, changed: false, updates: 0 };
 
   function copy(dst, ring, from, len, at) {
     for (let i = 0; i < len; i++) dst[at + i] = ring[(from + i) & mask];
   }
 
-  function decide(rawMs, conf) {
+  function decide(rawMs, conf, ok) {
     state.raw = rawMs;
     state.confidence = conf;
-    if (conf < CONF_MIN) return;
+    // Второй пик на уже принятой задержке — хвост прежнего положения при скачке, а не неоднозначность: принимаем, но строже
+    let tail = false;
+    if (!ok && !g.peak.edge && state.delayMs !== null && Math.abs((g.peak.secondLag * 1000) / dr.rate - state.delayMs) <= 3) { ok = true; tail = true; }
+    if (conf < CONF_MIN || !ok) { cand = null; candN = 0; return; } // слабый, неоднозначный или крайний пик: серия согласных оценок прервана
     state.updates++;
     const cur = state.delayMs;
     if (cur === null) {
-      if (conf >= CONF_STRONG || (cand !== null && Math.abs(rawMs - cand) <= 1.5)) { state.delayMs = rawMs; state.changed = true; cand = null; }
-      else cand = rawMs;
+      if (conf >= CONF_STRONG) { state.delayMs = rawMs; state.changed = true; cand = null; candN = 0; }
+      else if (cand !== null && Math.abs(rawMs - cand) <= 1.5) {
+        if (++candN >= FIRST_CONFIRM) { state.delayMs = rawMs; state.changed = true; cand = null; candN = 0; }
+      } else { cand = rawMs; candN = 1; }
     } else if (Math.abs(rawMs - cur) <= 2) {
       state.delayMs = cur + 0.3 * (rawMs - cur);
-      cand = null;
+      cand = null; candN = 0;
     } else if (cand !== null && Math.abs(rawMs - cand) <= 1.5) {
-      state.delayMs = rawMs; state.changed = true; cand = null;
-    } else cand = rawMs;
+      // смена уже принятой задержки: три согласных оценки подряд (одна-две — чаще всего соседний период повторяющейся ноты)
+      if (++candN >= (tail || Math.abs(rawMs - cur) < SMALL_SHIFT_MS ? CHANGE_CONFIRM : 2)) { state.delayMs = rawMs; state.changed = true; cand = null; candN = 0; }
+    } else { cand = rawMs; candN = 1; }
   }
 
   return {
@@ -203,11 +220,11 @@ export function createDelayTracker({ sampleRate, maxDelayMs = 400, smoothing = 0
         job = 3;
       } else {
         job = -1;
-        decide((Math.max(0, g.peak.lag) * 1000) / dr.rate, g.peak.conf);
+        decide((Math.max(0, g.peak.lag) * 1000) / dr.rate, g.peak.conf, g.peak.ok);
         return state.changed;
       }
       return false;
     },
-    reset() { haveG = false; cand = null; state.delayMs = null; state.raw = null; state.confidence = 0; GR.fill(0); GI.fill(0); },
+    reset() { haveG = false; cand = null; candN = 0; state.delayMs = null; state.raw = null; state.confidence = 0; GR.fill(0); GI.fill(0); },
   };
 }
