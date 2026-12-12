@@ -16,10 +16,12 @@ export async function run(stage, step, app, ui) {
 
   const stop = h('button', { class: 'btn btn-huge mk-stop' }, '❗ Стоп, ошибка!');
   area.append(stop);
-  ui.say(step.prompt);
+  let stopped = false;
+  ui.say(step.prompt).then(() => { if (!stopped) return ui.say(common.mistakeWatch); });
   const idle = ui.later(30000, () => ui.idleHint());
   await new Promise((r) => stop.addEventListener('click', r, { once: true }));
   clearTimeout(idle);
+  stopped = true;
   if (!ui.alive()) return { score: null };
   stop.remove();
   app.audio.synth.chime('success');

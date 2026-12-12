@@ -22,7 +22,7 @@ export async function run(stage, step, app, ui) {
     return card;
   });
   stage.append(h('div', { class: `ck-grid ck-n${total}` }, cards));
-  ui.later(25000, () => ui.idleHint());
+  ui.later(20000, () => ui.say(app.content.common.checklistHow));
   ui.say(step.prompt);
   await all;
   await new Promise((r) => setTimeout(r, 500));
