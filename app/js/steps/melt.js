@@ -153,6 +153,8 @@ export async function run(stage, step, app, ui) {
 
   // ---------- ёлка оттаяла ----------
   glow.style.opacity = '1';
+  count.style.transition = 'opacity .6s'; count.style.opacity = '0'; // счётчик капель отыграл своё: гаснет и убирается, а не висит серым рядом
+  ui.later(700, () => count.remove());
   const fade = ui.crossfadeBg(THAWED_BG, 2500, { keep: true }); // если файла нет, остаются огоньки, свечение и искры поверх нарисованной ёлки
   const cx = (TREE_BOX.x0 + TREE_BOX.x1) / 2, cy = (TREE_BOX.y0 + TREE_BOX.y1) / 2;
   treeLightPoints().forEach((pt, i) => {
