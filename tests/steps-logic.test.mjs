@@ -90,6 +90,16 @@ test('echo: пауза в конце образца', () => {
 test('mic-util: stringFromOnset', () => {
   assert.equal(stringFromOnset(null), null); assert.equal(stringFromOnset({ freq: null }), null);
   assert.equal(stringFromOnset({ freq: 82.41 }), 6); assert.equal(stringFromOnset({ freq: 1000 }), null);
+  // шестую микрофон слышит на октаву выше — это всё равно шестая; первая струна остаётся первой
+  assert.equal(stringFromOnset({ freq: 164.8 }), 6); assert.equal(stringFromOnset({ freq: 220 }), 5);
+  assert.equal(stringFromOnset({ freq: 329.6 }), 1); assert.equal(stringFromOnset({ freq: 659.3 }), 1);
+  for (const s of [1, 2, 3, 4, 5, 6]) { // ±1 октава каждой открытой струны — она же
+    const f = [329.63, 246.94, 196, 146.83, 110, 82.41][s - 1];
+    assert.equal(stringFromOnset({ freq: f * 2 }), s);
+    if (s !== 1) assert.equal(stringFromOnset({ freq: f / 2 }), s);
+  }
+  // ми малой октавы — и шестая на октаву выше, и первая на октаву ниже: ошибка «на октаву выше» у толстой струны частая → шестая
+  assert.equal(stringFromOnset({ freq: 164.8 }), 6);
 });
 
 // ---------- микрофон: сокращение глушения ----------

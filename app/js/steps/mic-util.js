@@ -5,7 +5,11 @@ import { h } from '../ui/screens.js';
 /** Номер открытой струны по событию onset ({freq|null}) или null. */
 export function stringFromOnset(ev) {
   if (!ev || !(ev.freq > 0)) return null;
-  return matchOpenString(ev.freq)?.string ?? null;
+  const direct = matchOpenString(ev.freq)?.string;
+  if (direct) return direct;
+  // микрофон планшета часто слышит толстую струну на октаву выше (обертон сильнее основного тона). Октава вверх или вниз
+  // у открытой струны ни с какой другой открытой не совпадает (совпадает только через две октавы: шестая и первая — ми)
+  return matchOpenString(ev.freq / 2)?.string ?? matchOpenString(ev.freq * 2)?.string ?? null;
 }
 
 /** В dev фальшивый микрофон «включается» сам; настоящий стартует только по жесту ребёнка на первом экране. */
