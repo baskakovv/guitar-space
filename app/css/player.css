@@ -278,3 +278,23 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
   .tn-chips { margin: 2px 0; }
   .tn-side .tn-nomic { font-size: 19px; }
 }
+
+/* шаг «Проверка струн»: шесть кружков 6→1, цвет = вердикт */
+.cs { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.cs-row { display: flex; gap: 12px; justify-content: center; max-width: 100%; }
+.cs-str { width: min(150px, 14.5vw); aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(10, 16, 48, .88); border: 6px solid var(--edge); color: var(--ink); transition: background .25s, border-color .25s, transform .2s; }
+.cs-n { font-size: 44px; font-weight: 900; line-height: 1; }
+.cs-note { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.cs-animal { font-size: 36px; line-height: 1.1; }
+.cs-str.cur { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 255, 255, .7); animation: cs-pulse 1.2s ease-in-out infinite alternate; }
+.cs-str[data-state=ok] { background: #3ddc84; border-color: #3ddc84; color: #08210f; }
+.cs-str[data-state=warn] { background: #ffd60a; border-color: #ffd60a; color: #2a2300; }
+.cs-str[data-state=off] { background: #ff5a5a; border-color: #ff5a5a; color: #2c0707; }
+.cs-str[data-state=silent] { background: #8a90a8; border-color: #8a90a8; color: #14172a; }
+.cs-hint { font-size: 34px; font-weight: 800; text-align: center; min-height: 42px; padding: 2px 22px; border-radius: 26px; background: rgba(10, 16, 48, .82); }
+.cs-hint:empty { visibility: hidden; }
+.cs-actions { display: flex; gap: 16px; align-items: center; justify-content: center; }
+.cs-btn { min-height: 72px; font-size: 28px; }
+@keyframes cs-pulse { from { box-shadow: 0 0 10px rgba(255, 255, 255, .4); } to { box-shadow: 0 0 26px rgba(255, 255, 255, .9); } }
+@media (prefers-reduced-motion: reduce) { .cs-str.cur { animation: none; } }
+@media (max-height: 640px) { .cs-n { font-size: 36px; } .cs-animal { font-size: 28px; } .cs-hint { font-size: 28px; } }

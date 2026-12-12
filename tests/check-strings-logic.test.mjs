@@ -41,12 +41,11 @@ test('выброс на октаву среди замеров не ломает
   assert.equal(r.verdict, 'ok');
 });
 test('тишина дольше 8 с → silent один раз на струну', () => {
-  let clock = 0;
-  const c = createStringCheck({ now: () => clock });
+  const c = createStringCheck({ now: () => 0 });
   assert.equal(c.tick(7999), null);
   assert.equal(c.tick(8001), 'silent');
   assert.equal(c.tick(20000), null);
-  clock = 20000; c.skip();
+  c.skip(20000);
   assert.equal(c.current(), 5);
   assert.equal(c.tick(25000), null); // время на новой струне идёт с пропуска
   assert.equal(c.tick(28001), 'silent');
@@ -64,4 +63,43 @@ test('summary и needsDad', () => {
   assert.deepEqual(c.summary(), { ok: [6, 2, 1], warn: [5], off: [4], silent: [3] });
   assert.equal(needsDad(c.summary()), true);
   assert.equal(needsDad({ ok: [6, 5, 4, 3, 2, 1], warn: [], off: [], silent: [] }), false);
+});
+
+test('пять замеров дальше 300 центов подряд → off, а не silent', () => {
+  const c = createStringCheck({ now: () => 0 });
+  const r = pluck(c, shifted(6, 450)); // 450 центов вверх: не октава
+  assert.equal(r.verdict, 'off');
+  assert.equal(c.current(), 5);
+  assert.equal(c.summary().off[0], 6);
+});
+test('далёкие замеры не копятся через паузу и сбрасываются нормальным', () => {
+  const c = createStringCheck({ now: () => 0 });
+  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 450), tMs: i * 50 }).verdict, null);
+  assert.equal(c.feed({ freq: shifted(6, 5), tMs: 250 }).verdict, null); // нормальный замер прервал серию
+  for (let i = 0; i < 4; i++) assert.equal(c.feed({ freq: shifted(6, 450), tMs: 3000 + i * 50 }).verdict, null);
+  assert.equal(c.current(), 6);
+});
+test('часы без now: tick без начала отсчёта не срабатывает сразу', () => {
+  const c = createStringCheck();
+  assert.equal(c.tick(100000), null); // первый вызов запускает часы
+  assert.equal(c.tick(108001), 'silent');
+});
+test('skip(tMs) запускает отсчёт новой струны от tMs', () => {
+  const c = createStringCheck();
+  c.skip(50000);
+  assert.equal(c.tick(57000), null);
+  assert.equal(c.tick(58001), 'silent');
+});
+test('звон прежней струны не засчитывается следующей как off', () => {
+  const c = createStringCheck({ now: () => 0 });
+  assert.equal(pluck(c, shifted(6, 10)).verdict, 'ok');
+  for (let i = 0; i < 20; i++) assert.equal(c.feed({ freq: shifted(6, 10), tMs: 250 + i * 50 }).verdict, null); // 6-я ещё звенит
+  assert.equal(c.current(), 5);
+  assert.equal(pluck(c, shifted(5, 0), 3000).verdict, 'ok'); // пауза → новая атака принимается
+});
+test('звон не засчитывается и после паузы микрофона (звоночек), пока не прошло 2,5 с', () => {
+  const c = createStringCheck({ now: () => 0 });
+  assert.equal(pluck(c, shifted(6, 0)).verdict, 'ok'); // вердикт на 200 мс
+  for (let i = 0; i < 10; i++) assert.equal(c.feed({ freq: shifted(5, 450), tMs: 1000 + i * 50 }).verdict, null); // звон после паузы 800 мс
+  assert.equal(c.current(), 5);
 });
