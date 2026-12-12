@@ -52,7 +52,8 @@ export function explain(item, { app } = {}) {
       app.explainHooks?.resume?.();
     }
     if (open?.close === close) open = null;
-    trigger?.focus?.();
+    // фокус возвращаем только настоящей кнопке: на слове-термине Enter снова открыл бы объяснение вместо «Дальше»
+    if (String(trigger?.tagName ?? '').toUpperCase() === 'BUTTON') trigger.focus?.();
     release();
   }
   btn.addEventListener('click', close);

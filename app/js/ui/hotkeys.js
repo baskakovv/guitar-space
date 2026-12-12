@@ -201,7 +201,7 @@ export function createHotkeys({ doc = globalThis.document, win = globalThis.wind
   }
   // после нажатия мышью/пальцем фокус с кнопки снимаем: иначе Space повторил бы её
   function onClick(e) {
-    const b = e.target?.closest?.('button') ?? (String(e.target?.tagName ?? '').toUpperCase() === 'BUTTON' ? e.target : null);
+    const b = e.target?.closest?.('button, [tabindex]') ?? (String(e.target?.tagName ?? '').toUpperCase() === 'BUTTON' ? e.target : null);
     if (e.detail > 0 && b) setTimeout(() => b.blur?.(), 0);
   }
 

@@ -151,7 +151,7 @@ function fakeDom() {
   const docL = {};
   const mk = tag => {
     const cl = new Set();
-    const e = { tag, children: [], dataset: {}, attrs: {}, listeners: {}, className: '', textContent: '', parent: null, style: { setProperty() {} },
+    const e = { tag, tagName: String(tag).toUpperCase(), children: [], dataset: {}, attrs: {}, listeners: {}, className: '', textContent: '', parent: null, style: { setProperty() {} },
       classList: { add: c => cl.add(c), remove: c => cl.delete(c), toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: c => cl.has(c) },
       append(...k) { for (const x of k) { if (typeof x === 'object') x.parent = e; e.children.push(x); } },
       replaceChildren(...k) { e.children = []; e.append(...k); },
@@ -198,6 +198,13 @@ test('explain.js: открытие глушит микрофон, ставит �
   const d2 = explain({ id: 'lad', short: 'Лад', explain: 'Лад.' }, { app });
   dom.click(find(dom.body.children.at(-1), 'xp-ok'));
   await d2;
+  // слово-термин (span role=button): фокус ему не возвращаем — иначе Enter снова откроет объяснение вместо «Дальше»
+  const term = dom.mk('span'); globalThis.document.activeElement = term;
+  const d3 = explain({ id: 'grif', short: 'Гриф', explain: 'Гриф — ручка.' }, { app });
+  globalThis.document.activeElement = null;
+  dom.click(find(dom.body.children.at(-1), 'xp-ok'));
+  await d3;
+  assert.notEqual(globalThis.document.activeElement, term, 'фокус не вернулся на слово-термин');
   assert.equal(app.explainPaused, false);
   closeExplain(); delete globalThis.document;
 });
