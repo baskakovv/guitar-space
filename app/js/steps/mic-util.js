@@ -14,11 +14,24 @@ export function ensureMic(app) {
 }
 export const micOk = (app) => app.mic.state === 'ok' || (app.dev && app.mic.state === 'off');
 
-/** Подписка на события микрофона с автоотпиской при отмене шага. */
+/**
+ * Подписка на события микрофона с автоотпиской при отмене шага. Пока шаг слушает, фильтр эха не учится
+ * (mic.listening): ребёнок играет на долю вместе со звуком приложения — на гитаре фильтр учиться не должен.
+ */
 export function listen(app, ui, type, fn) {
-  const off = app.mic.on(type, (ev) => { if (ui.alive() && !app.explainPaused) fn(ev); }); // пока открыто объяснение, ничего не засчитываем
+  const offSub = app.mic.on(type, (ev) => { if (ui.alive() && !app.explainPaused) fn(ev); }); // пока открыто объяснение, ничего не засчитываем
+  const release = holdListening(app);
+  let done = false;
+  const off = () => { if (done) return; done = true; offSub(); release(); };
   ui.onCancel(off);
   return off;
+}
+
+/** Счётчик слушающих подписок приложения: фильтр эха замирает с первой и оживает после последней. */
+function holdListening(app) {
+  const st = (app.listenHolds ??= { n: 0 });
+  if (st.n++ === 0) app.mic.listening?.(true);
+  return () => { st.n = Math.max(0, st.n - 1); if (st.n === 0) app.mic.listening?.(false); };
 }
 
 /** Не ловим собственный голос Аккордия как «игру» (в dev с клавишами 1–6 это не нужно). */
@@ -36,6 +49,20 @@ export function muteFor(app, ms) {
   st.until = until;
   clearTimeout(st.timer);
   st.timer = setTimeout(() => { st.until = 0; app.mic.unmute?.(); }, ms);
+}
+
+/**
+ * Сокращает текущее глушение до `tailMs` (прогон «Послушать» оборван или закончен: оркестр уже молчит, ждать остаток не нужно).
+ * Никогда не удлиняет глушение и не снимает удержание объяснения (holdMute).
+ */
+export function shortenMute(app, tailMs = 1000) {
+  const st = app.muteState;
+  if (!st || st.until === Infinity) return;
+  const until = performance.now() + tailMs;
+  if (!(st.until > until)) return;
+  st.until = until;
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => { st.until = 0; app.mic.unmute?.(); }, tailMs);
 }
 
 /** Объяснение открыто: микрофон глух, пока карточка на экране (никакие таймеры его не размыкают). */

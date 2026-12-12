@@ -239,7 +239,7 @@ const pad = (sec, sr, blk = 512) => Math.ceil((sec * sr) / blk) * blk;
 const f32 = (a) => Float32Array.from(a);
 
 // ---------- сценарии ----------
-const SECS = { erle: 8, doubleTalk: 6, echoOnly: 10, unison: 6.5, delayJump: 8, delay: 4, song: 17, clicks: 15, bells: 12, bellMelody: 12, clickTrack: 12 };
+const SECS = { erle: 8, doubleTalk: 6, echoOnly: 10, unison: 6.5, delayJump: 8, delay: 4, song: 17, clicks: 18.5, bells: 12, bellMelody: 12, clickTrack: 12 };
 /** Окно «шаг слушает» по умолчанию [от, до] (с): в нём mic.listening(true) — фильтр не учится. null — учится всё время. */
 const LISTEN = { doubleTalk: [3.5, Infinity], unison: [3.5, Infinity], song: [4, Infinity], clicks: [4, Infinity] };
 const SONG_MELODY = [64, 64, 59, 64, 55, 59, 64, 64, 59, 55];
@@ -310,7 +310,9 @@ export function buildScenario(kind, seed, opts = {}) {
     for (let b = 0; b < 14; b++) {
       const t = t0 + b * spb;
       events.push({ t, kind: 'click', accent: b % 4 === 0 });
-      if (b >= 4) kid.push({ t: t + ((r() - 0.5) * 2 * 25) / 1000, midi: [64, 59, 55][Math.floor(r() * 3)], relDb: (opts.relDb ?? -6) + (r() - 0.5) * 6, win: 0.1 });
+      // уровень ребёнка — к эху ЭТОГО щелчка (оно приходит через задержку), окно 0,1 с
+      // но не тише −36 dBFS: щелчок бывает очень тихим, а проверяем здесь щелчки, а не порог слышимости
+      if (b >= 4) kid.push({ t: t + ((r() - 0.5) * 2 * 25) / 1000, midi: [64, 59, 55][Math.floor(r() * 3)], relDb: (opts.relDb ?? -6) + (r() - 0.5) * 6, win: 0.1, ref: t + room.delayMs / 1000, minDbfs: opts.minChildDbfs ?? -36 });
     }
   } else if (kind === 'bells') {
     events = [];
@@ -372,18 +374,18 @@ export function buildScenario(kind, seed, opts = {}) {
 
   const near = new Float64Array(n);
   const nearEvents = [];
-  const addNear = (t, midi, relDb, win = 0.5) => {
+  const addNear = (t, midi, relDb, win = 0.5, refT = t, minDbfs = -Infinity) => {
     const buf = renderAppPluck(sr, midiToFreq(midi), r, 1, 1.5);
-    const i0 = Math.round(t * sr), w = Math.round(win * sr);
-    const eE = energy(echo, i0, i0 + w) / w;
+    const i0 = Math.round(t * sr), w = Math.round(win * sr), j0 = Math.round(refT * sr);
+    const eE = energy(echo, j0, j0 + w) / w;
     const nE = energy(buf, 0, w) / w;
-    const k = Math.sqrt((Math.max(eE, 1e-8) * Math.pow(10, relDb / 10)) / nE);
+    const k = Math.sqrt(Math.max(Math.max(eE, 1e-8) * Math.pow(10, relDb / 10), Math.pow(10, minDbfs / 10)) / nE);
     for (let i = 0; i < buf.length && i0 + i < n; i++) near[i0 + i] += k * buf[i];
     nearEvents.push({ t, midi, freq: midiToFreq(midi) });
   };
   if (kind === 'doubleTalk') addNear(4.0, 64, opts.relDb ?? -6);
   if (kind === 'unison') addNear(4.03, 64, opts.relDb ?? -6);
-  for (const k of kid) addNear(k.t, k.midi, k.relDb, k.win);
+  for (const k of kid) addNear(k.t, k.midi, k.relDb, k.win, k.ref, k.minDbfs);
 
   const nz = noise(n, r, opts.noiseDb ?? -60);
   const mic = new Float64Array(n);

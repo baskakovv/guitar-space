@@ -6,6 +6,7 @@ import { createPlaylog } from './audio/playlog.js';
 import { createSynth } from './audio/synth.js';
 import { createVoice } from './audio/voice.js';
 import { createMic } from './audio/mic.js';
+import { createAecStore } from './store/aec-store.js';
 import { createFakeMic, bindDevKeys } from './audio/fake-mic.js';
 import { createAkkordiy } from './ui/akkordiy.js';
 import { initScreens, showScreen } from './ui/screens.js';
@@ -49,6 +50,8 @@ async function boot() {
   const voice = createVoice({ ctx, output: master });
   const mic = dev ? createFakeMic() : createMic(ctx, {
     reference: master.ref, playlog, headphones: () => store.get().settings.headphones === true,
+    // фильтр эха между запусками (IndexedDB) и стартовая задержка из последней проверки звука
+    aecStore: createAecStore(), aecSeed: () => store.get().settings.aec,
   });
   hotkeys.install(); // раньше fake-mic: клавиша, занятая кнопкой, не должна ещё и «хлопать»
   if (dev) bindDevKeys(mic, window);

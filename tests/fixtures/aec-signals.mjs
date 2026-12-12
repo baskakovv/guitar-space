@@ -122,15 +122,18 @@ export function renderClick(sr, accent = false) {
   return out;
 }
 
-/** Партия оркестра: клик на долю, бас на сильную, колокольчики на октаву выше, щипки E4/G3/B3. */
-export function orchestraEvents(r, seconds, { start = 0, force = [] } = {}) {
+/** Регистр ребёнка в сценариях: он играет E4/B3/G3 (64/59/55). Приложение туда не заходит (правило «вместе»):
+ *  мелодия — колокольчиком на октаву выше, бас и аккорды — ниже/выше этой полосы (±1 полутон). */
+export const KID_REGISTER = [54, 65];
+/** Партия оркестра: клик на долю, бас на сильную, колокольчики на октаву выше, щипки G4/B4/C5 (вне регистра ребёнка). */
+export function orchestraEvents(r, seconds, { start = 0, force = [], until = seconds - 0.3 } = {}) {
   const tempo = 60 + 20 * r();
   const spb = 60 / tempo;
   const ev = [];
   const bass = [40, 45, 50];
   const bells = [76, 79, 71, 74, 81];
-  const plucks = [64, 55, 59];
-  for (let b = 0, t = start + 0.2; t < seconds - 0.3; b++, t += spb) {
+  const plucks = [67, 71, 72];
+  for (let b = 0, t = start + 0.2; t < until; b++, t += spb) {
     ev.push({ t, kind: 'click', accent: b % 4 === 0 });
     if (b % 4 === 0) ev.push({ t, kind: 'pluck', midi: bass[Math.floor(r() * 3)], gain: 0.25, dur: 1.2 });
     if (r() < 0.55) ev.push({ t: t + (r() < 0.3 ? spb / 2 : 0), kind: 'bell', midi: bells[Math.floor(r() * bells.length)], gain: 0.25, dur: 0.7 });
@@ -234,15 +237,39 @@ const pad = (sec, sr, blk = 512) => Math.ceil((sec * sr) / blk) * blk;
 const f32 = (a) => Float32Array.from(a);
 
 // ---------- сценарии ----------
+const SECS = { erle: 8, doubleTalk: 6, echoOnly: 10, unison: 6.5, delayJump: 8, delay: 4, song: 17, clicks: 18.5, bells: 12, bellMelody: 12, clickTrack: 12 };
+/** Окно «шаг слушает» по умолчанию [от, до] (с): в нём mic.listening(true) — фильтр не учится. null — учится всё время. */
+const LISTEN = { doubleTalk: [3.5, Infinity], unison: [3.5, Infinity], song: [4, Infinity], clicks: [4, Infinity] };
+const SONG_MELODY = [64, 64, 59, 64, 55, 59, 64, 64, 59, 55];
+
+/** Разминка урока перед шагом с микрофоном (0…3,8 с): реплика Аккордия + немного оркестра вне регистра ребёнка. */
+function warmupEvents(r) {
+  const ev = [];
+  const spb = 60 / (70 + 20 * r());
+  for (let b = 0, t = 0.5; t < 3.8; b++, t += spb) {
+    ev.push({ t, kind: 'click', accent: b % 4 === 0 });
+    if (b % 2 === 0) ev.push({ t, kind: 'pluck', midi: [40, 45, 50][b % 3], gain: 0.25, dur: 1.0 });
+    if (r() < 0.6) ev.push({ t: t + spb / 2, kind: 'bell', midi: [76, 79, 71, 74][Math.floor(r() * 4)], gain: 0.22, dur: 0.6 });
+  }
+  return ev;
+}
+
 /**
- * buildScenario(kind, seed, {sr, delayMs, tailMs}) → {sr, n, ref, mic, echo, near, noise, notes, nearEvents, room, delayAt(t)}
- * kind: 'erle' (5 с речь+оркестр), 'doubleTalk' (6 с + щипок E4 −6 дБ в 4,0 с), 'echoOnly' (10 с, мягкое ограничение),
- * 'unison' (колокольчик E5 + ребёнок E4 в 4,0 с; затем отдельно E5 и E4 приложения), 'delayJump' (120→160 мс в 3 с), 'delay' (4 с).
+ * buildScenario(kind, seed, opts) → {sr, n, ref, mic, echo, near, noise, notes, nearEvents, room, delayAt(t), listen, messages(q)}
+ * kind:
+ *  'erle' (8 с речь+оркестр, ребёнка нет), 'doubleTalk' (6 с + щипок E4 −6 дБ в 4,0 с), 'echoOnly' (10 с, мягкое
+ *  ограничение, ребёнка нет), 'unison' (колокольчик E5 + ребёнок E4 в 4,0 с; затем отдельно E5 и щипок E4 приложения —
+ *  единственный звук приложения в регистре ребёнка: проверка правила playlog), 'delayJump' (120→160 мс в 3 с), 'delay' (4 с),
+ *  'song' (17 с: разминка, с 4 с шаг слушает — отсчёт, мелодия колокольчиком на октаву выше, бас, щелчки; ребёнок играет
+ *  10 нот E4/B3/G3 в долю ±40 мс), 'clicks' (15 с: разминка, с 4 с метроном, ребёнок играет РОВНО на 10 щелчков ±25 мс),
+ *  узкополосная опора без ребёнка: 'bells' (повтор E5), 'bellMelody' (мелодия колокольчиком), 'clickTrack' (щелчки).
+ * opts: sr, delayMs, tailMs, drrDb, whoosh (время «вжуха», с), relDb (уровень ребёнка к эху, ±3 дБ разброс в song/clicks),
+ *  listen ([от, до] с или null), noiseDb.
  */
 export function buildScenario(kind, seed, opts = {}) {
   const sr = opts.sr ?? 48000;
   const r = rng(seed * 7919 + kind.length * 104729 + kind.charCodeAt(0));
-  const secs = { erle: 8, doubleTalk: 6, echoOnly: 10, unison: 6.5, delayJump: 8, delay: 4 }[kind];
+  const secs = SECS[kind];
   if (!secs) throw new Error(`Нет сценария ${kind}`);
   const n = pad(secs, sr);
   const room = {
@@ -251,25 +278,67 @@ export function buildScenario(kind, seed, opts = {}) {
     gain: 0.5 + 0.5 * r(),
   };
   const ir = makeRoomIR(sr, r, { tailMs: room.tailMs, drrDb: opts.drrDb ?? 8 });
-  const voice = speechLike(sr, secs, r, { rms: 0.1 });
+  const narrow = kind === 'bells' || kind === 'bellMelody' || kind === 'clickTrack';
+  const voice = narrow ? new Float64Array(0) : speechLike(sr, kind === 'song' || kind === 'clicks' ? 3.4 : secs, r, { rms: 0.1 });
   const force = [];
   if (kind === 'echoOnly') {
-    for (const t of [1.1, 3.7, 6.3, 8.9]) force.push({ t, kind: 'pluck', midi: 64, gain: 0.3, dur: 1.2 });
-    for (const t of [2.3, 5.1, 7.7]) force.push({ t, kind: 'pluck', midi: 55, gain: 0.3, dur: 1.2 });
+    for (const t of [1.1, 3.7, 6.3, 8.9]) force.push({ t, kind: 'pluck', midi: 76, gain: 0.3, dur: 1.2 });
+    for (const t of [2.3, 5.1, 7.7]) force.push({ t, kind: 'pluck', midi: 67, gain: 0.3, dur: 1.2 });
   }
-  let events = orchestraEvents(r, secs, { force });
+  let events;
+  const kid = []; // {t, midi, relDb, win}
+  if (kind === 'song') {
+    const spb = 60 / (66 + 12 * r());
+    events = warmupEvents(r);
+    const t0 = 4.2;
+    for (let b = 0; b < 4 + SONG_MELODY.length; b++) {
+      const t = t0 + b * spb;
+      events.push({ t, kind: 'click', accent: b % 4 === 0 });
+      if (b % 2 === 0) events.push({ t, kind: 'pluck', midi: [40, 45, 50, 45][(b / 2) % 4], gain: 0.25, dur: 1.2 });
+      if (b >= 4) {
+        const m = SONG_MELODY[b - 4];
+        events.push({ t, kind: 'bell', midi: m + 12, gain: 0.25, dur: 0.7 }); // правило «вместе»: на октаву выше
+        kid.push({ t: t + ((r() - 0.5) * 2 * 40) / 1000, midi: m, relDb: (opts.relDb ?? -6) + (r() - 0.5) * 6, win: 0.5 });
+      }
+    }
+  } else if (kind === 'clicks') {
+    const spb = 60 / (60 + 30 * r());
+    events = warmupEvents(r);
+    const t0 = 4.2;
+    for (let b = 0; b < 14; b++) {
+      const t = t0 + b * spb;
+      events.push({ t, kind: 'click', accent: b % 4 === 0 });
+      // уровень ребёнка — к эху ЭТОГО щелчка (оно приходит через задержку), окно 0,1 с
+      // но не тише −36 dBFS: щелчок бывает очень тихим, а проверяем здесь щелчки, а не порог слышимости
+      if (b >= 4) kid.push({ t: t + ((r() - 0.5) * 2 * 25) / 1000, midi: [64, 59, 55][Math.floor(r() * 3)], relDb: (opts.relDb ?? -6) + (r() - 0.5) * 6, win: 0.1, ref: t + room.delayMs / 1000, minDbfs: opts.minChildDbfs ?? -36 });
+    }
+  } else if (kind === 'bells') {
+    events = [];
+    const gap = 0.5 + 0.3 * r();
+    for (let t = 0.3; t < secs - 0.8; t += gap) events.push({ t, kind: 'bell', midi: 76, gain: 0.3, dur: 0.7 });
+  } else if (kind === 'bellMelody') {
+    events = [];
+    for (let t = 0.3; t < secs - 0.8; t += 0.45 + 0.35 * r()) events.push({ t, kind: 'bell', midi: [72, 74, 76, 77, 79, 81][Math.floor(r() * 6)], gain: 0.25, dur: 0.7 });
+  } else if (kind === 'clickTrack') {
+    events = [];
+    const spb = 60 / (80 + 30 * r());
+    for (let b = 0, t = 0.3; t < secs - 0.3; b++, t += spb) events.push({ t, kind: 'click', accent: b % 4 === 0 });
+  } else {
+    events = orchestraEvents(r, secs, { force });
+  }
   if (kind === 'unison') {
-    // до 3,6 с обычный шум приложения (схождение), затем тишина, кроме контрольных нот
+    // до 3,4 с обычный звук приложения (схождение), затем тишина, кроме контрольных нот
     events = events.filter((e) => e.t < 3.4);
     events.push({ t: 4.0, kind: 'bell', midi: 76, gain: 0.3, dur: 0.8 });
     events.push({ t: 5.0, kind: 'bell', midi: 76, gain: 0.3, dur: 0.8 });
-    events.push({ t: 5.7, kind: 'pluck', midi: 64, gain: 0.3, dur: 0.6 });
+    events.push({ t: 5.7, kind: 'pluck', midi: 64, gain: 0.3, dur: 0.6 }); // нота приложения в регистре ребёнка
     for (let i = 0; i < voice.length; i++) if (i > 3.4 * sr) voice[i] = 0;
   }
+  events.sort((a, b) => a.t - b.t);
   const orch = renderEvents(sr, n, events, r);
   const refRaw = new Float64Array(n);
   for (let i = 0; i < n; i++) refRaw[i] = (i < voice.length ? voice[i] : 0) + orch.sig[i];
-  if (opts.whoosh != null) { // «вжух» проверки звука: opts.whoosh — время начала, с
+  if (opts.whoosh != null) { // «вжух» проверки звука или начала урока: opts.whoosh — время начала, с
     const w = renderWhoosh(sr), i0 = Math.round(opts.whoosh * sr);
     for (let i = 0; i < w.length && i0 + i < n; i++) refRaw[i0 + i] += w[i];
   }
@@ -303,27 +372,121 @@ export function buildScenario(kind, seed, opts = {}) {
 
   const near = new Float64Array(n);
   const nearEvents = [];
-  const addNear = (t, midi, relDb) => {
+  const addNear = (t, midi, relDb, win = 0.5, refT = t, minDbfs = -Infinity) => {
     const buf = renderAppPluck(sr, midiToFreq(midi), r, 1, 1.5);
-    const i0 = Math.round(t * sr), w = Math.round(0.5 * sr);
-    const eE = energy(echo, i0, i0 + w) / w;
+    const i0 = Math.round(t * sr), w = Math.round(win * sr), j0 = Math.round(refT * sr);
+    const eE = energy(echo, j0, j0 + w) / w;
     const nE = energy(buf, 0, w) / w;
-    const k = Math.sqrt((eE * Math.pow(10, relDb / 10)) / nE);
+    const k = Math.sqrt(Math.max(Math.max(eE, 1e-8) * Math.pow(10, relDb / 10), Math.pow(10, minDbfs / 10)) / nE);
     for (let i = 0; i < buf.length && i0 + i < n; i++) near[i0 + i] += k * buf[i];
     nearEvents.push({ t, midi, freq: midiToFreq(midi) });
   };
-  if (kind === 'doubleTalk') addNear(4.0, 64, -6);
-  if (kind === 'unison') addNear(4.03, 64, -6);
+  if (kind === 'doubleTalk') addNear(4.0, 64, opts.relDb ?? -6);
+  if (kind === 'unison') addNear(4.03, 64, opts.relDb ?? -6);
+  for (const k of kid) addNear(k.t, k.midi, k.relDb, k.win, k.ref, k.minDbfs);
 
-  const nz = noise(n, r, -60);
+  const nz = noise(n, r, opts.noiseDb ?? -60);
   const mic = new Float64Array(n);
   for (let i = 0; i < n; i++) mic[i] = echo[i] + near[i] + nz[i];
   const delayAt = kind === 'delayJump' ? (t) => (t < 3 ? 120 : 160) : () => room.delayMs;
+  const listen = opts.listen !== undefined ? opts.listen : LISTEN[kind] ?? null;
   return {
-    kind, seed, sr, n, room, delayAt, ir,
+    kind, seed, sr, n, room, delayAt, ir, listen,
     ref: f32(ref), mic: f32(mic), echo, near, noise: nz,
     notes: orch.notes, nearEvents,
+    /** Сообщения ворклету {sample, data}: шаг начал/кончил слушать (сэмплы кратны кванту q). */
+    messages(q = 128) {
+      if (!listen) return [];
+      const at = (t) => Math.round((t * sr) / q) * q;
+      const out = [{ sample: at(listen[0]), data: { type: 'learn', on: false } }];
+      if (Number.isFinite(listen[1]) && listen[1] * sr < n) out.push({ sample: at(listen[1]), data: { type: 'learn', on: true } });
+      return out;
+    },
   };
+}
+
+/** Онсеты против нот ребёнка один к одному (±210 мс, ±30 центов): {hits, misses, other}. */
+export function matchOnsets(onsets, nearEvents, { tolMs = 210, cents: c = 30 } = {}) {
+  const used = new Set();
+  let hits = 0;
+  const misses = [];
+  for (const e of nearEvents) {
+    const j = onsets.findIndex((o, k) => !used.has(k) && o.freq && Math.abs(o.tMs - e.t * 1000) <= tolMs && Math.abs(cents(o.freq, e.freq)) <= c);
+    if (j >= 0) { used.add(j); hits++; } else misses.push(e);
+  }
+  return { hits, misses, other: onsets.filter((_, k) => !used.has(k)) };
+}
+
+/**
+ * Сценарий целиком, как в приложении: ядро AEC с постфильтром (как ворклет: выход на 2 блока позже + блок постфильтра),
+ * сообщения learn сценария, настоящий mic.js и playlog. Лишние онсеты делятся на echoFalse (не рядом с нотой ребёнка:
+ * эхо, речь — то, что гейт обязан отсечь) и childErr (у ноты ребёнка, но другая высота или без высоты — предел YIN
+ * в смеси двух звенящих нот). inListen — только онсеты в окне, где шаг слушает (s.listen).
+ */
+export async function scoreScenario(kind, seed, { opts = { whoosh: 0.3 }, tune = {}, deps = {} } = {}) {
+  const { createAec } = await import('../../app/js/core/aec.js');
+  const { createPlaylog } = await import('../../app/js/audio/playlog.js');
+  const s = buildScenario(kind, seed, opts);
+  const w = runCore(s, { factory: createAec, aecOpts: { post: true, tune } });
+  const p = await runMicPipeline({ sr: s.sr, raw: s.mic, res: w.res, echo: w.echo, states: w.states, playlog: playlogOf(s, createPlaylog), deps });
+  const m = matchOnsets(p.onset, s.nearEvents);
+  const nearKid = (o) => s.nearEvents.some((e) => o.tMs - e.t * 1000 >= -60 && o.tMs - e.t * 1000 <= 400);
+  const [l0, l1] = s.listen ?? [0, Infinity];
+  const inListen = (o) => o.tMs / 1000 >= l0 && o.tMs / 1000 < l1;
+  return { s, w, p, ...m, echoFalse: m.other.filter((o) => !nearKid(o)), childErr: m.other.filter(nearKid), inListen };
+}
+
+/** Сводка по seed'ам: {notes, hits, echoFalse, childErr, other, seedsWithFalse, per:[строки]}. onlyListen — лишние только в окне слушания. */
+export async function scoreSeeds(kind, seeds, { onlyListen = false, ...o } = {}) {
+  const r = { notes: 0, hits: 0, echoFalse: 0, childErr: 0, other: 0, seedsWithFalse: 0, secs: 0, per: [] };
+  for (const seed of seeds) {
+    const x = await scoreScenario(kind, seed, o);
+    const keep = (arr) => (onlyListen ? arr.filter(x.inListen) : arr);
+    const ef = keep(x.echoFalse), ce = keep(x.childErr);
+    r.notes += x.s.nearEvents.length; r.hits += x.hits; r.echoFalse += ef.length; r.childErr += ce.length; r.other += ef.length + ce.length;
+    r.secs += x.s.n / x.s.sr;
+    if (ef.length + ce.length) r.seedsWithFalse++;
+    const fmt = (a) => a.map((q) => `${(q.tMs / 1000).toFixed(2)}/${q.freq ? Math.round(q.freq) : '-'}`).join(',');
+    r.per.push(`${seed}:${x.hits}/${x.s.nearEvents.length}${ef.length ? ` echo[${fmt(ef)}]` : ''}${ce.length ? ` kid[${fmt(ce)}]` : ''}`);
+  }
+  return r;
+}
+
+/** playlog с нотами приложения сценария. */
+export function playlogOf(s, createPlaylog) {
+  const pl = createPlaylog();
+  for (const x of s.notes) pl.note(x.freq, x.t, x.dur);
+  return pl;
+}
+
+/**
+ * Ядро AEC по блокам с задержкой выхода, как у ворклета (latencyBlocks блоков), и сообщениями learn из сценария.
+ * factory — createAec (или старая версия для сравнения). → {res, echo, states, aec}
+ */
+export function runCore(s, { factory, latencyBlocks = 2, aecOpts = {}, messages = s.messages?.(128) ?? [], onBlock } = {}) {
+  const a = factory({ sampleRate: s.sr, ...aecOpts });
+  const B = a.blockSize, n = s.n, LAT = latencyBlocks * B;
+  const res = new Float32Array(n), echo = new Float32Array(n);
+  const o = new Float32Array(B), e = new Float32Array(B);
+  const states = [];
+  const every = Math.round(0.1 * s.sr);
+  let since = 0, mi = 0;
+  for (let i = 0; i + B <= n; i += B) {
+    while (mi < messages.length && messages[mi].sample <= i) {
+      const m = messages[mi++].data;
+      if (m.type === 'learn') a.setLearning?.(m.on);
+    }
+    a.processBlock(s.mic.subarray(i, i + B), s.ref.subarray(i, i + B), o, e, 0);
+    for (let j = 0; j < B; j++) if (i + j + LAT < n) { res[i + j + LAT] = o[j]; echo[i + j + LAT] = e[j]; }
+    onBlock?.(a, i);
+    since += B;
+    if (since >= every) {
+      since = 0;
+      const st = a.state;
+      states.push({ sample: i + B + LAT, data: { type: 'state', state: { ...st } } });
+    }
+  }
+  return { res, echo, states, aec: a };
 }
 
 // ---------- обвязка: ворклет в Node и createMic на подставных анализаторах ----------
@@ -344,10 +507,10 @@ export async function loadWorklet() {
 }
 
 /** Прогон ворклета квантами по 128: {res, echo, states:[{sample, state}], maxQuantumMs}. */
-export async function runWorklet(mic, ref, sr, { quantum = 128, maxDelayMs = 400, timing = false, messages = [], tune } = {}) {
+export async function runWorklet(mic, ref, sr, { quantum = 128, maxDelayMs = 400, timing = false, messages = [], tune, post = true, blockSize, delayMs } = {}) {
   const Cls = await loadWorklet();
   globalThis.sampleRate = sr;
-  const proc = new Cls({ numberOfInputs: 2, numberOfOutputs: 2, processorOptions: { maxDelayMs, tune } });
+  const proc = new Cls({ numberOfInputs: 2, numberOfOutputs: 2, processorOptions: { maxDelayMs, tune, post, blockSize, delayMs } });
   const n = mic.length;
   const res = new Float32Array(n), echo = new Float32Array(n);
   const inM = new Float32Array(quantum), inR = new Float32Array(quantum);
@@ -373,8 +536,8 @@ export async function runWorklet(mic, ref, sr, { quantum = 128, maxDelayMs = 400
  * Настоящий createMic на подставном AudioContext: анализаторы читают выходы ворклета (res/echo) и сырой микрофон.
  * Тик каждые 30 мс модельного времени. Возвращает события {onset, note, level} и сам mic.
  */
-export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog = null, headphones = false, tickMs = 30, withAec = true }) {
-  const { createMic } = await import('../../app/js/audio/mic.js');
+export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog = null, headphones = false, tickMs = 30, withAec = true, micModule = '../../app/js/audio/mic.js', deps = {} }) {
+  const { createMic } = await import(micModule);
   let pos = 0;
   const streamOf = (from) => {
     if (!from) return null;
@@ -418,7 +581,7 @@ export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog 
   const mic = createMic(ctx, {
     reference: withAec ? master : undefined, playlog, headphones: () => headphones,
     AudioWorkletNode: withAec ? FakeWorklet : undefined, workletUrl: 'aec-processor.js',
-    now: () => (pos / sr) * 1000, setInterval: (f) => { tickFn = f; return 1; },
+    now: () => (pos / sr) * 1000, setInterval: (f) => { tickFn = f; return 1; }, latencyWaitMs: 0, latencyRecheck: false, ...deps,
   });
   const ev = { onset: [], note: [], level: [] };
   for (const k of Object.keys(ev)) mic.on(k, (e) => ev[k].push(e));
