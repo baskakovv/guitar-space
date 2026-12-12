@@ -1,29 +1,40 @@
 // Шаг record: «концерт» в космический альбом. Пишем сырой микрофон (комнату: гитара плюс оркестр из колонок), оценки нет (score null),
 // записанное в судью не попадает. Пока идёт запись, Аккордий молчит (ни подсказок, ни ui.later-реплик).
-// Карточка «нажми — объясню» во время записи СТАВИТ ЗАПИСЬ НА ПАУЗУ (MediaRecorder.pause + таймер): иначе голос объяснения
-// из колонок попал бы в семейную запись, а время ушло бы впустую. После «Понятно» запись продолжается с того же места.
+// Микрофон никогда не держит урок: в каждом состоянии без сохранения есть «Пропустить».
+// Карточка «нажми — объясню» во время записи СТАВИТ ЗАПИСЬ НА ПАУЗУ (MediaRecorder.pause + таймер + проигрыватель):
+// иначе голос объяснения из колонок попал бы в семейную запись. Запись возобновляется через 300 мс после закрытия карточки,
+// чтобы хвост голоса не записался.
 import { h } from '../ui/screens.js';
-import { album, isQuotaError } from '../store/album.js';
-import { durationText } from '../core/album-format.js';
+import { album as sharedAlbum, isQuotaError } from '../store/album.js';
+import { durationText, durationWords } from '../core/album-format.js';
 import { downloadBlob, extFor } from '../ui/download.js';
+import { createPlayback } from '../ui/playback.js';
 import { pickMime, createRecTimer } from './record-logic.js';
-import { ensureMic } from './mic-util.js';
+import { ensureMic, holdMute, releaseMute } from './mic-util.js';
 
-/** Поток микрофона: mic.stream (undefined у старого mic.js считаем null). В dev с ?devStream=1 — искусственный поток для проверок. */
+const RESUME_DELAY_MS = 300;
+const safe = (fn) => { try { fn(); } catch (e) { console.warn('record', e); } };
+
+/**
+ * Поток микрофона: mic.stream (undefined у старого mic.js считаем null). В dev с ?devStream=1 — искусственный поток для проверок
+ * (только при app.dev); release() его глушит.
+ */
 export function getStream(app) {
   const s = app.mic?.stream ?? null;
-  if (s) return s;
+  if (s) return { stream: s, release() {} };
   if (app.dev && typeof location !== 'undefined' && /[?&]devStream=1/.test(location.search)) {
     const ctx = app.audio.ctx, dest = ctx.createMediaStreamDestination();
     const osc = ctx.createOscillator(), g = ctx.createGain();
     g.gain.value = 0.05; osc.frequency.value = 220; osc.connect(g); g.connect(dest); osc.start();
-    return dest.stream;
+    return { stream: dest.stream, release() { safe(() => osc.stop()); safe(() => osc.disconnect()); dest.stream.getTracks().forEach((t) => t.stop()); } };
   }
-  return null;
+  return { stream: null, release() {} };
 }
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common, L = common.record;
+  const album = app.album ?? sharedAlbum;
+  const seconds = step.seconds > 0 ? step.seconds : 30;
   ui.layout('normal');
   ui.pose('guitar');
   ui.showDadTip(step.dad ?? 'Запись для «Космического альбома»: приложение пишет микрофон, оценки нет.');
@@ -31,62 +42,87 @@ export async function run(stage, step, app, ui) {
 
   const box = h('div', { class: 'rec' });
   stage.append(box);
-  const stream = getStream(app);
+  const src = getStream(app);
+  const stream = src.stream;
   if (!stream || typeof MediaRecorder === 'undefined') {
-    box.append(h('div', { class: 'rec-card' }, h('div', { class: 'rec-ico' }, '🎙'), h('div', { class: 'rec-msg' }, 'Запись не получится: микрофон выключен')));
+    src.release();
+    box.append(h('div', { class: 'rec-card' }, h('div', { class: 'rec-ico' }, '🎙'), h('div', { class: 'rec-msg' }, L.nomic.text)));
     await ui.say(L.nomic, 'think');
     await ui.setNext();
     return { score: null };
   }
 
   const mime = pickMime((m) => MediaRecorder.isTypeSupported?.(m));
-  const timer = createRecTimer({ seconds: step.seconds });
-  let recorder = null, chunks = [], phase = 'idle', blob = null, url = null, player = null, tickIv = 0, dead = false, discard = false;
+  const timer = createRecTimer({ seconds });
+  const minSec = Math.min(2, seconds);
+  let recorder = null, chunks = [], blob = null, tickIv = 0, dead = false, discard = false, countToken = 0, resumeTimer = 0;
+  let saved = false, skipped = false, finishRun = () => {};
   const lessonId = ui.lesson?.id ?? '';
+  const finished = new Promise((r) => { finishRun = r; });
+  const player = createPlayback(app, {
+    onplay: () => { holdMute(app); paintPlay(); },
+    onpause: () => { releaseMute(app, 600); paintPlay(); },
+    onend: () => { releaseMute(app, 600); paintPlay(); },
+  });
+  let paintPlay = () => {};
 
-  const btn = (label, cls, fn) => h('button', { class: `btn ${cls} rec-btn`, onclick: fn }, label);
-  const cleanup = () => {
-    dead = true; clearInterval(tickIv);
-    player?.pause(); if (url) URL.revokeObjectURL(url);
-    if (recorder && recorder.state !== 'inactive') { discard = true; try { recorder.stop(); } catch { /* ignore */ } }
-  };
+  const btn = (label, cls, fn, extra = {}) => h('button', { class: `btn ${cls} rec-btn`, onclick: fn, ...extra }, label);
+  const skipBtn = () => btn('Пропустить', 'btn-ghost rec-skip', () => { skipped = true; cleanup(); finishRun(); });
+  const stopRecorder = () => { discard = true; if (recorder && recorder.state !== 'inactive') safe(() => recorder.stop()); };
+  function cleanup() {
+    dead = true; clearInterval(tickIv); clearTimeout(resumeTimer);
+    player.stop(); stopRecorder(); src.release();
+  }
   ui.onCancel(cleanup);
-  // карточка объяснения: запись и таймер встают на паузу (ui.later и так откладывает отсчёт)
+  // карточка объяснения: запись, таймер и проигрыватель встают на паузу; возобновление чуть позже, чтобы хвост голоса не записался
   ui.onExplain({
-    pause() { timer.pause(); if (recorder?.state === 'recording') recorder.pause(); },
-    resume() { timer.resume(); if (recorder?.state === 'paused') recorder.resume(); },
+    pause() {
+      clearTimeout(resumeTimer);
+      timer.pause();
+      safe(() => { if (recorder?.state === 'recording') recorder.pause(); });
+      safe(() => player.pause());
+    },
+    resume() {
+      clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
+        if (dead) return;
+        timer.resume();
+        safe(() => { if (recorder?.state === 'paused') recorder.resume(); });
+      }, RESUME_DELAY_MS);
+    },
   });
 
   const render = (...kids) => { box.replaceChildren(h('div', { class: 'rec-panel' }, h('div', { class: 'rec-title' }, step.title), ...kids)); };
 
-  function idle() {
-    phase = 'idle'; chunks = []; blob = null;
-    render(h('div', { class: 'rec-sub' }, `Запись до ${durationText(step.seconds)}`),
-      btn('⏺ Запись', 'btn-red rec-big', () => countdown()));
+  function idle(enabled = true) {
+    chunks = []; blob = null;
+    render(h('div', { class: 'rec-sub' }, `Запись: ${durationWords(seconds)}`),
+      btn('⏺ Запись', 'btn-red rec-big', () => countdown(), enabled ? {} : { disabled: true }), skipBtn());
   }
 
   async function countdown() {
-    phase = 'count';
+    const my = ++countToken;
     app.voice?.stop?.(); app.akkordiy?.clear?.(); // дальше Аккордий молчит: его голос не должен попасть в запись
     for (let n = 3; n >= 1; n--) {
-      render(h('div', { class: 'rec-count' }, String(n)));
+      render(h('div', { class: 'rec-count' }, String(n)), btn('Не надо', 'btn-ghost rec-skip', () => { countToken++; timer.reset(); idle(); }));
       await new Promise((r) => ui.later(1000, r));
-      if (!ui.alive() || dead) return;
+      if (!ui.alive() || dead || my !== countToken) return;
     }
     startRecording();
   }
 
   function startRecording() {
-    phase = 'rec';
     try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { console.warn('MediaRecorder', e); return failed(); }
-    recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-    recorder.onstop = () => { if (!discard && !dead) review(); };
-    recorder.onerror = () => { if (!dead) failed(); };
+    discard = false;
+    const rec = recorder;
+    rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+    rec.onstop = () => { if (!discard && !dead) review(); };
+    rec.onerror = () => { if (!dead && rec === recorder) failed(); };
     const time = h('div', { class: 'rec-time' }), dot = h('div', { class: 'rec-dot' }, '● идёт запись');
-    const paint = () => { time.textContent = `${durationText(timer.elapsedSec())} / ${durationText(step.seconds)}`; };
+    const paint = () => { time.textContent = `${durationText(timer.elapsedSec())} / ${durationText(seconds)}`; };
     paint();
     render(dot, time, btn('⏹ Стоп', 'btn-gold rec-big', () => stop()));
-    recorder.start(250);
+    rec.start(250);
     let last = performance.now();
     tickIv = setInterval(() => {
       const now = performance.now(); timer.tick(now - last); last = now;
@@ -99,27 +135,24 @@ export async function run(stage, step, app, ui) {
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   }
 
-  async function review() {
-    if (timer.elapsedSec() < 2 || !chunks.length) { timer.reset(); return tooShort(); }
-    phase = 'review';
+  function review() {
+    if (timer.elapsedSec() < minSec || !chunks.length) { timer.reset(); ui.say(L.again, 'think'); idle(); return; }
     blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
-    url = URL.createObjectURL(blob);
-    player = new Audio(url);
-    player.muted = Boolean(app.silent); // ?silent=1: слышно ничего не должно быть
+    player.load(blob);
     const play = h('button', { class: 'btn btn-teal rec-btn', onclick: () => { if (player.paused) player.play().catch(() => {}); else player.pause(); } }, '▶ Послушать');
-    player.onplay = () => { play.textContent = '⏸ Пауза'; };
-    player.onpause = player.onended = () => { play.textContent = '▶ Послушать'; };
-    render(h('div', { class: 'rec-sub' }, `Записано: ${durationText(timer.elapsedSec())}`), h('div', { class: 'rec-row' }, play,
-      btn('Сохранить в альбом', 'btn-gold', () => save()), btn('Ещё раз', 'btn-ghost', () => again())));
+    paintPlay = () => { play.textContent = player.paused ? '▶ Послушать' : '⏸ Пауза'; };
+    render(h('div', { class: 'rec-sub' }, `Записано: ${durationText(timer.elapsedSec())}`),
+      h('div', { class: 'rec-row' }, play, btn('Сохранить в альбом', 'btn-gold', () => save()), btn('Ещё раз', 'btn-ghost', () => again())), skipBtn());
     ui.say(L.review, 'celebrate');
   }
-  function again() { player?.pause(); if (url) URL.revokeObjectURL(url); url = null; resetTimer(); ui.say(L.again, 'guitar'); idle(); }
-  function tooShort() { resetTimer(); ui.say(L.again, 'think'); idle(); }
-  function resetTimer() { timer.reset(); }
-  function failed() { phase = 'fail'; render(h('div', { class: 'rec-msg' }, 'Запись не вышла'), btn('Ещё раз', 'btn-gold', () => again())); ui.say(L.fail, 'think'); }
+  function again() { player.stop(); timer.reset(); ui.say(L.again, 'guitar'); idle(); }
+  function failed() {
+    discard = true; clearInterval(tickIv); stopRecorder();
+    render(h('div', { class: 'rec-msg' }, 'Запись не вышла'), btn('Ещё раз', 'btn-gold', () => again()), skipBtn());
+    ui.say(L.fail, 'think');
+  }
 
   async function save() {
-    phase = 'saving';
     const meta = { blob, title: step.title, lessonId, dateISO: app.today(), seconds: Math.max(1, timer.elapsedSec()) };
     try {
       await album.add(meta);
@@ -127,25 +160,26 @@ export async function run(stage, step, app, ui) {
       if (dead) return;
       const quota = isQuotaError(e);
       render(h('div', { class: 'rec-msg' }, quota ? 'В альбоме не хватает места' : 'Не удалось сохранить'),
-        h('div', { class: 'rec-row' }, btn('⬇ Скачать', 'btn-teal', () => downloadBlob(blob, `akkordiy-${step.title}.${extFor(blob.type)}`)), btn('Ещё раз', 'btn-ghost', () => save())));
+        h('div', { class: 'rec-row' }, btn('⬇ Скачать', 'btn-teal', () => safe(() => downloadBlob(blob, `akkordiy-${step.title}.${extFor(blob.type)}`))), btn('Сохранить', 'btn-gold', () => save())), skipBtn());
       ui.say(quota ? L.quota : L.fail, 'think');
       return;
     }
     if (dead) return;
-    phase = 'saved';
+    saved = true; player.stop();
     render(h('div', { class: 'rec-ico' }, '📼'), h('div', { class: 'rec-msg' }, 'Записано в альбом ✓'));
-    done(); // Дальше
+    finishRun();
   }
 
-  let done = () => {};
-  const finished = new Promise((r) => { done = r; });
+  idle(false); // кнопка видна сразу, но нажимается, когда Аккордий договорил подсказку
   await ui.say(step.prompt);
   if (!ui.alive()) return { score: null };
+  idle(true);
   ui.say(L.start, 'guitar');
-  idle();
   await finished;
-  if (!ui.alive()) return { score: null };
-  await ui.say(L.saved, 'celebrate');
-  await ui.setNext();
+  if (!ui.alive() || skipped) { cleanup(); return { score: null }; }
+  if (saved) {
+    await ui.say(L.saved, 'celebrate');
+    await ui.setNext();
+  }
   return { score: null };
 }

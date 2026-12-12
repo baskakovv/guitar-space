@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeIndexedDB } from './fixtures/fake-idb.mjs';
 import { createAlbum, isQuotaError } from '../app/js/store/album.js';
-import { dateRu, durationText } from '../app/js/core/album-format.js';
+import { dateRu, durationText, durationWords, lessonLabel } from '../app/js/core/album-format.js';
 import { pickMime, createRecTimer } from '../app/js/steps/record-logic.js';
 
 const blob = (s) => new Blob([s], { type: 'audio/webm' });
@@ -69,4 +69,37 @@ test('createRecTimer: считает время, пауза не считает�
   assert.equal(t.done(), true);
   assert.equal(t.elapsedSec(), 10, 'не больше seconds');
   t.reset(); assert.equal(t.elapsedSec(), 0); assert.equal(t.done(), false);
+});
+
+test('album: запрос удался, а фиксация прервана квотой — add отклоняется как quota, запись не появляется', async () => {
+  const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+  const a = createAlbum(fakeIndexedDB({ commitFail: quota }));
+  await assert.rejects(() => a.add({ blob: blob('x'), title: 'T', lessonId: 'K3', dateISO: '2026-12-12', seconds: 1 }), (e) => e.quota === true);
+});
+test('album: remove несуществующего id не падает; remove при прерванной фиксации отклоняется', async () => {
+  const a = createAlbum(fakeIndexedDB());
+  await a.remove(999);
+  assert.deepEqual(await a.list(), []);
+  const bad = createAlbum(fakeIndexedDB({ commitFail: Object.assign(new Error('x'), { name: 'AbortError' }) }));
+  await assert.rejects(() => bad.remove(1));
+});
+test('album: смена версии базы другой вкладкой сбрасывает соединение и оно открывается заново', async () => {
+  const idb = fakeIndexedDB();
+  const a = createAlbum(idb);
+  await a.list();
+  assert.equal(idb.opened.length, 1);
+  idb.lastDb.onversionchange?.();
+  await a.list();
+  assert.equal(idb.opened.length, 2);
+});
+test('lessonLabel и durationWords', () => {
+  assert.equal(lessonLabel('K3'), 'урок К.3');
+  assert.equal(lessonLabel('Z10'), 'урок З.10');
+  assert.equal(lessonLabel(''), '');
+  assert.equal(lessonLabel('xyz'), '');
+  assert.equal(durationWords(15), '15 секунд');
+  assert.equal(durationWords(1), '1 секунда');
+  assert.equal(durationWords(22), '22 секунды');
+  assert.equal(durationWords(75), '1 минута 15 секунд');
+  assert.equal(durationWords(120), '2 минуты');
 });

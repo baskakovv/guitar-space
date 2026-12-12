@@ -18,31 +18,47 @@ export function createAlbum(idb = globalThis.indexedDB) {
     return (dbP ??= new Promise((resolve, reject) => {
       const r = idb.open(DB, VERSION);
       r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true }); };
-      r.onsuccess = () => resolve(r.result);
+      r.onsuccess = () => {
+        const db = r.result;
+        // другая вкладка меняет версию или браузер закрыл базу: забываем соединение, следующий вызов откроет заново
+        db.onversionchange = () => { try { db.close(); } catch { /* ignore */ } dbP = null; };
+        db.onclose = () => { dbP = null; };
+        resolve(db);
+      };
+      r.onblocked = () => { dbP = null; reject(new AlbumError('Альбом занят другой вкладкой: закрой её и попробуй ещё раз')); };
       r.onerror = () => { dbP = null; reject(r.error ?? new Error('IndexedDB')); };
     }));
   };
-  const store = async (mode) => (await open()).transaction(STORE, mode);
+  const mapErr = (e) => (isQuotaError(e) ? new AlbumError('В альбоме не хватает места', { quota: true, cause: e }) : e);
+  /** Запись и удаление считаются сделанными только когда транзакция зафиксирована: квота приходит abort-ом при коммите. */
+  async function write(run) {
+    const db = await open();
+    const tx = db.transaction(STORE, 'readwrite');
+    const committed = new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('транзакция прервана'));
+      tx.onerror = () => reject(tx.error ?? new Error('ошибка транзакции'));
+    });
+    committed.catch(() => {}); // ошибку заберёт Promise.all ниже
+    try {
+      const [res] = await Promise.all([run(tx.objectStore(STORE)), committed]);
+      return res;
+    } catch (e) { throw mapErr(e); }
+  }
+  const read = async (run) => { const db = await open(); return wrap(run(db.transaction(STORE, 'readonly').objectStore(STORE))); };
   return {
-    async add({ blob, title, lessonId, dateISO, seconds }) {
-      const tx = await store('readwrite');
-      try {
-        return await wrap(tx.objectStore(STORE).add({ blob, title, lessonId, dateISO, seconds, mime: blob?.type ?? '' }));
-      } catch (e) {
-        throw isQuotaError(e) ? new AlbumError('В альбоме не хватает места', { quota: true, cause: e }) : e;
-      }
-    },
+    add: ({ blob, title, lessonId, dateISO, seconds }) => write((s) => wrap(s.add({ blob, title, lessonId, dateISO, seconds, mime: blob?.type ?? '' }))),
     /** Записи без самого звука, новые сверху. */
     async list() {
-      const rows = await wrap((await store('readonly')).objectStore(STORE).getAll());
+      const rows = await read((s) => s.getAll());
       return rows.map(({ id, title, lessonId, dateISO, seconds }) => ({ id, title, lessonId, dateISO, seconds })).sort((a, b) => b.id - a.id);
     },
     async get(id) {
-      const row = await wrap((await store('readonly')).objectStore(STORE).get(id));
+      const row = await read((s) => s.get(id));
       if (!row) throw new AlbumError(`нет записи ${id}`);
       return row.blob;
     },
-    async remove(id) { await wrap((await store('readwrite')).objectStore(STORE).delete(id)); },
+    remove: (id) => write((s) => wrap(s.delete(id)).then(() => undefined)),
   };
 }
 

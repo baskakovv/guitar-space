@@ -4,6 +4,8 @@
 .rec-panel { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 40px 22px; border-radius: 40px; background: rgba(10, 16, 48, .86); border: 3px solid var(--edge, #7ef0d9); max-width: 96%; box-sizing: border-box; }
 .rec-title { font-size: 36px; font-weight: 900; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
 .rec-sub { font-size: 26px; font-weight: 800; color: #ffe27a; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.rec-big:disabled { opacity: .55; filter: grayscale(.3); }
+.rec-skip { min-height: 72px; font-size: 24px; opacity: .85; }
 .rec-btn { min-height: 72px; min-width: 200px; font-size: 28px; padding: 0 28px; }
 .rec-big { min-height: 120px; min-width: 340px; font-size: 44px; border-radius: 60px; }
 .rec-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
@@ -25,7 +27,11 @@
 .al-info { flex: 1; min-width: 0; text-align: left; }
 .al-title { font-size: 28px; font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .al-sub { font-size: 22px; font-weight: 700; color: #cfe0ff; }
-.al-act { width: 72px; height: 72px; min-height: 72px; padding: 0; border-radius: 50%; font-size: 30px; flex: none; }
+.al-act { width: 104px; height: 80px; min-height: 72px; padding: 0 4px; border-radius: 28px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.1; }
+.al-act-ico { font-size: 28px; }
+.al-act-cap { font-size: 22px; font-weight: 800; }
+.al-bar { height: 8px; margin-top: 6px; border-radius: 4px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.al-bar-fill { height: 100%; width: 0; background: #ffd60a; transition: width .2s linear; }
 .al-btn { min-height: 72px; min-width: 180px; font-size: 28px; }
 .al-empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 28px; font-weight: 800; color: #fff; text-align: center; max-width: 520px; padding: 20px; border-radius: 28px; background: rgba(10, 16, 48, .85); }
 .al-ico { font-size: 72px; }
