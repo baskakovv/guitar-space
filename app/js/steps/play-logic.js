@@ -15,6 +15,8 @@ export function createPlayLogic({ targets, count, idleMs = 20000, startMs = 0 })
       wrongs++;
       return { kind: 'wrong', expected, got: string, done, total };
     },
+    /** Начать отсчёт бездействия заново (например, когда начался этап «Сам»). */
+    reset(tMs) { armedAt = tMs; idleSent = false; },
     expected() { return finished ? null : targets[done % targets.length]; },
     tick(tMs) {
       if (finished || idleSent || tMs - armedAt <= idleMs) return null;

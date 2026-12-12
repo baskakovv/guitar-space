@@ -1,0 +1,86 @@
+// Шаг ear: «Угадай на слух». Звук — через synth.pluck; ответ касанием, а в which-string можно сыграть эту струну.
+import { h } from '../ui/screens.js';
+import { OPEN_STRINGS, stringColor } from '../core/notes.js';
+import { ANIMALS } from '../ui/visuals/geometry.js';
+import { makeEarRounds } from './ear-logic.js';
+import { stringFromOnset, listen, mutedDuring } from './mic-util.js';
+
+const OPT = {
+  high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
+  up: { icon: '⬆️', label: 'Вверх' }, down: { icon: '⬇️', label: 'Вниз' },
+  same: { icon: '🟰', label: 'Одинаково' }, different: { icon: '↔️', label: 'Разные' },
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+export async function run(stage, step, app, ui) {
+  const common = app.content.common;
+  const rounds = makeEarRounds(step.game, step.strings, step.rounds);
+  ui.pose('think');
+  ui.showDadTip('Игра на слух: Фёдор слушает звук и выбирает ответ. Можно закрыть глаза. В игре «какая струна» можно сыграть ответ на гитаре.');
+  const info = h('div', { class: 'ear-info' });
+  const replay = h('button', { class: 'btn btn-teal ear-replay' }, '🔊 Ещё раз');
+  const opts = h('div', { class: 'ear-opts' });
+  stage.append(h('div', { class: 'ear-wrap' }, info, replay, opts));
+  const muted = mutedDuring(app, ui);
+
+  let label = '', cur = null, locked = false, firstTry = true, correct = 0, resolveRound;
+
+  function playRound(r) {
+    const base = app.audio.ctx.currentTime + 0.15;
+    muted.on();
+    r.play.forEach((st, i) => app.audio.synth.pluck(OPEN_STRINGS[st - 1].midi, base + i * 1.0, { dur: 1.2 }));
+    ui.later(250 + r.play.length * 1000 + 600, () => muted.off());
+    info.classList.remove('beat'); void info.offsetWidth; info.classList.add('beat');
+    info.textContent = `${label} ${r.play.length === 2 ? '🎵 … 🎵' : '🎵'}`;
+  }
+  function answer(val) {
+    if (!cur || locked) return;
+    const card = [...opts.children].find((c) => c.dataset.v === val);
+    if (val === cur.answer) {
+      locked = true;
+      card.classList.add('right');
+      if (firstTry) correct++;
+      app.audio.synth.chime('success');
+      const key = { high: 'high', low: 'low', up: 'up', down: 'down', same: 'same', different: 'different' }[cur.answer];
+      const line = common.ear[key];
+      (async () => {
+        if (line) await ui.say(line, 'celebrate'); else await ui.say(pick(common.praise), 'celebrate');
+        resolveRound();
+      })();
+    } else {
+      firstTry = false;
+      card.classList.add('wrong'); card.disabled = true;
+      ui.say(pick(common.retry), 'think');
+    }
+  }
+  listen(app, ui, 'onset', (ev) => {
+    if (step.game !== 'which-string' || !cur) return;
+    const st = stringFromOnset(ev);
+    if (st != null) answer(String(st));
+  });
+  replay.addEventListener('click', () => { if (cur) playRound(cur); });
+
+  await ui.say(step.prompt);
+  for (let i = 0; i < rounds.length; i++) {
+    if (!ui.alive()) return { score: null };
+    cur = rounds[i]; locked = false; firstTry = true;
+    label = `${i + 1} из ${rounds.length}`;
+    info.textContent = label;
+    opts.replaceChildren(...cur.options.map((v) => {
+      const o = OPT[v];
+      const st = o ? null : Number(v);
+      const card = h('button', { class: `ear-opt ${o ? '' : 'ear-str'}`, 'data-v': v, onclick: () => answer(v) },
+        h('div', { class: 'ear-icon' }, o ? o.icon : ANIMALS[st].emoji),
+        h('div', { class: 'ear-label' }, o ? o.label : v));
+      if (!o) card.style.setProperty('--c', stringColor(st));
+      return card;
+    }));
+    const done = new Promise((r) => { resolveRound = r; });
+    await new Promise((r) => ui.later(i === 0 ? 300 : 500, r));
+    playRound(cur);
+    await done;
+  }
+  if (!ui.alive()) return { score: null };
+  await ui.setNext();
+  return { score: correct / rounds.length };
+}

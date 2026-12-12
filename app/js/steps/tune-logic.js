@@ -18,6 +18,8 @@ export function createTuneLogic({ strings, holdMs = 1000, okCents = 10 }) {
       } else okSince = null;
       return { string: s, cents, state };
     },
+    /** Выбрать струну вручную (нажали на значок струны). */
+    select(string) { const k = strings.indexOf(string); if (k >= 0) { i = k; okSince = null; } },
     skip() { i = strings.length; okSince = null; },
     isDone: () => i >= strings.length,
   };

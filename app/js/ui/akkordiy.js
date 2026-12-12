@@ -41,7 +41,8 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/' } = {}) {
     try { await voice.say(l); } catch (e) { console.warn('say failed', e); }
     if (my !== sayToken) return;
     // Текст остаётся ещё подольше: ребёнок читает по слогам.
-    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, Math.max(8000, l.text.length * 180));
+    const wide = document.body?.dataset?.layout === 'wide'; // облачко-тост над сценой не должно висеть долго
+    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, wide ? 1800 : Math.max(8000, l.text.length * 180));
   }
 
   return {

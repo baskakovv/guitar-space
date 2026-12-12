@@ -19,14 +19,17 @@
 //   ui.later(ms, fn)         — таймер; не сработает после отмены, сам очищается.
 //   ui.onCancel(fn)          — зарегистрировать очистку (остановить звук, снять слушатели, destroy визуализаций).
 //   ui.showDadTip(text)      — подсказка папе для этого шага (кнопка «👨 Папе»).
-//   ui.info                  — {index, count, stars()}; stars() — звёзды по уже полученным оценкам.
+//   ui.info                  — {index, count, from, stars()}; from — шаг, с которого урок открыт; stars() — звёзды по уже полученным оценкам.
+//   ui.lesson                — весь урок ({steps, …}); нужен шагам, которым важно «первый ли я в уроке» (isFirstPlay).
+//   ui.layout('wide'|'normal') — 'wide': нижний ряд Аккордия сворачивается (аватар ~96 px в углу, реплика — облачко поверх сцены
+//                              на время речи), сцена ≈ 1024×510 / 1280×710. После каждого шага и при отмене плеер возвращает 'normal'.
 // Шаг не должен ловить собственные исключения «молча»: упавший шаг плеер пропускает (реплика stepFailed, без звёзд).
 import { h, registerScreen, showScreen } from './screens.js';
 import { starsFromScores, navigate, clampStart, blockSpans, seedScores, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
-export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish'];
+export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse'];
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,6 +73,7 @@ export async function playLesson(lessonId, opts, app) {
   try {
     return await run(lessonId, opts, app);
   } finally {
+    if (document.body?.dataset) delete document.body.dataset.layout;
     if (snap) {
       app.progress.update((s) => {
         const done = { ...s.done };
@@ -129,12 +133,22 @@ async function run(lessonId, opts, app) {
     dadPanel.hidden = false;
   }
 
+  const fromStep = state.i;
+  function setLayout(mode) {
+    const m = mode === 'wide' ? 'wide' : 'normal';
+    el.dataset.layout = m;
+    if (document.body?.dataset) document.body.dataset.layout = m;
+  }
+
   function makeUi(c, stage, idx) {
     const alive = () => !c.cancelled;
+    c.onCancel(() => setLayout('normal'));
     return {
       stage,
       alive,
-      info: { index: idx, count: n, stars: () => starsFromScores(scores) },
+      lesson,
+      layout(mode) { if (alive()) setLayout(mode); },
+      info: { index: idx, count: n, from: fromStep, stars: () => starsFromScores(scores) },
       showDadTip(text) { dadTip = text; dadBtn.hidden = false; },
       onCancel: (fn) => c.onCancel(fn),
       later(ms, fn) { const t = setTimeout(() => { if (alive()) fn(); }, ms); c.onCancel(() => clearTimeout(t)); return t; },

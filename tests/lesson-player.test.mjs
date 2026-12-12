@@ -142,3 +142,22 @@ test('гриф: нажатия чередуют «гриф» и «лады»', a
   assert.equal(nextNeckPart('frets'), 'neck');
   assert.equal(nextNeckPart('body'), 'neck');
 });
+
+test('ui.layout: wide на время шага, после шага и после отмены — normal; ui.lesson и info.from доступны', async () => {
+  const app = makeApp(lesson(['a', 'b', 'finish']));
+  const el = new FakeEl('div');
+  const seen = [];
+  const loadStep = (type) => ({ run: async (stage, step, a, ui) => {
+    seen.push([type, el.dataset.layout ?? null, ui.lesson.steps.length, ui.info.from]);
+    if (type === 'a') ui.layout('wide');
+    seen.push([type, 'after-call', el.dataset.layout]);
+    return { score: null };
+  } });
+  await playLesson('X1', { el, fromStep: 1, loadStep }, app);
+  assert.deepEqual(seen[0], ['b', null, 3, 1]); // урок открыт с шага 1: шаг a не запускался
+  const app2 = makeApp(lesson(['a', 'finish']));
+  const el2 = new FakeEl('div');
+  const seen2 = [];
+  await playLesson('X1', { el: el2, fromStep: 0, loadStep: (t) => ({ run: async (s, st, a, ui) => { if (t === 'a') { ui.layout('wide'); seen2.push(el2.dataset.layout); } else seen2.push(el2.dataset.layout); return { score: null }; } }) }, app2);
+  assert.deepEqual(seen2, ['wide', 'normal']);
+});

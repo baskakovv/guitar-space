@@ -56,3 +56,5 @@ test('echo: ритм', () => { assert.deepEqual(patternToBeats('ta ti-ti ta-a sh
   assert.equal(judgeEcho([0, 1, 2], [5000, 6000], 1000).countOk, false); });
 test('pulse', () => { assert.equal(judgePulse([0, 1010, 1990, 3020], 1000).steady, true);
   assert.equal(judgePulse([0, 500, 1400, 2500], 1000).steady, false); });
+test('play: reset заново запускает отсчёт бездействия', () => { const p = createPlayLogic({ targets: [1], count: 4 });
+  p.reset(30000); assert.equal(p.tick(45000), null); assert.equal(p.tick(50001), 'idle'); });

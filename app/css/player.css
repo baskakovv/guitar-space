@@ -122,3 +122,133 @@ body[data-screen=lesson] #akk .bubble::after {
   .note-orb { width: 180px; height: 180px; font-size: 66px; }
   .lp-next { bottom: 14px; }
 }
+
+/* ====== Широкая раскладка (ui.layout('wide')): сцена ≈ 1024×510 / 1280×710 ====== */
+body[data-screen=lesson][data-layout=wide] { --akk-h: 96px; --lp-row: 0px; }
+body[data-screen=lesson][data-layout=wide] #akk { left: 8px; bottom: 8px; z-index: 22; }
+body[data-screen=lesson][data-layout=wide] #akk .bubble {
+  position: fixed; left: 0; right: 0; top: 98px; bottom: auto; margin: 0 auto; width: max-content; max-width: 44vw;
+  z-index: 40; pointer-events: none; font-size: 28px; padding: 10px 22px; border-radius: 26px; text-align: center; line-height: 1.2;
+}
+body[data-screen=lesson][data-layout=wide] #akk .bubble::after { display: none; }
+body[data-layout=wide] .lp-stage { margin: 0 -20px; overflow: hidden; align-items: flex-start; justify-content: flex-start; }
+body[data-layout=wide] .lp-step { align-items: flex-start; justify-content: flex-start; }
+body[data-layout=wide] .lp-next { z-index: 45; bottom: 10px; right: 14px; }
+
+/* Общая рамка шага-упражнения: определённый размер, сверху вниз, без центрирования */
+.pl-host { width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+.pl-ctl { position: absolute; right: 8px; bottom: 8px; z-index: 30; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+.pl-ctl .btn { min-height: 72px; font-size: 28px; padding: 0 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 0 18px rgba(0, 0, 0, .6); }
+.pl-manual { display: contents; }
+.pl-ctl { flex-wrap: wrap; justify-content: flex-end; }
+/* play: слева внизу, под дорожкой, чтобы не закрывать картинку приёма справа */
+.pl-ctl-right { left: auto; right: 8px; bottom: 4px; max-width: 360px; justify-content: flex-end; }
+.pl-ctl-reserve { left: 112px; right: 8px; bottom: 4px; justify-content: flex-end; }
+.pl-host.pl-reserve { padding-bottom: 80px; }
+.pl-ctl-left { left: 112px; right: auto; justify-content: flex-start; max-width: calc(100% - 112px - 350px); bottom: 4px; }
+.pl-micoff { max-width: 290px; font-size: 22px; line-height: 1.15; font-weight: 700; padding: 8px 14px; border-radius: 18px; background: rgba(10, 16, 48, .94); border: 2px solid var(--gold); }
+.pl-done { animation: glow 1.4s ease-in-out infinite alternate; }
+.pl-drum { font-size: 40px; min-width: 72px; padding: 0 12px; }
+.pl-drum.on { background: var(--gold); color: #08112e; }
+
+/* Темп: 🐢 цифра с сердцем 🐇 */
+.tempo-ctl { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 44px; background: rgba(10, 16, 48, .94); border: 2px solid var(--edge); box-shadow: 0 0 18px rgba(0, 0, 0, .6); }
+.tempo-btn { min-height: 72px; min-width: 136px; padding: 0 4px; border: 0; border-radius: 36px; cursor: pointer; background: linear-gradient(180deg, #7ef0d9, #2cc7b0); color: #08112e; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-weight: 800; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+.tempo-btn:active { transform: translateY(3px); }
+.tempo-btn:disabled { opacity: .35; }
+.tempo-btn.hint { animation: glow 1s ease-in-out infinite alternate; background: linear-gradient(180deg, #ffe27a, #ffb21e); }
+.tempo-ico { font-size: 36px; }
+.tempo-cap { font-size: 19px; white-space: nowrap; }
+.tempo-mid { display: flex; align-items: center; gap: 6px; min-width: 112px; justify-content: center; }
+.tempo-num { font-size: 44px; font-weight: 900; color: #ffe27a; min-width: 62px; text-align: center; }
+.tempo-heart { font-size: 34px; animation: heartbeat 1s ease-in-out infinite; transform-origin: center; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 40% { transform: scale(1); } }
+
+/* ====== Тюнер: слева прибор на тёмной плашке, справа струна, подсказка и значки ====== */
+.tn { width: 100%; height: 100%; display: flex; flex-direction: row; align-items: stretch; gap: 16px; min-height: 0; padding: 2px 6px; }
+.tn-gwrap { flex: 1.3; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 16, 48, .9); border: 2px solid var(--edge); border-radius: 32px; padding: 8px; }
+.tn-gauge { width: 100%; height: 100%; display: block; }
+.tn-needle { transform-origin: 300px 285px; transition: transform .18s ease-out; transform: rotate(0deg); }
+.tn-side { flex: 1; min-width: 0; background: rgba(10, 16, 48, .82); border: 2px solid var(--edge); border-radius: 32px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.tn-label-sub { font-size: .85em; color: #ffe27a; }
+.tn-label { font-size: 40px; font-weight: 900; line-height: 1.1; text-align: center; padding: 8px 22px; border-radius: 36px; background: rgba(10, 16, 48, .88); border: 5px solid var(--c, #fff); text-shadow: 0 2px 8px #000; }
+.tn-hint { font-size: 56px; font-weight: 900; line-height: 1.05; text-align: center; white-space: nowrap; text-shadow: 0 3px 12px #000; min-height: 62px; }
+.tn-cents { font-size: 28px; font-weight: 700; opacity: .95; min-height: 32px; text-shadow: 0 2px 8px #000; }
+.tn[data-state=ok] .tn-label { background: rgba(22, 120, 70, .92); box-shadow: 0 0 40px rgba(61, 220, 132, .9); }
+.tn[data-state=ok] .tn-zone { opacity: 1; }
+.tn-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 10px; margin: 6px 0; }
+.tn-chip { width: 88px; height: 76px; border-radius: 26px; border: 4px solid var(--c); background: rgba(10, 16, 48, .88); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; line-height: 1; position: relative; }
+.tn-chip-n { font-size: 34px; font-weight: 900; }
+.tn-chip-a { font-size: 26px; }
+.tn-chip.on { background: var(--c); color: var(--chip-ink, #fff); transform: translateY(-3px) scale(1.08); box-shadow: 0 0 24px var(--c); }
+.tn-chip.done::after { content: "✓"; position: absolute; top: -12px; right: -8px; width: 36px; height: 36px; border-radius: 50%; background: #3ddc84; color: #08210f; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.tn-dad { margin-top: 4px; }
+.screen-tuner { padding-left: 24px; }
+.tn-screen { flex: 1; min-height: 0; display: flex; margin-top: 8px; padding-bottom: calc(24vh + 8px); }
+.tn-screen .tn-label { font-size: 48px; }
+.tn-screen .tn-hint { font-size: 58px; min-height: 66px; }
+.tn-screen .tn-chip { width: 104px; height: 92px; }
+body[data-screen=tuner] { --akk-h: 22vh; }
+.screen-tuner { overflow: hidden; }
+@media (max-height: 700px) {
+  .tn-label { font-size: 32px; padding: 4px 16px; }
+  .tn-label br { display: none; }
+  .tn-hint { font-size: 46px; min-height: 50px; }
+  .tn-screen .tn-label { font-size: 34px; }
+  .tn-screen .tn-hint { font-size: 46px; min-height: 52px; }
+  .tn-chip, .tn-screen .tn-chip { width: 76px; height: 66px; border-radius: 22px; }
+  .tn-chip-n { font-size: 28px; } .tn-chip-a { font-size: 22px; }
+  .tn-cents { font-size: 24px; min-height: 26px; }
+}
+body[data-screen=tuner] #akk .bubble { left: calc(100% + 10px); bottom: 14px; max-width: 60vw; }
+body[data-screen=tuner] #akk .bubble::after { left: -26px; bottom: 30px; top: auto; border: 14px solid transparent; border-right-color: #fffdf4; border-left: 0; }
+.lp-step[data-type=tune] { align-items: stretch; }
+
+/* ====== Слух ====== */
+.ear-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; }
+.ear-info { font-size: 40px; font-weight: 900; text-shadow: 0 2px 12px #000; }
+.ear-info.beat { animation: pop .3s ease-out; }
+.ear-replay { min-height: 84px; }
+.ear-opts { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+.ear-opt { width: 280px; min-height: 190px; border-radius: 40px; border: 5px solid var(--edge); background: rgba(10, 16, 48, .9); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 8px 0 rgba(0, 0, 0, .35); }
+.ear-opt:active { transform: translateY(5px); }
+.ear-str { width: 180px; border-color: var(--c); }
+.ear-icon { font-size: 92px; line-height: 1; }
+.ear-label { font-size: 38px; font-weight: 900; }
+.ear-str .ear-label { font-size: 56px; }
+.ear-opt.right { background: rgba(22, 120, 70, .9); border-color: #3ddc84; box-shadow: 0 0 36px rgba(61, 220, 132, .9); }
+.ear-opt.wrong { opacity: .4; animation: shake .45s ease; }
+
+/* ====== Эхо ====== */
+.echo-host { gap: 10px; padding: 8px 10px 96px; position: relative; }
+.echo-box { width: 100%; border-radius: 28px; padding: 8px 18px 10px; background: var(--panel); border: 3px solid var(--edge); display: flex; flex-direction: column; gap: 4px; }
+.echo-who { font-size: 28px; font-weight: 800; color: #9fe8ff; }
+.echo-n { color: #ffe27a; margin-left: 10px; }
+.echo-row { position: relative; height: clamp(110px, 19vh, 160px); margin: 0 8px; }
+.echo-dot { position: absolute; top: 0; height: 100%; }
+.echo-dot::before { content: ""; position: absolute; left: 50%; top: 8%; height: 84%; aspect-ratio: 1 / 1; transform: translateX(-50%); border-radius: 50%; box-shadow: 0 6px 0 rgba(0, 0, 0, .35); }
+.echo-dot.k-ta::before { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffc83d 60%); }
+.echo-dot.k-ti::before { background: radial-gradient(circle at 35% 30%, #c9fff2, #2cc7b0 60%); top: 20%; height: 60%; }
+.echo-dot.k-long::before { left: 4px; right: 4px; width: auto; aspect-ratio: auto; transform: none; border-radius: 80px; background: linear-gradient(180deg, #ffd0f0, #ff6fb5); }
+.echo-dot.k-rest { font-size: 34px; font-weight: 900; display: flex; align-items: center; justify-content: center; color: #9fe8ff; }
+.echo-dot.k-rest::before { background: transparent; border: 5px dashed #9fe8ff; box-shadow: none; }
+.echo-dot.bounce { animation: echo-bounce .45s ease-out; }
+@keyframes echo-bounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-26px) scale(1.12); } 100% { transform: translateY(0) scale(1); } }
+.echo-you .echo-dot::before { background: radial-gradient(circle at 35% 30%, #d6fff0, #3ddc84 60%); }
+.echo-dot.you-dot { animation: pop .25s ease-out; }
+.echo-you.good { border-color: #3ddc84; box-shadow: 0 0 30px rgba(61, 220, 132, .8); }
+.echo-you.bad { border-color: #ffb21e; }
+.echo-pad { position: absolute; left: 112px; bottom: 8px; min-width: 340px; min-height: 76px; border-radius: 40px; border: 0; font-size: 34px; font-weight: 900; color: #08112e; background: linear-gradient(180deg, #ffe27a, #ffb21e); box-shadow: 0 6px 0 rgba(0, 0, 0, .35); z-index: 28; }
+.echo-pad.hit { transform: translateY(4px) scale(.97); }
+.echo-ctl { right: 8px; }
+
+/* ====== Пульс ====== */
+.pulse-host { align-items: center; position: relative; }
+.pulse-stage { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.pulse-heart { width: min(52vh, 340px); height: min(52vh, 340px); border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 40%, rgba(255, 90, 120, .38), rgba(255, 90, 120, .06) 70%); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.pulse-heart-ico { font-size: min(32vh, 220px); line-height: 1; filter: drop-shadow(0 8px 24px rgba(255, 60, 100, .7)); }
+.pulse-heart.beat .pulse-heart-ico { animation: pulse-beat .42s ease-out; }
+.pulse-heart.tapped { box-shadow: 0 0 0 10px rgba(61, 220, 132, .7); }
+@keyframes pulse-beat { 0% { transform: scale(1); } 25% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.pulse-count { font-size: 64px; font-weight: 900; min-height: 74px; text-shadow: 0 3px 14px #000; color: #ffe27a; }
+.pulse-sub { font-size: 30px; font-weight: 800; padding: 6px 24px; border-radius: 28px; background: var(--panel); margin-bottom: 96px; }
