@@ -137,7 +137,6 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
     activeStep = idx;
     [...stepsEl.children].forEach((c, i) => c.classList.toggle('on', i === idx));
     fb.highlightRest(curFinger === 'p' && idx === 2);
-    legendComp?.setPlaying(t == null ? null : curFinger);
   }
   const play = st => tech.play(st, { onProgress: stepProgress });
 
@@ -176,16 +175,17 @@ export function createExerciseView(el, { targets, count, finger = 'p', labels = 
   function highlight(string, idx = chipIndex(string), abs = Math.min(done, total - 1)) {
     curIdx = idx;
     paintChips(string == null ? null : idx);
-    if (string == null) { fb.setTarget(null); tech.idle(); stepProgress(null); return; }
+    if (string == null) { fb.setTarget(null); tech.idle(); stepProgress(null); legendComp?.setActive(null); legendComp?.setPlaying(null); return; }
     const rnd = Math.floor(abs / targets.length);
     if (rnd !== chipRound && (mapMode || used.length > 1)) paintChipFingers(rnd);
     const f = fingerAt(abs);
     useFinger(f);
+    legendComp?.setActive(f); legendComp?.setPlaying(f);
     fb.setTarget({ string, finger: f });
   }
   function setMode(kind) {
     root.dataset.mode = kind ?? '';
-    const m = { demo: ['👀', 'Смотри'], together: ['🤝', 'Вместе'], you: ['🎸', 'Твой ход'] }[kind];
+    const m = { demo: ['👀', 'Смотри'], together: ['🤝', 'Вместе'], you: ['🎸', 'Сам'] }[kind];
     mode.replaceChildren(...(m ? [h('span', 'ex-mode-e', m[0]), h('span', 'ex-mode-t', m[1])] : []));
   }
   function stopLoop() { clearInterval(loopTimer); loopTimer = 0; }

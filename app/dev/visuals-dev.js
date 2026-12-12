@@ -87,7 +87,6 @@ const EX = {
   R2: { targets: [6, 5, 4, 3], count: 4, finger: 'p', title: 'R2 · лесенка 6-5-4-3' },
   R3: { targets: [1, 2, 3], count: 4, finger: 'ima', title: 'R3 · дождик i-m-a' },
   R5: { targets: [3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · {3:p, 1:im}' },
-  R5: { targets: [3, 1, 3, 1], count: 4, finger: { 3: 'p', 1: 'im' }, title: 'R5 · н-в: {3:p, 1:im}' },
 };
 const CARD_P = ['Большой палец: лягушка', [{ icon: '🐸', text: 'Большой палец на струну', short: 'Большой на струну' }, { icon: '👇', text: 'Толкни струну к полу', short: 'Толкни к полу' }, { icon: '✋', text: 'Остановись на соседней струне', short: 'Стоп на соседней' }]];
 const CARD_I = ['Пальчики-пилоты', [{ icon: '☝️', text: 'Кончик пальца на струну', short: 'Кончик на струну' }, { icon: '✋', text: 'Дёрни к ладошке', short: 'Дёрни к ладошке' }, { icon: '🔁', text: 'Палец снова на струну', short: 'Снова на струну' }]];

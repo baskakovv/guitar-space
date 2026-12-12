@@ -1,5 +1,5 @@
 // Легенда «Пальцы»: p i m a (и 1–4, если участвует левая рука) всегда на виду, с цветом и именем.
-// Пальцы текущего шага яркие, остальные приглушены; играющий сейчас пульсирует; нажатие → onExplain(key).
+// Текущий палец яркий, остальные пальцы упражнения обычные, лишние приглушены; играющий сейчас пульсирует; нажатие → onExplain(key).
 import { fingerStyle, RIGHT_KEYS, LEFT_KEYS } from './finger-style.js';
 
 /** Ряды легенды: правая рука, при left — ещё левая. */
@@ -15,11 +15,24 @@ export function legendActive(specs) {
   return out;
 }
 
+/**
+ * Состояние чипов: текущий палец шага — 'cur' (яркий), пальцы упражнения — 'used' (обычные), остальные — 'dim'.
+ * → Map ключ → {level, play}. Чистая функция (тестируется без DOM).
+ */
+export function legendState(keys, { current = null, used = [], playing = null } = {}) {
+  const cur = legendActive(current), use = legendActive(used);
+  const out = new Map();
+  for (const k of keys.map(String)) {
+    out.set(k, { level: cur.has(k) ? 'cur' : use.has(k) ? 'used' : 'dim', play: playing != null && String(playing) === k });
+  }
+  return out;
+}
+
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /**
  * createFingerLegend(el, {left=false, onExplain(key), active=[]}) →
- *  {setActive(specs), setPlaying(key|null), showLeft(bool), destroy()}
+ *  {setActive(current, used?), setPlaying(key|null), showLeft(bool), destroy()}
  */
 export function createFingerLegend(el, { left = false, onExplain, active = [] } = {}) {
   const root = h('div', 'fl');
@@ -45,19 +58,23 @@ export function createFingerLegend(el, { left = false, onExplain, active = [] } 
       root.append(row); rowEls.push(row);
     }
   };
-  let act = legendActive(active), playing = null, withLeft = left;
+  let used = active, current = null, playing = null, withLeft = left;
   const paint = () => {
+    const st = legendState([...chips.keys()], { current, used, playing });
     for (const [k, b] of chips) {
-      b.classList.toggle('on', act.has(k));
-      b.classList.toggle('dim', !act.has(k));
-      b.classList.toggle('play', playing === k);
+      const { level, play } = st.get(k);
+      b.classList.toggle('on', level === 'cur');
+      b.classList.toggle('used', level === 'used');
+      b.classList.toggle('dim', level === 'dim');
+      b.classList.toggle('play', play);
     }
   };
   build(withLeft); paint();
   el.append(root);
   return {
     el: root,
-    setActive(specs) { act = legendActive(specs); paint(); },
+    /** current — палец(ы) текущего шага (ярко); used — необязательно, пальцы упражнения (обычные). */
+    setActive(current_, used_) { current = current_; if (used_ !== undefined) used = used_; paint(); },
     setPlaying(key) { playing = key == null ? null : String(key); paint(); },
     showLeft(on) { if (!!on === withLeft) return; withLeft = !!on; build(withLeft); paint(); },
     destroy() { root.remove(); },

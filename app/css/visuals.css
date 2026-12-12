@@ -162,15 +162,21 @@
 .fl-square .fl-badge { border-radius: 9px; }
 .fl-ring .fl-badge { background: transparent; border: 2px solid #fff; color: #fff; }
 .fl-emoji { font-size: 24px; margin-left: 6px; }
-.fl-chip.dim { opacity: .42; }
-.fl-chip.on { opacity: 1; }
+.fl-chip { position: relative; }
+.fl-chip::before { content: ""; position: absolute; inset: -19px -2px; } /* невидимая зона нажатия ≥72 px, вёрстку не растит */
+.fl-chip.dim { opacity: .55; }
+.fl-chip.used { opacity: .9; }
+.fl-chip.on { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent); }
 .fl-chip.play { animation: fl-pulse .7s ease-in-out infinite; background: color-mix(in srgb, var(--c) 35%, rgba(10, 16, 48, .85)); }
 @keyframes fl-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
 .ex-legend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ex-legend-row .ex-mode { position: static; margin-left: auto; flex: none; }
+.ex-legend-row .ex-mode { position: static; margin-left: auto; flex: none; background: none !important; min-height: 0; padding: 0 4px; border-radius: 0; color: #ffe27a; font-size: 24px; pointer-events: none; }
+.ex-legend-row .ex-mode::after { content: ""; display: block; height: 3px; border-radius: 2px; background: currentColor; margin-top: 2px; }
 .ex-compact .fl-chip { min-height: 34px; padding-right: 10px; }
 .ex-compact .fl-badge { width: 30px; height: 30px; }
-.ex-compact .ex-legend-row .ex-mode-t { display: none; }
+.ex-compact .ex-legend-row .ex-mode { font-size: 22px; }
+.ex-compact .ex-legend-row .ex-mode-e { font-size: 22px; }
+.ex-compact .ex-legend-row .ex-mode-t { margin-left: 5px; }
 .ex-mode-e { font-size: 28px; }
 .ex-mode-t { margin-left: 8px; }
 .ex-compact { gap: 5px; }

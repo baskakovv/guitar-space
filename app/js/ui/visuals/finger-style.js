@@ -2,7 +2,7 @@
 // Правая рука — кружок с буквой, левая — скруглённый квадрат с цифрой, открытая струна — пустой кружок «0».
 // Цвета не совпадают с цветами струн и нот (проверяет тест); если оттенок близок, решает форма с подписью.
 
-const PINK = '#ff6fb5', TEAL = '#2cc7b0', LILAC = '#c9a8ff', SAND = '#e9c28a', GREEN = '#7fe08a';
+const PINK = '#ff6fb5', TEAL = '#2cc7b0', LILAC = '#c9a8ff', SAND = '#e9c28a', GREEN = '#b6e86a';
 
 const STYLES = {
   p: { hand: 'right', label: 'p', name: 'Большой', color: GREEN, shape: 'circle', emoji: '🐸' },
