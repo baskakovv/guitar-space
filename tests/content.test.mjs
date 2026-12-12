@@ -139,3 +139,15 @@ test('Z play: если в targets есть и третья, и первая ст
       }
     }
 });
+test('струны не называются «верх/низ»; нет «в»/«н» как имён струн и labels:"vn"', () => {
+  const re = /(?<![а-яё])(верх|низ|нижн)(?![а-яё]*к)|«[вн]»/iu;
+  const strings = (o, out = []) => {
+    if (typeof o === 'string') out.push(o);
+    else if (Array.isArray(o)) o.forEach(x => strings(x, out));
+    else if (o && typeof o === 'object') for (const v of Object.values(o)) strings(v, out);
+    return out;
+  };
+  for (const { f, data } of [...lessons, { f: 'common.json', data: common }])
+    for (const s of strings(data)) assert.ok(!re.test(s), `${f}: «${s}»`);
+  for (const { f, data } of lessons) assert.ok(!/"labels":\s*"(vn|fret)"/.test(JSON.stringify(data)), `${f}: labels vn/fret`);
+});
