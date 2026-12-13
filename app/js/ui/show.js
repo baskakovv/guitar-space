@@ -71,6 +71,12 @@ export function renderShow(el, show, app, opts = {}) {
         break;
       case 'hand': inner = renderHand(holder, { hand: show.hand, map: show.map }); break;
       case 'note': inner = note(holder, show); break;
+      case 'title': { // крупное название песни (песенник)
+        const t = h('div', { class: 'show-title' }, String(show.text ?? ''));
+        holder.replaceChildren(t);
+        inner = { destroy() { t.remove(); } };
+        break;
+      }
       case 'fretboard':
         safeImport('./visuals/fretboard.js').then((m) => {
           if (dead || !m?.renderFretboard) return;

@@ -273,3 +273,14 @@ test('вход звука: inputId и inputLabel переживают сохра
   }
   assert.equal(emptyState().settings.inputId, null);
 });
+
+test('knownNotes: открытые струны плюс ноты пройденных уроков', async () => {
+  const { knownNotes } = await import('../app/js/store/progress.js');
+  const lessons = { P1: { id: 'P1', teachesNotes: ['2-1'] }, P2: { id: 'P2', teachesNotes: ['2-3'] }, K1: { id: 'K1' } };
+  const s0 = emptyState();
+  assert.deepEqual([...knownNotes(s0, lessons)].sort(), ['1-0', '2-0', '3-0', '4-0', '5-0', '6-0']);
+  const s1 = completeLesson(completeLesson(s0, 'P1', 1, '2026-12-13'), 'K1', 3, '2026-12-13');
+  const k = knownNotes(s1, lessons);
+  assert.equal(k.size, 7);
+  assert.ok(k.has('2-1') && !k.has('2-3'));
+});

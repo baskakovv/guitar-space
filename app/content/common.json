@@ -508,5 +508,14 @@
   "louder": { "id": "C-strings-louder", "text": "Не слышу. Дёрни сильнее, большим пальцем (p) сверху вниз." },
   "ok": { "id": "C-strings-ok", "text": "Все шесть струн в строю! Гитара готова, летим дальше." },
   "dad": { "id": "C-strings-dad", "text": "Папа, подстрой, пожалуйста, подсвеченные струны тюнером. Мы пока подождём." }
+ },
+ "songbook": {
+  "intro": { "id": "C-songbook-intro", "text": "Песня из папиного песенника!" },
+  "watch": { "id": "C-songbook-watch", "text": "Сначала послушай, как она звучит." },
+  "piece": { "id": "C-songbook-piece", "text": "Сыграем кусочек. Я подожду каждую ноту." },
+  "together": { "id": "C-songbook-together", "text": "А теперь целиком, вместе со мной!" },
+  "perform": { "id": "C-songbook-perform", "text": "Твоё выступление! Я записываю." },
+  "shelf": { "id": "C-songbook-shelf", "text": "Это песни от папы. Выбирай!" },
+  "fresh": { "id": "C-songbook-fresh", "text": "Новая песня от папы!" }
  }
 }

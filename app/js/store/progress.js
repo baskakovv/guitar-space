@@ -153,6 +153,13 @@ export function completeLesson(s, lessonId, stars, dateISO) {
   };
 }
 
+/** Знакомые ноты Фёдора ('струна-лад'): открытые струны плюс teachesNotes всех пройденных уроков. lessons — {id: урок}. */
+export function knownNotes(s, lessons = {}) {
+  const out = new Set(['1-0', '2-0', '3-0', '4-0', '5-0', '6-0']);
+  for (const id of Object.keys(s.done ?? {})) for (const sf of lessons[id]?.teachesNotes ?? []) out.add(sf);
+  return out;
+}
+
 export function isUnlocked(s, lessonId, order) {
   if (s.settings.unlockAll) return true; // папа открыл всё: любой id, даже которого нет в порядке
   const i = order.indexOf(lessonId);
