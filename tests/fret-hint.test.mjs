@@ -1,0 +1,41 @@
+// Подсказка грифа над дорожкой: какие ноты показывать и когда перерисовывать.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hintTargets, hintAt, hintKey, hintFrets } from '../app/js/ui/visuals/fret-hint-logic.js';
+
+const ev = (beat, sf, durBeats = 1, extra = {}) => ({ beat, durBeats, sf: [].concat(sf), ...extra });
+const E = [ev(4, '1-0'), ev(5, '2-1'), ev(6, '2-1'), ev(7, '1-0'), ev(8, '2-3'), ev(9, ['3-2', '2-1', '1-0'])];
+const sfs = (h) => h?.marks.map((m) => m.sf) ?? null;
+
+test('подсказка: пока звучит открытая — ярко ближайшая нота с ладом, бледно следующая другая', () => {
+  const t = hintTargets(E, 4.2);
+  assert.deepEqual([t.now.idx, sfs(t.now), t.next.idx, sfs(t.next)], [1, ['2-1'], 4, ['2-3']]);
+  assert.deepEqual(t.now.marks[0], { sf: '2-1', finger: 1 });
+});
+test('подсказка: нота «прошла» через min(длительность, 0.5) доли', () => {
+  assert.equal(hintTargets(E, 5.49).now.idx, 1);
+  assert.equal(hintTargets(E, 5.5).now.idx, 2);
+});
+test('подсказка: аккорд — метки только у прижатых струн', () => {
+  assert.deepEqual(sfs(hintTargets(E, 8.6).now), ['3-2', '2-1']);
+  assert.equal(hintTargets(E, 8.6).next, null);
+});
+test('подсказка: впереди ладов нет → пусто', () => {
+  assert.deepEqual(hintTargets(E, 9.6), { now: null, next: null });
+});
+test('подсказка: палец — как у дорожки, своё значение события главнее', () => {
+  assert.equal(hintTargets([ev(0, '1-5')], 0).now.marks[0].finger, 4);
+  assert.equal(hintTargets([ev(0, '2-3', 1, { leftFinger: 4 })], 0).now.marks[0].finger, 4);
+});
+test('подсказка «Жду»: от ожидаемой ноты; открытая — ближайшая ладовая после неё', () => {
+  assert.deepEqual([hintAt(E, 3).now.idx, hintAt(E, 3).next.idx], [4, 5]);
+  assert.equal(hintAt(E, 1).now.idx, 1);
+});
+test('подсказка: ключ не зависит от повтора той же ноты', () => {
+  assert.equal(hintKey(hintTargets(E, 4.2)), hintKey({ now: { idx: 2, marks: [{ sf: '2-1', finger: 1 }] }, next: { idx: 4, marks: [{ sf: '2-3', finger: 3 }] } }));
+  assert.notEqual(hintKey(hintTargets(E, 4.2)), hintKey(hintTargets(E, 7.6)));
+});
+test('hintFrets: открытые — 0; лады до 5 — 5; песенник с 7-м ладом — 7; паузы и аккорды учтены', () => {
+  const song = (lv) => ({ bars: { green: [[{ sf: '1-0', d: 2 }, { rest: true, d: 2 }]], yellow: [[{ sf: ['2-1', '1-0'], d: 4 }]], red: [[{ sf: '1-7', d: 4 }]], ...lv } });
+  assert.deepEqual([hintFrets(song(), 'green'), hintFrets(song(), 'yellow'), hintFrets(song(), 'red')], [0, 5, 7]);
+});

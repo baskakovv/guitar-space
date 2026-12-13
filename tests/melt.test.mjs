@@ -52,3 +52,9 @@ test('melt: каким пальцем левой руки прижать (лад
   assert.equal(meltLeftFinger('2-3'), 3);
   assert.equal(meltLeftFinger('2-7'), null);
 });
+
+test('meltBoard: гриф в льдине, если есть хоть одна цель с ладом', async () => {
+  const { meltBoard } = await import('../app/js/steps/melt-logic.js');
+  assert.equal(meltBoard(['1-0', '3-0']), false);
+  assert.equal(meltBoard(['1-0', '2-1']), true);
+});

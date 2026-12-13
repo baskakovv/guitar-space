@@ -36,3 +36,6 @@ export function meltLeftFinger(sf) {
   const { fret } = parseSF(sf);
   return fret >= 1 && fret <= 4 ? fret : null;
 }
+
+/** Показывать ли гриф в шаге льдины: да, если хоть одна цель — нота с ладом (тогда во всех раундах). */
+export const meltBoard = (targets) => targets.some((sf) => parseSF(sf).fret > 0);
