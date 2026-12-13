@@ -5,14 +5,29 @@ import { splitTerms } from '../core/terms.js';
 export const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'oops', 'think'];
 
 /**
+ * Сколько реплика висит после голоса (мс). Голос её уже прочитал, а в упражнениях (широкая раскладка) тот же текст есть
+ * в карточке шага — облачко не должно подолгу закрывать кнопки. С подчёркнутыми словами — чуть дольше, чтобы успеть нажать.
+ */
+export function bubbleHoldMs({ wide = false, terms = false } = {}) {
+  if (wide) return terms ? 2500 : 1200;
+  return terms ? 4000 : 3000;
+}
+
+/**
  * createAkkordiy(el, voice, {base, matcher, onTerm(term), termsOn()}): термины словарика в реплике подчёркнуты пунктиром
  * и нажимаются (onTerm). termsOn() — настройка папы settings.explainTaps; без неё/без matcher реплика — обычный текст.
  */
 export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher = null, onTerm = null, termsOn = () => true } = {}) {
   const img = h('img', { class: 'akk-img', alt: 'Кот Аккордий', draggable: 'false', src: `${base}wave.webp` });
   const text = h('div', { class: 'bubble-text' });
-  const bubble = h('div', { class: 'bubble', hidden: true, onclick: () => clear() }, text);
+  const bubble = h('div', { class: 'bubble', hidden: true }, text);
   el.append(img, bubble);
+  // Облачко нажатия не перехватывает (pointer-events: none, кроме подчёркнутых слов), а любое касание экрана его прячет:
+  // ребёнок жмёт кнопку под репликой — реплика уходит. Касание подчёркнутого слова открывает объяснение, облачко остаётся.
+  globalThis.document?.addEventListener?.('pointerdown', (e) => {
+    if (bubble.hidden || e?.target?.closest?.('.term')) return;
+    clear();
+  }, true);
   // простой сервер (python -m http.server) иногда рвёт соединение при пачке запросов: пробуем загрузить позу ещё раз
   let retries = 0;
   img.addEventListener('error', () => {
@@ -60,11 +75,8 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
     bubble.classList.add('pop');
     try { await voice.say(l); } catch (e) { console.warn('say failed', e); }
     if (my !== sayToken) return;
-    // Текст остаётся ещё подольше: ребёнок читает по слогам.
-    const wide = document.body?.dataset?.layout === 'wide'; // облачко-тост над сценой не должно висеть долго
-    // реплика с подчёркнутыми словами висит не меньше 6 с: ребёнок читает по слогам и должен успеть нажать
-    const hold = wide ? 1800 : Math.max(8000, l.text.length * 180);
-    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, hasTerms ? Math.max(6000, hold) : hold);
+    const wide = document.body?.dataset?.layout === 'wide';
+    hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, bubbleHoldMs({ wide, terms: hasTerms }));
   }
 
   return {

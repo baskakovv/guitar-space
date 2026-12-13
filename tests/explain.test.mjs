@@ -7,7 +7,7 @@ import { createPlayLogic } from '../app/js/steps/play-logic.js';
 import { holdMute, releaseMute, muteFor } from '../app/js/steps/mic-util.js';
 import { createRoundGate } from '../app/js/steps/pulse-logic.js';
 import { explain, closeExplain } from '../app/js/ui/explain.js';
-import { createAkkordiy } from '../app/js/ui/akkordiy.js';
+import { createAkkordiy, bubbleHoldMs } from '../app/js/ui/akkordiy.js';
 import { emptyState, parse } from '../app/js/store/progress.js';
 
 const read = p => JSON.parse(readFileSync(p, 'utf8'));
@@ -225,6 +225,31 @@ test('akkordiy: в реплике подчёркнуто только перво
   dom.click(spans[0]);
   assert.deepEqual(asked, ['struna']);
   akk.clear(); await p; delete globalThis.document;
+});
+
+test('akkordiy: облачко не мешает кнопкам — любое касание экрана его прячет, касание подчёркнутого слова — нет', async () => {
+  const dom = fakeDom();
+  globalThis.Image = class {};
+  const el = dom.mk('div');
+  const matcher = buildTermMatcher([{ id: 'struna', forms: ['струну'] }]);
+  const akk = createAkkordiy(el, { say: () => new Promise(() => {}) }, { matcher, onTerm: () => {}, termsOn: () => true });
+  akk.say({ id: 'x', text: 'Тронь струну.' });
+  const bubble = find(el, 'bubble');
+  assert.equal(bubble.hidden, false);
+  const term = find(el, 'bubble-text').children.find(c => c.className?.includes('term'));
+  dom.docL.pointerdown.forEach(f => f({ target: { closest: (sel) => (sel === '.term' ? term : null) } }));
+  assert.equal(bubble.hidden, false, 'нажали подчёркнутое слово — облачко остаётся (откроется объяснение)');
+  dom.docL.pointerdown.forEach(f => f({ target: { closest: () => null } }));
+  assert.equal(bubble.hidden, true, 'нажали кнопку (даже пока кот говорит) — облачко убралось');
+  dom.docL.pointerdown.forEach(f => f({ target: {} })); // текстовый узел без closest — не падаем
+  delete globalThis.document;
+});
+
+test('akkordiy: после голоса облачко держится недолго — текст уже прочитан вслух и есть в карточке шага', () => {
+  assert.equal(bubbleHoldMs({ wide: true }), 1200);
+  assert.equal(bubbleHoldMs({ wide: true, terms: true }), 2500, 'подчёркнутое слово ещё можно успеть нажать');
+  assert.equal(bubbleHoldMs({}), 3000);
+  assert.equal(bubbleHoldMs({ terms: true }), 4000);
 });
 
 test('explain.js: Enter закрывает карточку («Понятно» с клавиатуры или педали), а глобальные клавиши под ней молчат', async () => {
