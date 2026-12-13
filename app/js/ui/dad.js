@@ -42,7 +42,8 @@ export function dadGate(el, app, onPass, onBack = () => showScreen('home')) {
   el.append(h('div', { class: 'center-wrap' }, h('div', { class: 'gate-title' }, 'Только для взрослых'), panel));
 }
 
-function confirmDialog(el, question, yes, onYes) {
+/** Окно «Точно?»: вопрос, кнопка-подтверждение и «Отмена». */
+export function confirmDialog(el, question, yes, onYes) {
   const close = () => back.remove();
   const back = h('div', { class: 'modal-back' },
     h('div', { class: 'panel modal' },
@@ -53,7 +54,8 @@ function confirmDialog(el, question, yes, onYes) {
   el.append(back);
 }
 
-function download(name, text) {
+/** Скачать текст файлом (JSON). */
+export function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = h('a', { href: url, download: name });
   document.body.append(a);
@@ -179,6 +181,10 @@ function panelScreen(el, app, note = '') {
         }, '💾 Сохранить в файл'),
         h('button', { class: 'btn btn-teal', onclick: () => fileInput.click() }, '📂 Загрузить из файла'),
         fileInput, msg, storageLine),
+      h('div', { class: 'panel dad-card' },
+        h('div', { class: 'panel-title' }, 'Песенник'),
+        h('p', { class: 'hint' }, 'Песни из файлов Guitar Pro и MIDI: Аккордий сам упростит их для Фёдора. Файл можно прислать сюда через «Поделиться → Аккордий».'),
+        h('button', { class: 'btn btn-gold', onclick: () => showScreen('songbook', { pass: true }) }, '🎼 Песенник')),
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Звук'),
         h('div', { class: 'hint' }, app.mic?.state === 'ok' ? '🎤 Микрофон включён ✓' : '🎤 Микрофон выключен'),

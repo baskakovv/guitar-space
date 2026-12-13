@@ -22,6 +22,7 @@ import { registerSongs } from './ui/songs.js';
 import { registerTrainings } from './ui/trainings.js';
 import { validateTrainings } from './core/lesson.js';
 import { registerSoundcheck } from './ui/soundcheck.js';
+import { registerSongbook } from './ui/songbook.js';
 import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
@@ -121,6 +122,7 @@ async function boot() {
   registerSongs();
   registerTrainings();
   registerSoundcheck();
+  registerSongbook();
   globalThis.app = app; // для отладки и проверок в консоли
   keepAwake(); // экран не гаснет во время занятия (15 мин без касаний — отпускаем)
   installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)
@@ -130,7 +132,11 @@ async function boot() {
   const devScreen = dev ? params.get('screen') : null;
   if (devLesson) await showScreen('lesson', { lessonId: devLesson, step: Number(params.get('step')) || 0 });
   else if (devScreen) await showScreen(devScreen, { demo: params.get('demo') || undefined });
-  else await showScreen('start');
+  else if (params.has('share')) { // «Поделиться → Аккордий»: файлы уже во входящих (sw.js), песенник — за папиным замком
+    history.replaceState(null, '', location.pathname); // перезагрузка не откроет песенник снова
+    app.voice.load?.().catch?.(() => {});
+    await showScreen('songbook', { share: params.get('share') === '1' });
+  } else await showScreen('start');
 }
 
 boot().catch((e) => {
