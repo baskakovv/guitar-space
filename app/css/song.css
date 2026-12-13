@@ -154,15 +154,16 @@
 .my-new { position: absolute; top: -10px; right: 10px; padding: 2px 12px; border-radius: 999px; background: #ffd76a; color: #2a1a00; font-size: 17px; font-weight: 800; }
 
 /* ---------- подсказка грифа над дорожкой песни ---------- */
-.sg-hint .fb-marks, .sg-hint .fb-cells { transition: opacity .15s; }
-.sg-hint.fh-swap .fb-marks, .sg-hint.fh-swap .fb-cells { opacity: .35; transition: none; }
+.sg-hint .fb-mark-in { animation: none; } /* метки подсказки не «выпрыгивают» на каждой ноте: смена — мягкое проявление слоя (fret-hint.js) */
 .sg-hint .fb { transition: opacity .3s; }
 .sg-hint.fh-off .fb { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .sg-hint .fb, .sg-hint .fb-marks, .sg-hint .fb-cells { transition: none; } }
-.sg.has-hint .sg-hint { flex: none; height: clamp(160px, 28vh, 240px); display: flex; align-items: stretch; justify-content: flex-start; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .sg-hint .fb { transition: none; } }
+.sg-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
+/* по высоте уступает подсказка (до 120), дорожка держит 300; только если и так не влезает — ужимается дорожка */
+.sg.has-hint .sg-hint { flex: 0 1000 clamp(160px, 28vh, 240px); min-height: 120px; display: flex; align-items: stretch; justify-content: flex-start; }
 .sg-hint .fb { width: auto; height: 100%; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 24px; background: rgba(10, 16, 48, .78); border: 2px solid rgba(126, 240, 217, .38); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
 /* под подсказкой дорожка всегда вписана в своё место: строка «Такты:» или поворот экрана до нового прохода — дорожка уже, а не поверх кнопок */
-.sg.has-hint .sg-lane { align-items: stretch; }
+.sg.has-hint .sg-lane { align-items: stretch; flex: 1 1 300px; min-height: 0; } /* сжатие: подсказка (×1000) уступает первой; сумма меньше 1 раздала бы лишь долю нехватки */
 .sg.has-hint .sg-lane-box, .sg.has-hint .sg-lane-slot { height: 100%; }
 .sg.has-hint .sg-lane .lane { height: 100%; box-sizing: border-box; }
 .sg.has-hint .sg-lane .lane-svg { height: 100%; }

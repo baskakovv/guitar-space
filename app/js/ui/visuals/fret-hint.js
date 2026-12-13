@@ -3,7 +3,7 @@
 import { renderFretboard } from './fretboard.js';
 import { hintTargets, hintAt, hintKey } from './fret-hint-logic.js';
 
-const raf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : fn());
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** createFretHint(el, {events, frets}, render?) → {update(beatNow), wait(idx), destroy()} */
 export function createFretHint(el, { events, frets }, render = renderFretboard) {
@@ -19,8 +19,9 @@ export function createFretHint(el, { events, frets }, render = renderFretboard) 
     const off = !t.now;
     el.classList.toggle('fh-off', off);
     if (off) return; // гаснет со старыми метками; новые нарисуем, когда появятся
-    if (!first) { el.classList.add('fh-swap'); raf(() => el.classList.remove('fh-swap')); }
     fb.setMarks([...(t.next?.marks ?? []).map((m) => ({ ...m, dim: true })), ...t.now.marks]);
+    // смена — мягкое проявление всего слоя меток (метки подсказки не «выпрыгивают», см. song.css)
+    if (!first && !calm()) fb.el?.querySelector?.('.fb-marks')?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
   }
 
   return {

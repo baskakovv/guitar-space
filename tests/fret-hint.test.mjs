@@ -85,3 +85,18 @@ test('createFretHint «Жду»: wait(idx) не меняет метки, пок�
   h.wait(5);
   assert.deepEqual(calls.at(-1).filter((m) => !m.dim).map((m) => m.sf), ['3-2', '2-1']);
 });
+
+test('финал: смена меток — мягкое проявление слоя меток (около 150 мс), первый показ без анимации', async () => {
+  const { createFretHint } = await import('../app/js/ui/visuals/fret-hint.js');
+  const anims = [];
+  const layer = { animate: (kf, o) => { anims.push(o.duration); return {}; } };
+  const render = () => ({ el: { querySelector: (q) => (q === '.fb-marks' ? layer : null) }, setMarks() {}, destroy() {} });
+  const h = createFretHint(fakeEl(), { events: E, frets: 5 }, render);
+  h.update(-1);
+  assert.equal(anims.length, 0, 'первый показ — без анимации');
+  h.update(5.6); // та же нота до (повтор) — ничего не меняется
+  assert.equal(anims.length, 0);
+  h.update(6.6); // теперь ярко ре
+  assert.equal(anims.length, 1);
+  assert.ok(anims[0] >= 100 && anims[0] <= 200);
+});

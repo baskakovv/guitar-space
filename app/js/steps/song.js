@@ -85,7 +85,9 @@ export async function run(stage, step, app, ui) {
   laneHost.append(h('div', { class: 'sg-lane-box' }, laneSlot, modeTag, result));
   const loopRow = h('div', { class: 'sg-loop', hidden: true }, h('span', { class: 'sg-loop-cap' }, 'Такты:'));
   const ctl = h('div', { class: 'sg-ctl' });
-  root.append(...(settingsNow().fingerLegend !== false ? [legendRow] : []), ...(hintHost ? [hintHost] : []), laneHost, loopRow, ctl);
+  // с подсказкой: подсказка и дорожка — одна сцена, итог накрывает обе (высокий итог не уходит за край экрана)
+  const playArea = hintHost ? h('div', { class: 'sg-stage' }, hintHost, laneHost, result) : laneHost;
+  root.append(...(settingsNow().fingerLegend !== false ? [legendRow] : []), playArea, loopRow, ctl);
   stage.append(root);
   ui.onCancel(() => { teardown(); root.remove(); });
 
@@ -378,7 +380,7 @@ export async function run(stage, step, app, ui) {
     const i = r.idx;
     if (r.kind === 'hit') {
       lane.mark(i, 'hit');
-      if (waitLogic.isDone()) { paintFinger(null); waitDone?.('done'); return; }
+      if (waitLogic.isDone()) { paintFinger(null); hint?.wait(cur.events.length); waitDone?.('done'); return; } // впереди пусто — подсказка гаснет
       glide(waitLogic.beat()); waitFinger();
     } else {
       lane.mark(i, 'wrong');
