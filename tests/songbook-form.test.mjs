@@ -46,3 +46,10 @@ test('defaultRange: длиннее 32 — первые 16; секция на 9�
   const intro = { masterBars: bars(40, { 0: { section: 'Вступление' }, 4: { section: 'Куплет' } }) };
   assert.deepEqual(defaultRange(intro, playOrder(intro.masterBars)), [0, 15]);
 });
+test('defaultRange: с дорожкой — кусок начинается с первого такта, где у неё есть ноты', () => {
+  const m = { masterBars: bars(40), tracks: [{ notes: [{ bar: 24 }, { bar: 30 }] }] };
+  assert.deepEqual(defaultRange(m, playOrder(m.masterBars), 0), [24, 39]);
+  const long = { masterBars: bars(80), tracks: [{ notes: [{ bar: 10 }] }] };
+  assert.deepEqual(defaultRange(long, playOrder(long.masterBars), 0), [10, 25]);
+  assert.deepEqual(defaultRange(long, playOrder(long.masterBars)), [0, 15]);
+});

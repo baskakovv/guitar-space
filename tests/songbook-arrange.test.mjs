@@ -135,3 +135,25 @@ test('reportText: только ненулевые пункты, пустой —
   assert.equal(reportText({ grace: 0, folded: 0, cut: 0, rebar: 0, tied: 0, tracksDropped: 0, bass: 0 }), 'Ничего упрощать не пришлось');
   assert.equal(reportText({ grace: 0, folded: 1, cut: 5, rebar: 2, tied: 0, tracksDropped: 1, bass: 0 }), '1 нота перенесена на октаву · 5 нот обрезано на тактовой черте · такты другого размера переложены · ударные заменены метрономом');
 });
+
+// --- прогон корпуса (Task 6): воспроизведения на синтетике ---
+test('корпус: триоли — сумма долей такта точная, loadSong не падает', async () => {
+  const third = 1 / 3;
+  const m = model({ bars: [mb(3, 4)], tracks: [{ name: 'M', notes: [0, 1, 2, 3, 4, 5].map((i) => n(0, i * third, third, 60 + (i % 3))).concat([n(0, 2, 1, 64)]) }] });
+  const { song } = await build(m, { shift: 0 });
+  for (const lv of ['green', 'yellow', 'red']) assert.equal(sum(song.bars[lv][0]), 3);
+  loadSong(song);
+});
+test('корпус: мелодия вступает после 8 тактов вступления — кусок начинается с её первого такта', async () => {
+  const bars = Array.from({ length: 40 }, (_, i) => mb(2, 4, { section: i % 8 === 0 ? `S${i}` : null }));
+  const vocal = Array.from({ length: 16 }, (_, k) => n(8 + k, 0, 2, 60 + (k % 5)));
+  const piano = Array.from({ length: 40 }, (_, k) => n(k, 0, 2, 48));
+  const { song } = await build(model({ bars, tracks: [{ name: 'Vocal', notes: vocal }, { name: 'Piano', notes: piano }] }));
+  assert.equal(song.settings.track, 0);
+  assert.deepEqual(song.settings.range, [8, 15]);
+  assert.equal(notesOf(song, 'yellow').length, 8);
+});
+test('корпус: мелодия записана высоко (75–90) — сдвиг ищется вокруг нужной октавы, без переносов', () => {
+  const r = chooseShift([75, 77, 79, 80, 82, 84, 86, 87, 89, 90]);
+  assert.equal(r.folded, 0);
+});

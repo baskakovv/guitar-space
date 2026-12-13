@@ -27,10 +27,14 @@ function noteCost(midi, known) {
   if (string === 4) return known.has(sf) ? 2 : 3;
   return known.has(sf) ? 5 : 6;
 }
-/** Лучший сдвиг тональности (−12…+12) для мелодии: {shift, cost, folded}. При равенстве — меньший |сдвиг|, затем вверх. */
+/** Лучший сдвиг тональности для мелодии: {shift, cost, folded}. Перебор −12…+12 вокруг октавы, где середина
+ *  мелодии ближе всего к струнам 1–3 (мелодия, записанная высоко или низко, сначала переносится октавами).
+ *  При равенстве — меньший |сдвиг|, затем вверх. */
 export function chooseShift(midis, known = OPEN) {
+  const sorted = [...midis].sort((a, b) => a - b);
+  const base = sorted.length ? 12 * Math.round((62 - sorted[sorted.length >> 1]) / 12) : 0;
   let best = null;
-  for (let shift = -12; shift <= 12; shift++) {
+  for (let shift = base - 12; shift <= base + 12; shift++) {
     let cost = 0, folded = 0;
     for (const m of midis) { const c = noteCost(m + shift, known); cost += c; if (c === 10) folded++; }
     const better = !best || cost < best.cost || (cost === best.cost && (Math.abs(shift) < Math.abs(best.shift) || (Math.abs(shift) === Math.abs(best.shift) && shift > 0)));
@@ -95,7 +99,7 @@ export async function buildSong(model, opts) {
   const order = playOrder(model.masterBars);
   if (!order.length) throw new Error('В файле нет тактов');
   const track = opts.track ?? pickMelodyTrack(model);
-  const range = opts.range ?? defaultRange(model, order);
+  const range = opts.range ?? defaultRange(model, order, track);
   const seg = order.slice(range[0], range[1] + 1);
   const first = model.masterBars[seg[0]];
   const full = (b) => (b.num * 4) / b.den;
@@ -169,14 +173,14 @@ export async function buildSong(model, opts) {
     let cur = a;
     for (const x of melody) {
       if (x.S < a || x.S >= b) continue;
-      if (x.S > cur) bar.push({ rest: true, d: r6((x.S - cur) / G) });
+      if (x.S > cur) bar.push({ rest: true, d: (x.S - cur) / G });
       const e = Math.min(x.E, b);
-      const note = { sf: sfOf(x), d: r6((e - x.S) / G) };
+      const note = { sf: sfOf(x), d: (e - x.S) / G }; // без округления: сумма долей такта должна сойтись точно
       if (x.syl) note.syl = x.syl;
       bar.push(note);
       cur = e;
     }
-    if (cur < b) bar.push({ rest: true, d: r6((b - cur) / G) });
+    if (cur < b) bar.push({ rest: true, d: (b - cur) / G });
     return bar;
   });
   report.cut = melody.filter((x) => bounds.some(([, b]) => x.S < b && x.E > b)).length;

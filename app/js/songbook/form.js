@@ -36,11 +36,19 @@ export function sections(model, order) {
   return out;
 }
 
-/** Кусок по умолчанию [from, to] (позиции в order): до 32 тактов — вся песня; иначе первые 16, а секция,
- *  начавшаяся на 9–16-м такте, обрезает кусок перед собой (в сборнике это следующая песня). */
-export function defaultRange(model, order) {
+/** Кусок по умолчанию [from, to] (позиции в order). Начинается с первого такта, где у дорожки track есть ноты
+ *  (вступление без мелодии пропускается). Песня до 32 тактов — до конца; иначе 16 тактов, а секция,
+ *  начавшаяся на 9–16-м такте куска, обрезает его перед собой (в сборнике это следующая песня). */
+export function defaultRange(model, order, track = null) {
   const n = order.length;
-  if (n <= 32) return [0, Math.max(0, n - 1)];
-  const cut = sections(model, order).find((s) => s.from >= 8 && s.from <= 15);
-  return [0, cut ? cut.from - 1 : 15];
+  const notes = track == null ? null : model.tracks?.[track]?.notes;
+  let start = 0;
+  if (notes?.length) {
+    const bars = new Set(notes.map((x) => x.bar));
+    const pos = order.findIndex((bi) => bars.has(bi));
+    if (pos > 0) start = pos;
+  }
+  if (n <= 32) return [start, Math.max(start, n - 1)];
+  const cut = sections(model, order).find((s) => s.from >= start + 8 && s.from <= start + 15);
+  return [start, cut ? cut.from - 1 : Math.min(n - 1, start + 15)];
 }
