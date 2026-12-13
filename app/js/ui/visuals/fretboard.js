@@ -7,8 +7,8 @@ import { s, inkOn, tween } from './svg.js';
 
 const NECK_Y = 18;
 const VB_X = -16, VB_W = 1032;
-const NUT_X = 168, NECK_W = 500, NECK_END = NUT_X + NECK_W;
-const STR_X0 = 96, STR_X1 = 968;
+const NUT_X = 168;
+const STR_X0 = 96;
 const ZONE_X = 770, ZONE_W = 140, ZONE_C = ZONE_X + ZONE_W / 2;
 const LATIN = { 1: 'E', 2: 'B', 3: 'G', 4: 'D', 5: 'A', 6: 'E' };
 const solfege = n => midiToName(OPEN_STRINGS[n - 1].midi).solfege;
@@ -19,10 +19,16 @@ let uid = 0;
  * renderFretboard(el, {frets=5, labels, marks, target:{string, finger?}, rest?}) →
  * {setTarget(t|null, rest?), setMarks(m), pluck(string, kind:'hit'|'wrong'|'demo'), destroy()}.
  * rest по умолчанию = restString(target.finger, target.string): стоп-метка только у p.
+ * neckOnly — только шейка (подсказка над дорожкой, льдина): без корпуса, розетки и зоны правой руки, метки крупнее; target не используется.
+ * neckW — ширина шейки в единицах viewBox (по умолчанию 500). Метка {sf, finger, dim?}: dim — бледная (следующая нота), рисуется под яркими.
  */
 export function renderFretboard(el, opts = {}) {
   const id = `fb${++uid}`;
   const compact = !!opts.compact;
+  const neckOnly = !!opts.neckOnly;
+  const NECK_W = opts.neckW ?? 500, NECK_END = NUT_X + NECK_W;
+  const STR_X1 = neckOnly ? NECK_END + 12 : 968;
+  const MARK_K = neckOnly ? 1.25 : 1; // в подсказке метки крупнее
   const namePill = opts.namePill !== false;
   const HEAD = !namePill ? 10 : compact ? 48 : 58;                 // шапка над грифом: имя пальца
   const NECK_H = compact ? 232 : 284;
@@ -37,7 +43,7 @@ export function renderFretboard(el, opts = {}) {
   const vibs = new Map();
   const running = new Set();
 
-  const svg = s('svg', { class: 'fb', viewBox: `${VB_X} 0 ${VB_W} ${VB_H}`, role: 'img', 'aria-label': 'Гриф гитары' });
+  const svg = s('svg', { class: neckOnly ? 'fb fb-neck' : 'fb', viewBox: `${VB_X} 0 ${neckOnly ? NECK_END + 24 - VB_X : VB_W} ${VB_H}`, role: 'img', 'aria-label': 'Гриф гитары' });
   svg.append(s('defs', {},
     s('linearGradient', { id: `${id}-neck`, x1: 0, y1: 0, x2: 0, y2: 1 },
       s('stop', { offset: 0, 'stop-color': '#6b3f20' }), s('stop', { offset: .5, 'stop-color': '#4a2a14' }), s('stop', { offset: 1, 'stop-color': '#3a200f' })),
@@ -56,19 +62,20 @@ export function renderFretboard(el, opts = {}) {
 
   // ---- дерево
   const wood = s('g', { class: 'fb-wood' });
-  wood.append(
+  wood.append(...[
     s('rect', { x: 0, y: NECK_Y, width: NUT_X, height: NECK_H, rx: 26, fill: `url(#${id}-head)`, stroke: '#7ef0d9', 'stroke-opacity': .25, 'stroke-width': 2 }),
-    s('path', { d: `M${NECK_END - 4} ${NECK_Y - 4} H${VB_W - 56} Q${VB_W - 20} ${NECK_Y - 4} ${VB_W - 20} ${NECK_Y + 40} V${NECK_Y + NECK_H - 40} Q${VB_W - 20} ${NECK_Y + NECK_H + 4} ${VB_W - 56} ${NECK_Y + NECK_H + 4} H${NECK_END - 4} Z`, fill: `url(#${id}-body)` }),
-    s('rect', { x: NUT_X, y: NECK_Y, width: NECK_W + 4, height: NECK_H, fill: `url(#${id}-neck)` }));
+    neckOnly ? null : s('path', { d: `M${NECK_END - 4} ${NECK_Y - 4} H${VB_W - 56} Q${VB_W - 20} ${NECK_Y - 4} ${VB_W - 20} ${NECK_Y + 40} V${NECK_Y + NECK_H - 40} Q${VB_W - 20} ${NECK_Y + NECK_H + 4} ${VB_W - 56} ${NECK_Y + NECK_H + 4} H${NECK_END - 4} Z`, fill: `url(#${id}-body)` }),
+    s('rect', { x: NUT_X, y: NECK_Y, width: NECK_W + 4, height: NECK_H, fill: `url(#${id}-neck)` })].filter(Boolean)); // в режиме «только шейка» без корпуса
   for (let k = 0; k < 7; k++) {
     const y = NECK_Y + 16 + k * 42 + (k % 2) * 6;
     wood.append(s('path', { d: `M${NUT_X} ${y} q${NECK_W / 3} ${k % 2 ? 6 : -6} ${NECK_W / 2} 0 t${NECK_W / 2} 0`, stroke: '#2a150a', 'stroke-opacity': .35, 'stroke-width': 2, fill: 'none' }));
   }
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < (neckOnly ? 0 : 6); k++) {
     const y = NECK_Y + 20 + k * 50;
     wood.append(s('path', { d: `M${NECK_END} ${y} q60 ${k % 2 ? 8 : -8} 120 0 t120 0 t110 0`, stroke: '#7a4310', 'stroke-opacity': .35, 'stroke-width': 3, fill: 'none' }));
   }
-  root.append(wood,
+  root.append(wood);
+  if (!neckOnly) root.append(
     s('circle', { cx: ZONE_C, cy: mid, r: 100, fill: '#8a4f1c', opacity: .55 }),
     s('circle', { cx: ZONE_C, cy: mid, r: 93, fill: `url(#${id}-hole)`, stroke: '#f2c27a', 'stroke-width': 7 }),
     s('circle', { cx: ZONE_C, cy: mid, r: 78, fill: 'none', stroke: '#c98d3e', 'stroke-width': 3, 'stroke-dasharray': '3 9', 'stroke-linecap': 'round', opacity: .8 }),
@@ -87,7 +94,7 @@ export function renderFretboard(el, opts = {}) {
   const numY = NECK_Y + NECK_H + 40;
   for (let n = 1; n <= frets; n++) root.append(s('text', { x: NUT_X + noteCenterX(n, frets, NECK_W), y: numY, 'text-anchor': 'middle', class: 'fb-fretnum', text: n }));
   root.append(s('text', { x: NUT_X - 22, y: numY, 'text-anchor': 'middle', class: 'fb-fretnum fb-fretnum-open', text: '0' }));
-  root.append(s('rect', { class: 'fb-zone', x: ZONE_X, y: NECK_Y + 8, width: ZONE_W, height: NECK_H - 16, rx: 34 }));
+  if (!neckOnly) root.append(s('rect', { class: 'fb-zone', x: ZONE_X, y: NECK_Y + 8, width: ZONE_W, height: NECK_H - 16, rx: 34 }));
 
   const cells = s('g', { class: 'fb-cells' });
   root.append(cells);
@@ -178,7 +185,8 @@ export function renderFretboard(el, opts = {}) {
 
   function drawMarks() {
     markLayer.replaceChildren(); cells.replaceChildren();
-    for (const m of marks) {
+    const ordered = [...marks.filter((m) => m.dim), ...marks.filter((m) => !m.dim)]; // бледные под яркими
+    for (const m of ordered) {
       const { string, fret } = parseSF(m.sf);
       if (fret > frets) continue;
       const midi = sfToMidi(m.sf);
@@ -187,8 +195,8 @@ export function renderFretboard(el, opts = {}) {
       const x = NUT_X + noteCenterX(fret, frets, NECK_W);
       const x0 = fret === 0 ? NUT_X - 70 : NUT_X + fretX(fret - 1, frets, NECK_W);
       const x1 = fret === 0 ? NUT_X - 8 : NUT_X + fretX(fret, frets, NECK_W);
-      cells.append(s('rect', { x: x0 + 4, y: y - 24, width: x1 - x0 - 8, height: 48, rx: 14, fill: nm.color, opacity: .24 }));
-      const g = s('g', { class: 'fb-mark', transform: `translate(${x} ${y})` });
+      cells.append(s('rect', { x: x0 + 4, y: y - 24, width: x1 - x0 - 8, height: 48, rx: 14, fill: nm.color, opacity: m.dim ? .1 : .24 }));
+      const g = s('g', { class: m.dim ? 'fb-mark dim' : 'fb-mark', transform: `translate(${x} ${y})${MARK_K !== 1 ? ` scale(${MARK_K})` : ''}`, opacity: m.dim ? 0.4 : undefined });
       // левая рука — скруглённый квадрат цвета пальца с цифрой (рамка — цвет ноты); открытая — пустой кружок «0»
       const inner = s('g', { class: 'fb-mark-in' }, s('circle', { r: 27, fill: '#000', opacity: .3, cy: 3 }));
       if (fret === 0) inner.append(fingerBadge(0, { r: 25, ring: nm.color, strokeW: 5, fontSize: 34 }));
