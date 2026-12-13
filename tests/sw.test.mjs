@@ -204,6 +204,18 @@ test('updateNow: установка упала (файл не скачался) 
   e.reg.installing = null;
   assert.equal(await updateNow(quick), 'offline');
 });
+test('initSw: таймеры по умолчанию вызываются без чужого this (в браузере obj.setInterval() — Illegal invocation)', async () => {
+  const e = fakeEnv({ controller: true });
+  const real = { setTimeout: globalThis.setTimeout, setInterval: globalThis.setInterval };
+  const strict = (name) => function (...a) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return name === 'i' ? 1 : 2; };
+  globalThis.setInterval = strict('i'); globalThis.setTimeout = strict('t');
+  try {
+    const { timers, ...opts } = e.opts;
+    await initSw(opts); // без подмены таймеров — как в приложении
+  } finally { Object.assign(globalThis, real); }
+  assert.equal(await updateNow({ settleMs: 20, timeoutMs: 200 }), 'applying', 'initSw дошла до конца: кнопка видит service worker');
+});
+
 test('initSw: сама проверяет обновление каждые 30 минут и при входе на главный (не чаще раза в 5 минут)', async () => {
   let t = 0;
   const e = fakeEnv({ controller: true, waiting: false, now: () => t });

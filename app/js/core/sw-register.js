@@ -33,7 +33,7 @@ function makeBanner(doc, onTap) {
   return b;
 }
 
-export async function initSw({ loc = location, nav = navigator, doc = document, reload = () => location.reload(), now = () => Date.now(), timers = { setTimeout, setInterval }, observe = (body, fn) => new MutationObserver(fn).observe(body, { attributes: true, attributeFilter: ['data-screen'] }) } = {}) {
+export async function initSw({ loc = location, nav = navigator, doc = document, reload = () => location.reload(), now = () => Date.now(), timers = { setTimeout: (f, ms) => setTimeout(f, ms), setInterval: (f, ms) => setInterval(f, ms) }, observe = (body, fn) => new MutationObserver(fn).observe(body, { attributes: true, attributeFilter: ['data-screen'] }) } = {}) {
   ctl = null;
   if (!('serviceWorker' in nav)) return;
   if (!shouldRegister(loc)) { await cleanup(); return; }
