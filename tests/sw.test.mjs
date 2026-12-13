@@ -114,7 +114,7 @@ function fakeEnv({ controller, waiting = true, now = () => 0 }) {
   doc.body.append = () => {};
   const swl = {}; const regl = {};
   const posted = [];
-  const waitingW = { state: 'installed', postMessage: (m) => posted.push(m), addEventListener: (e, f) => { waitingW.on = f; } };
+  const waitingW = { state: 'installed', postMessage: (m) => posted.push(m), ls: [], addEventListener: (e, f) => { waitingW.ls.push(f); }, on: () => waitingW.ls.forEach((f) => f()) };
   const reg = { waiting: waiting ? waitingW : null, installing: null, addEventListener: (e, f) => { regl[e] = f; }, updates: 0, update: async () => { reg.updates++; } };
   const nav = { serviceWorker: { controller: controller ? {} : null, register: async () => reg, addEventListener: (e, f) => { swl[e] = f; } } };
   let obs = null; let reloads = 0; let tick = null;
@@ -167,6 +167,11 @@ test('updateNow: обновление уже скачано (ждёт) — SKIP_
   await initSw(e.opts);
   assert.equal(await updateNow(quick), 'applying');
   assert.deepEqual(e.posted, [{ type: 'SKIP_WAITING' }]);
+  e.waitingW.state = 'activated'; e.reg.waiting = null; e.reg.active = e.waitingW; e.waitingW.on(); // как в браузере
+  assert.equal(e.reloads(), 1, 'новая версия встала — перезапуск');
+  e.swl.controllerchange();
+  assert.equal(e.reloads(), 1, 'второй раз не перезапускаем');
+  assert.equal(await updateNow(quick), 'latest', 'после установки «скачано» больше не повторяется');
 });
 test('updateNow: новой версии на сайте нет — latest', async () => {
   const e = fakeEnv({ controller: true, waiting: false });
@@ -182,6 +187,8 @@ test('updateNow: нашлась новая версия, скачалась — 
   e.reg.update = async () => { e.reg.installing = w; e.regl.updatefound?.(); setTimeout(() => { e.reg.installing = null; e.reg.waiting = w; w.set('installed'); }, 30); };
   assert.equal(await updateNow(quick), 'applying');
   assert.deepEqual(w.posted, [{ type: 'SKIP_WAITING' }]);
+  w.set('activated');
+  assert.equal(e.reloads(), 1, 'перезапуск и без смены контроллера (первая установка на этой странице)');
 });
 test('updateNow: новая версия нашлась чуть позже update() (updatefound) — тоже ставится', async () => {
   const e = fakeEnv({ controller: true, waiting: false });

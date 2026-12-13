@@ -54,17 +54,20 @@ export async function initSw({ loc = location, nav = navigator, doc = document, 
     if (doc.body.dataset.screen === 'home' && now() - checkedAt >= CHECK_GAP_MS) check(); // вернулись на главный — заодно проверим
   });
   let reloading = false;
+  const reloadOnce = () => { if (reloading) return; reloading = true; reload(); };
   const hadController = !!sw.controller;
   sw.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return; // первая установка: перезагрузка не нужна
-    reloading = true; reload();
+    if (!hadController) return; // первая установка: перезагрузка не нужна
+    reloadOnce();
   });
   reg = await sw.register('sw.js', { updateViaCache: 'none' });
   checkedAt = now(); // регистрация сама сверила sw.js с сайтом
   const found = new Set(); // ждущие updatefound (кнопка «Проверить обновление»)
   const setWaiting = (w) => {
     waiting = w; refresh();
-    w.addEventListener('statechange', () => { if (w.state === 'redundant' && waiting === w) { waiting = null; banner.disabled = false; refresh(); } });
+    w.addEventListener('statechange', () => {
+      if ((w.state === 'redundant' || w.state === 'activated') && waiting === w) { waiting = null; banner.disabled = false; refresh(); }
+    });
   };
   const watch = (w) => w.addEventListener('statechange', () => {
     if (w.state === 'installed' && sw.controller) setWaiting(w);
@@ -78,8 +81,14 @@ export async function initSw({ loc = location, nav = navigator, doc = document, 
   ctl = {
     reg, found,
     waiting: () => waiting,
-    apply(w) { (w ?? waiting)?.postMessage({ type: 'SKIP_WAITING' }); }, // смена контроллера → reload (слушатель выше)
-    reload,
+    // папа сам нажал «обновить»: перезапуск, как только новая версия встала (смена контроллера бывает не всегда — первая установка)
+    apply(w) {
+      const x = w ?? waiting;
+      if (!x) return;
+      x.addEventListener('statechange', () => { if (x.state === 'activated') reloadOnce(); });
+      x.postMessage({ type: 'SKIP_WAITING' });
+    },
+    reload: reloadOnce,
   };
 }
 
