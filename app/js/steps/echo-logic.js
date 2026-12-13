@@ -25,11 +25,16 @@ export function judgeEcho(expected, onsetMs, msPerBeat, tolerance = 0.35) {
   return { ok: countOk && timingOk, countOk, timingOk };
 }
 
-/** Ошибка относительно сетки от первого касания; steady — средняя ошибка < 0.2 доли. */
-export function judgePulse(tapMs, msPerBeat) {
+/** Допуски ритма в «Повтори» и «Пульсе»: мягкие по умолчанию, строже — переключатель папы «Ритм построже» (settings.rhythmStrict). */
+export function rhythmTolerances(settings = {}) {
+  return settings?.rhythmStrict === true ? { echo: 0.35, pulse: 0.2 } : { echo: 0.5, pulse: 0.3 };
+}
+
+/** Ошибка относительно сетки от первого касания; steady — средняя ошибка < steadyShare доли (0,2 — строго). */
+export function judgePulse(tapMs, msPerBeat, steadyShare = 0.2) {
   if (tapMs.length < 2) return { steady: false, meanErrMs: Infinity };
   const t0 = tapMs[0];
   const errs = tapMs.slice(1).map((t) => { const d = t - t0; return Math.abs(d - Math.round(d / msPerBeat) * msPerBeat); });
   const meanErrMs = errs.reduce((a, b) => a + b, 0) / errs.length;
-  return { steady: meanErrMs < 0.2 * msPerBeat, meanErrMs };
+  return { steady: meanErrMs < steadyShare * msPerBeat, meanErrMs };
 }

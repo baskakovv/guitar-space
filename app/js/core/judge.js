@@ -41,7 +41,7 @@ function align(events, onsets, { target, windowMs, isHit }) {
 }
 
 export function judgeSong(events, onsets, opts) {
-  const { msPerBeat, startMs, windowMs = WINDOW_MS, latencyMs = 0, toleranceCents = 60, strict = false } = opts;
+  const { msPerBeat, startMs, windowMs = WINDOW_MS, latencyMs = 0, toleranceCents = 60, strict = false, extraFreeShare = 0.25 } = opts;
   const target = (ev) => startMs + ev.beat * msPerBeat + latencyMs;
   const isHit = (o, ev) => o.freq != null && kidPlayed(o.freq, ev.midis, toleranceCents);
   const match = align(events, onsets, { target, windowMs, isHit });
@@ -55,9 +55,10 @@ export function judgeSong(events, onsets, opts) {
     const accuracy = n ? (hits + 0.5 * wrong) / n : 0;
     return { results, errors, accuracy, stars: starsForAccuracy(accuracy) };
   }
-  // строго: не та нота — 0; лишние атаки (ни с одной нотой не сопоставлены) сверх ceil(0,25·n) — промахи в знаменателе
+  // строго: не та нота — 0; лишние атаки (ни с одной нотой не сопоставлены) сверх ceil(extraFreeShare·n) — промахи в знаменателе.
+  // Мягкий ритм (по умолчанию в приложении) прощает до 2·n: звон струны, повторный щипок, палец на соседней — не ошибка новичка
   const extra = onsets.length - match.filter(j => j >= 0).length;
-  const extraOver = Math.max(0, extra - Math.ceil(0.25 * n));
+  const extraOver = Math.max(0, extra - Math.ceil(extraFreeShare * n));
   const accuracy = n ? hits / (n + extraOver) : 0;
   return { results, errors, accuracy, stars: starsForAccuracy(accuracy), extra };
 }

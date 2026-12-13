@@ -4,7 +4,7 @@ import { judgeSong, estimateLatency } from '../app/js/core/judge.js';
 import { midiToFreq } from '../app/js/core/notes.js';
 
 const events = [0, 1, 2, 3].map(beat => ({ beat, durBeats: 1, midis: [64], sf: ['1-0'], bar: 0, formIdx: 0 }));
-const E4 = midiToFreq(64), G3 = midiToFreq(55);
+const E4 = midiToFreq(64), G3 = midiToFreq(55), A2 = midiToFreq(45);
 const o = { msPerBeat: 1000, startMs: 0 };
 const on = (offs, freq = E4) => offs.map((d, i) => ({ tMs: i * 1000 + d, freq }));
 
@@ -76,6 +76,20 @@ test('Review Focus 3: 20 случайных атак по нужной стру�
   assert.ok(r.extra >= 15);
   // без strict лишние атаки не мешают
   assert.ok(judgeSong(events, ons, o).stars >= 2);
+});
+test('мягкий ритм (фото папы): все 16 нот сыграны, 18 лишних звуков (большой палец ложится на 5-ю, звон) — 100 %, а не 53 %', () => {
+  const ev = Array.from({ length: 16 }, (_, i) => ({ beat: i, durBeats: 1, midis: [64], sf: ['1-0'], bar: 0, formIdx: 0 }));
+  const notes = ev.map((e, i) => ({ tMs: i * 1000 + [0, 40, -90, 120][i % 4], freq: E4 }));
+  const noise = Array.from({ length: 18 }, (_, i) => ({ tMs: (i % 16) * 1000 + 380 + (i >= 16 ? 200 : 0), freq: i % 2 ? A2 : null }));
+  const ons = [...notes, ...noise].sort((a, b) => a.tMs - b.tMs);
+  const strict = judgeSong(ev, ons, { ...o, strict: true });
+  assert.equal(strict.accuracy.toFixed(3), (16 / 30).toFixed(3), 'строгий счёт — как на фото');
+  const soft = judgeSong(ev, ons, { ...o, strict: true, extraFreeShare: 2 });
+  assert.equal(soft.accuracy, 1);
+  assert.equal(soft.stars, 3);
+  // а бренчание наугад (20 ударов на 4 ноты) и в мягком режиме не проходит
+  const spam = Array.from({ length: 20 }, (_, i) => ({ tMs: i * 150 - 50, freq: E4 }));
+  assert.ok(judgeSong(events, spam, { ...o, strict: true, extraFreeShare: 2 }).stars < 2);
 });
 test('strict: не та нота весит 0, а лишние атаки в пределах ceil(0,25·n) бесплатны', () => {
   const ons = [...on([0, 0]), ...[2, 3].map(i => ({ tMs: i * 1000, freq: G3 }))];

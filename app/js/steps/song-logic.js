@@ -237,10 +237,32 @@ export function slowerStep(ladder, idx) { return Math.max(0, Math.min(idx, ladde
 
 /** Окно засчитывания, пока задержка микрофона не известна: оценка по высоте, время — мягко. */
 export const WIDE_WINDOW_MS = 400;
-/** Задержка микрофона и окно для judgeSong и живых меток. settings — прогресс, aec — mic.aecState() (или null). */
-export function judgeTiming({ settings = {}, aec = null } = {}) {
+/**
+ * Мягкий ритм (папа: «главное — попасть в ноту, ритм — бонус»; выключается переключателем «Ритм построже», settings.rhythmStrict):
+ * окно — до 0,45 доли (не больше 0,7 с, не меньше обычного), лишние звуки прощаются до 2·n нот.
+ */
+export const SOFT_WINDOW_SHARE = 0.45, SOFT_WINDOW_MAX_MS = 700, SOFT_EXTRA_FREE = 2, STRICT_EXTRA_FREE = 0.25;
+/** Задержка микрофона, окно и прощаемые лишние звуки для judgeSong и живых меток. settings — прогресс, aec — mic.aecState() (или null). */
+export function judgeTiming({ settings = {}, aec = null, msPerBeat = 0 } = {}) {
   const lat = resolveLatencyMs({ manualMs: settings.latencyMs, aecDelayMs: aec?.delayMs, aecConverged: aec?.converged, measuredMs: settings.measuredLatencyMs });
-  return { latencyMs: lat.ms, windowMs: lat.known ? WINDOW_MS : WIDE_WINDOW_MS, known: lat.known };
+  const base = lat.known ? WINDOW_MS : WIDE_WINDOW_MS;
+  if (settings.rhythmStrict === true) return { latencyMs: lat.ms, windowMs: base, known: lat.known, extraFree: STRICT_EXTRA_FREE };
+  const soft = Math.min(SOFT_WINDOW_MAX_MS, Math.round(SOFT_WINDOW_SHARE * (msPerBeat > 0 ? msPerBeat : 0)));
+  return { latencyMs: lat.ms, windowMs: Math.max(base, soft), known: lat.known, extraFree: SOFT_EXTRA_FREE };
+}
+/**
+ * Бонус «В ритм!»: хотя бы 4 ноты в оценке и ≥ 80 % из них — верные и близко к доле (0,12 доли, от 90 до 180 мс).
+ * verdict — judgePerform/judgeSong (results, errors); ноты вне оценки (null) не считаются.
+ */
+export function rhythmBonus(verdict, msPerBeat) {
+  const tight = Math.min(180, Math.max(90, 0.12 * msPerBeat));
+  let n = 0, on = 0;
+  (verdict?.results ?? []).forEach((r, i) => {
+    if (r == null) return;
+    n++;
+    if (r === 'hit' && Math.abs(verdict.errors[i]) <= tight) on++;
+  });
+  return n >= 4 && on / n >= 0.8;
 }
 
 /**
@@ -248,11 +270,11 @@ export function judgeTiming({ settings = {}, aec = null } = {}) {
  * окно остаётся широким; не набралось нот — latencyMs как есть. strict — выступление (judgePerform, countInBeats).
  * → {verdict, latencyMs, est}; est — замер (или null, когда задержка известна).
  */
-export function judgePass(events, onsets, { strict = false, countInBeats = 0, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS, known = true }) {
+export function judgePass(events, onsets, { strict = false, countInBeats = 0, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS, known = true, extraFree = STRICT_EXTRA_FREE }) {
   const est = known ? null : estimateLatency(events, onsets, { startMs, msPerBeat });
   const lat = est?.ok ? est.ms : latencyMs;
   const judgeWith = (l) => {
-    const o = { msPerBeat, startMs, windowMs, latencyMs: l };
+    const o = { msPerBeat, startMs, windowMs, latencyMs: l, extraFreeShare: extraFree };
     return strict ? judgePerform(events, onsets, { ...o, countInBeats }) : judgeSong(events, onsets, o);
   };
   let verdict = judgeWith(lat), used = lat;
@@ -299,12 +321,12 @@ export function countInSchedule(beatsPerBar, lines) {
  * Оценка выступления: строгая (judgeSong strict), без затакта (ноты внутри счёта) и без атак раньше окна первой оцениваемой ноты
  * (щипки на счёт — не «лишние»). → verdict, где results/errors — по всем нотам дорожки (у затакта null), scored — сколько нот в оценке.
  */
-export function judgePerform(events, onsets, { countInBeats, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS }) {
+export function judgePerform(events, onsets, { countInBeats, msPerBeat, startMs, latencyMs = 0, windowMs = WINDOW_MS, extraFreeShare = STRICT_EXTRA_FREE }) {
   const idx = [];
   events.forEach((e, i) => { if (e.beat >= countInBeats - 1e-9) idx.push(i); });
   const scored = idx.map((i) => events[i]);
   const from = scored.length ? startMs + scored[0].beat * msPerBeat + latencyMs - windowMs : Infinity;
-  const v = judgeSong(scored, onsets.filter((o) => o.tMs >= from), { msPerBeat, startMs, latencyMs, windowMs, strict: true });
+  const v = judgeSong(scored, onsets.filter((o) => o.tMs >= from), { msPerBeat, startMs, latencyMs, windowMs, strict: true, extraFreeShare });
   const results = events.map(() => null), errors = events.map(() => null);
   idx.forEach((i, k) => { results[i] = v.results[k]; errors[i] = v.errors[k]; });
   return { ...v, results, errors, scored: scored.length };

@@ -91,6 +91,7 @@
 .my-go { min-height: 84px; min-width: 240px; font-size: 30px; margin-top: 8px; }
 .my-back { min-height: 72px; }
 .sg-pct-sm { font-size: 30px; max-width: 520px; text-align: center; line-height: 1.15; color: #fff; }
+.sg-rhythm { font-size: 34px; color: #ffd45a; font-weight: 800; }
 .sg-nomic { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 32px; margin-bottom: 70px; border-radius: 32px; background: rgba(10, 16, 48, .96); border: 3px solid var(--edge, #7ef0d9); }
 .sg-nomic .sg-stars { font-size: 64px; }
 .my-lv-name { font-size: 20px; font-weight: 800; color: #cfe0ff; line-height: 1.1; text-align: center; }

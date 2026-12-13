@@ -2,7 +2,7 @@
 import { h } from '../ui/screens.js';
 import { OPEN_STRINGS } from '../core/notes.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
-import { patternToBeats, judgeEcho } from './echo-logic.js';
+import { patternToBeats, judgeEcho, rhythmTolerances } from './echo-logic.js';
 import { startTempo } from '../core/tempo.js';
 import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 
@@ -145,7 +145,7 @@ export async function run(stage, step, app, ui) {
       const ons = await collect(onsets.length, totalBeats, you);
       phase = 'wait';
       if (!ui.alive()) return { score: null };
-      const r = manualHit ? { ok: true } : judgeEcho(onsets, ons, mpb());
+      const r = manualHit ? { ok: true } : judgeEcho(onsets, ons, mpb(), rhythmTolerances(app.progress.get().settings).echo);
       manualHit = false;
       if (r.ok) {
         solved = true; okCount++;

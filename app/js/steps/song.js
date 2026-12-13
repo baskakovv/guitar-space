@@ -22,7 +22,7 @@ import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
-  songGate, judgeTiming, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
+  songGate, judgeTiming, rhythmBonus, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
   perfSummary, perfSummaryText, stepBest, songNextAllowed, createSpeaker, perfOptions, hasGreenLevel, judgePass, trustLatency,
 } from './song-logic.js';
 
@@ -301,9 +301,9 @@ export async function run(stage, step, app, ui) {
     const expected = tl.events.map((e) => ({ tSec: (startMs + e.beat * msPerBeat) / 1000, midis: e.midis }));
     // задержка микрофона и окно засчитывания — на каждый прогон: фильтр эха мог сойтись или папа поменял настройку.
     // Неизвестна — живые метки берут замер прошлых прогонов этого шага (learnedLatency), итог меряет её заново по самому прогону
-    const tm = judgeTiming({ settings: settingsNow(), aec: app.mic.aecState?.() ?? null });
+    const tm = judgeTiming({ settings: settingsNow(), aec: app.mic.aecState?.() ?? null, msPerBeat });
     const latencyMs = tm.known ? tm.latencyMs : (learnedLatency ?? tm.latencyMs);
-    cur = { kind: 'song', lane: ln, events: tl.events, onsets: [], used: new Set(), startMs, msPerBeat, judged, leaks, expected, latencyMs, known: tm.known, windowMs: tm.windowMs, mute, count };
+    cur = { kind: 'song', lane: ln, events: tl.events, onsets: [], used: new Set(), startMs, msPerBeat, judged, leaks, expected, latencyMs, known: tm.known, windowMs: tm.windowMs, extraFree: tm.extraFree, mute, count };
     const pass = cur;
     return new Promise((resolve) => {
       const end = (aborted) => {
@@ -313,14 +313,14 @@ export async function run(stage, step, app, ui) {
         let verdict = null;
         if (!aborted && judged) {
           const onsets = pass.onsets.filter((o) => notLeak(pass, o));
-          const j = judgePass(tl.events, onsets, { strict, countInBeats: tl.countInBeats, msPerBeat, startMs, windowMs: pass.windowMs, latencyMs: pass.latencyMs, known: pass.known });
+          const j = judgePass(tl.events, onsets, { strict, countInBeats: tl.countInBeats, msPerBeat, startMs, windowMs: pass.windowMs, latencyMs: pass.latencyMs, known: pass.known, extraFree: pass.extraFree });
           verdict = j.verdict;
           if (trustLatency(j.est)) learnedLatency = j.est.ms;
           // метки — по итогу (с замеренной задержкой), а не живые: устройство, которое «опаздывает», не делает игру «поздней»
           verdict.results.forEach((r, i) => { ln.mark(i, r); ln.tag(i, r === 'hit' ? classifyTiming(verdict.errors[i], pass.windowMs) : null); });
         }
         cur = null;
-        resolve({ aborted, verdict, tempo: passTempo, windowMs: pass.windowMs });
+        resolve({ aborted, verdict, tempo: passTempo, windowMs: pass.windowMs, msPerBeat });
       };
       const frame = () => {
         if (!ui.alive() || stopReq) return end(true);
@@ -434,7 +434,7 @@ export async function run(stage, step, app, ui) {
     return p;
   }
   // Итог выступления: звёзды, процент и темп, разбор «вовремя / рано / поздно / не та струна»; кнопки — по лесенке и неудачам подряд
-  function showPerfResult(v, { tempo: t, windowMs, offerFaster, opts, cap }) {
+  function showPerfResult(v, { tempo: t, windowMs, offerFaster, opts, cap, inRhythm }) {
     let again = null, fwd = null;
     const buttons = [];
     if (opts.advice) { // третья неудача подряд: помедленнее (ступень вниз) или репетиция; на жёлтом/красном — ещё зелёный уровень
@@ -452,6 +452,7 @@ export async function run(stage, step, app, ui) {
       h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= v.stars ? '' : 'off' }, '⭐'))),
       h('div', { class: 'sg-pct' }, `${Math.round(v.accuracy * 100)}% · ♩ = ${t}`),
       h('div', { class: 'sg-pct sg-pct-sm' }, perfSummaryText(perfSummary(v, windowMs))),
+      inRhythm ? h('div', { class: 'sg-pct sg-rhythm' }, '🥁 В ритм!') : null,
       cap ? h('div', { class: 'sg-pct sg-pct-sm' }, h('img', { src: `assets/caps/${cap.id}.webp`, alt: '', style: { height: '64px', verticalAlign: 'middle' } }), ` ${cap.label}!`) : null,
       h('div', { class: 'sg-result-btns' }, ...buttons)].filter(Boolean)); // replaceChildren(null) вставил бы текст «null»
     bindResultKeys(again, fwd, { withNext: false });
@@ -634,10 +635,12 @@ export async function run(stage, step, app, ui) {
       }
       if (gated && perfNextAllowed({ inTraining: false, concert, stars: v.stars, tempo: out.tempo })) showNext(); // порог пройден (концерт — без порога)
       const lines = [passed ? (lad.offerFaster ? common.perf.faster : common.perf.pass) : opts.advice ? common.perf.slow : pick(common.almost)];
+      const inRhythm = rhythmBonus(v, out.msPerBeat);
+      if (inRhythm && common.perf.rhythm) lines.push(common.perf.rhythm);
       if (newRecord) lines.push(common.perf.record);
       if (granted.length) { lines.push(common.capNew); app.audio.synth?.chime?.('star'); }
       speak(lines, passed || granted.length ? 'celebrate' : 'oops');
-      const choice = await Promise.race([showPerfResult(v, { tempo: out.tempo, windowMs: out.windowMs, offerFaster: lad.offerFaster, opts, cap: granted[granted.length - 1] }), finished]);
+      const choice = await Promise.race([showPerfResult(v, { tempo: out.tempo, windowMs: out.windowMs, offerFaster: lad.offerFaster, opts, cap: granted[granted.length - 1], inRhythm }), finished]);
       if (choice === 'faster') idx = lad.idx;
       else if (choice === 'slower') { idx = slowerStep(ladder, idx); failStreak = 0; }
       else if (choice === 'rehearse') failStreak = 0;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createPlayLogic } from '../app/js/steps/play-logic.js';
 import { createTuneLogic } from '../app/js/steps/tune-logic.js';
 import { makeEarRounds } from '../app/js/steps/ear-logic.js';
-import { patternToBeats, judgeEcho, judgePulse } from '../app/js/steps/echo-logic.js';
+import { patternToBeats, judgeEcho, judgePulse, rhythmTolerances } from '../app/js/steps/echo-logic.js';
 import { stringFromOnset } from '../app/js/steps/mic-util.js';
 
 // непрерывный звук: событие каждые 100 мс (как note у настоящего микрофона)
@@ -261,4 +261,16 @@ test('ear (игра): через 12 с молчания «Сыграй…» по
   await t12.fn(); await new Promise((r) => setTimeout(r, 5));
   assert.equal(said.slice(before).filter((x) => x === 'pl').length, 1);
   assert.equal(idle, 1);
+});
+
+test('мягкий ритм в «Повтори» и «Пульсе»: по умолчанию шире, «Ритм построже» — прежние 0,35 и 0,2', () => {
+  assert.deepEqual(rhythmTolerances({}), { echo: 0.5, pulse: 0.3 });
+  assert.deepEqual(rhythmTolerances(undefined), { echo: 0.5, pulse: 0.3 });
+  assert.deepEqual(rhythmTolerances({ rhythmStrict: true }), { echo: 0.35, pulse: 0.2 });
+  // хлопок на 0,4 доли позже: строго — мимо, мягко — засчитан
+  assert.equal(judgeEcho([0, 1, 2], [0, 1400, 2000], 1000, 0.35).ok, false);
+  assert.equal(judgeEcho([0, 1, 2], [0, 1400, 2000], 1000, 0.5).ok, true);
+  // шаги с ошибкой ~0,25 доли: строго — неровно, мягко — ровно
+  assert.equal(judgePulse([0, 1250, 1750, 3250], 1000).steady, false);
+  assert.equal(judgePulse([0, 1250, 1750, 3250], 1000, 0.3).steady, true);
 });

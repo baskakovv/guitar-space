@@ -1,7 +1,7 @@
 // Шаг pulse: большое сердце пульсирует с метрономом; Фёдор шагает/хлопает/касается, оценка judgePulse.
 import { h } from '../ui/screens.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
-import { judgePulse } from './echo-logic.js';
+import { judgePulse, rhythmTolerances } from './echo-logic.js';
 import { createRoundGate } from './pulse-logic.js';
 import { startTempo } from '../core/tempo.js';
 import { ensureMic, listen, voiceTalking, muteFor, micTime } from './mic-util.js';
@@ -74,7 +74,7 @@ export async function run(stage, step, app, ui) {
     }
     recording = false;
     count.textContent = '';
-    return action === 'step' ? null : taps.length >= Math.max(3, Math.floor(beats / 2)) ? judgePulse(taps, mpb()) : null;
+    return action === 'step' ? null : taps.length >= Math.max(3, Math.floor(beats / 2)) ? judgePulse(taps, mpb(), rhythmTolerances(app.progress.get().settings).pulse) : null;
   }
 
   /** Круг с повтором после паузы: пауза не тратит попытку. */

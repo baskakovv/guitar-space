@@ -109,6 +109,7 @@ function panelScreen(el, app, note = '') {
   const legendRow = mkSwitch('fingerLegend', 'Подсказка пальцев');
   const explainRow = mkSwitch('explainTaps', 'Нажми — объясню');
   const orchRow = mkSwitch('orchestraSolo', 'Оркестр в режиме «Сам»', false);
+  const rhythmRow = mkSwitch('rhythmStrict', 'Ритм построже', false); // выключено: главное — нота, окно по времени широкое
 
   // подсказка к следующему уроку
   const hint = h('p', { class: 'hint' }, 'Загружаю…');
@@ -187,7 +188,7 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'switch-row' }, slowSw, h('span', { class: 'switch-text' }, 'Всё помедленнее')),
         h('p', { class: 'hint' }, 'Стартовый темп песен и упражнений станет примерно на пятую часть медленнее. Кнопками 🐢 и 🐇 Фёдор всё равно может менять темп сам.'),
         h('div', { class: 'panel-title' }, 'Подсказки'),
-        legendRow, explainRow, orchRow,
+        legendRow, explainRow, orchRow, rhythmRow,
         h('p', { class: 'hint' }, 'Полоска «p i m a» с цветами пальцев в упражнениях. «Нажми — объясню»: слова с пунктиром и шаги карточки можно нажать, Аккордий объяснит и покажет.'),
         h('div', { class: 'panel-title' }, 'Клавиши и педаль'),
         h('p', { class: 'hint' }, 'Пробел или PageDown (педаль) — «Играть/Стоп»; R или PageUp — «Ещё раз»; Enter — «Дальше»; ← → — темп; L, W, S, M — режимы и метроном; Esc никогда не выходит из урока.'),

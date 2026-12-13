@@ -346,7 +346,7 @@ test('«Жду»: полный проход считается практико�
 
 // ---------- выступление: порог, лесенка, отсчёт, строгая оценка ----------
 import {
-  nextLadderStep, slowerStep, perfNextAllowed, songGate, judgeTiming, WIDE_WINDOW_MS,
+  nextLadderStep, slowerStep, perfNextAllowed, songGate, judgeTiming, WIDE_WINDOW_MS, rhythmBonus,
   loopTimeline, perfItems, countInSchedule, judgePerform, perfSummary, perfSummaryText, stepBest,
 } from '../app/js/steps/song-logic.js';
 import { countIn, loopsForMinNotes } from '../app/js/core/perform.js';
@@ -383,11 +383,11 @@ test('порог включён только в настоящем уроке: �
 });
 test('задержка и окно: известна → её мс и 180 мс; неизвестна → 0 и 400 мс', () => {
   assert.equal(WIDE_WINDOW_MS, 400);
-  assert.deepEqual(judgeTiming({ settings: { latencyMs: 90, measuredLatencyMs: null }, aec: null }), { latencyMs: 90, windowMs: 180, known: true });
-  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: { delayMs: 120, converged: true } }), { latencyMs: 150, windowMs: 180, known: true });
-  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: 70 }, aec: { delayMs: 120, converged: false } }), { latencyMs: 70, windowMs: 180, known: true });
-  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: undefined }), { latencyMs: 0, windowMs: 400, known: false });
-  assert.deepEqual(judgeTiming({}), { latencyMs: 0, windowMs: 400, known: false });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 90, measuredLatencyMs: null }, aec: null }), { latencyMs: 90, windowMs: 180, known: true, extraFree: 2 });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: { delayMs: 120, converged: true } }), { latencyMs: 150, windowMs: 180, known: true, extraFree: 2 });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: 70 }, aec: { delayMs: 120, converged: false } }), { latencyMs: 70, windowMs: 180, known: true, extraFree: 2 });
+  assert.deepEqual(judgeTiming({ settings: { latencyMs: 0, measuredLatencyMs: null }, aec: undefined }), { latencyMs: 0, windowMs: 400, known: false, extraFree: 2 });
+  assert.deepEqual(judgeTiming({}), { latencyMs: 0, windowMs: 400, known: false, extraFree: 2 });
 });
 
 // этюд-фикстура: 4/4, два такта четвертями (шестая, пятая, четвёртая, пятая), оркестра нет
@@ -619,4 +619,32 @@ test('задержка неизвестна: ребёнок на ~150 мс ра�
   assert.equal(j.verdict.stars, base.verdict.stars);
   assert.equal(j.latencyMs, 0);                    // замер «захлопнулся» на соседней ноте (450 мс) — взят ноль
   assert.ok(j.est.ok);
+});
+
+// ---------- мягкий ритм: главное — нота, ритм — бонус ----------
+test('judgeTiming: мягко по умолчанию — окно 0,45 доли (≤ 700 мс, не меньше обычного); «Ритм построже» — как раньше', () => {
+  const known = { latencyMs: 90, measuredLatencyMs: null };
+  assert.deepEqual(judgeTiming({ settings: known, msPerBeat: 1500 }), { latencyMs: 90, windowMs: 675, known: true, extraFree: 2 }); // ♩ = 40
+  assert.equal(judgeTiming({ settings: known, msPerBeat: 1000 }).windowMs, 450); // ♩ = 60
+  assert.equal(judgeTiming({ settings: known, msPerBeat: 3000 }).windowMs, 700); // очень медленно — потолок
+  assert.equal(judgeTiming({ settings: known, msPerBeat: 300 }).windowMs, 180); // быстро — не уже обычного
+  assert.equal(judgeTiming({ settings: {}, msPerBeat: 750 }).windowMs, 400); // задержка неизвестна — не уже широкого
+  assert.deepEqual(judgeTiming({ settings: { ...known, rhythmStrict: true }, msPerBeat: 1500 }), { latencyMs: 90, windowMs: 180, known: true, extraFree: 0.25 });
+});
+test('мягкий ритм: нота на 0,5 с позже доли при ♩ = 40 засчитана, а строго — нет', () => {
+  const ev = [4, 5, 6, 7].map((beat) => ({ beat, durBeats: 1, midis: [64], sf: ['1-0'], bar: 1, formIdx: 0 }));
+  const on = ev.map((e) => ({ tMs: e.beat * 1500 + 500, freq: 329.63 }));
+  const soft = judgeTiming({ settings: { latencyMs: 0 }, msPerBeat: 1500 });
+  const o = { strict: true, countInBeats: 4, msPerBeat: 1500, startMs: 0, latencyMs: 0, known: true };
+  assert.equal(judgePass(ev, on, { ...o, windowMs: soft.windowMs, extraFree: soft.extraFree }).verdict.stars, 3);
+  assert.equal(judgePass(ev, on, { ...o, windowMs: 180 }).verdict.stars, 1);
+});
+test('rhythmBonus: ≥ 80 % нот верные и близко к доле (0,12 доли, 90–180 мс); не та нота и промах — не в ритм', () => {
+  const v = (errs, res) => ({ results: res ?? errs.map(() => 'hit'), errors: errs });
+  assert.equal(rhythmBonus(v([0, 50, -100, 150, 30]), 1500), true); // ♩ = 40: допуск 180
+  assert.equal(rhythmBonus(v([0, 50, -100, 250, 300]), 1500), false); // 3 из 5
+  assert.equal(rhythmBonus(v([0, 50, -100, 150, 30]), 750), false); // ♩ = 80: допуск 90 → 3 из 5
+  assert.equal(rhythmBonus(v([0, 0, 0, 0, 0], ['hit', 'hit', 'hit', 'wrong', 'miss']), 1000), false);
+  assert.equal(rhythmBonus(v([0, 0, 0]), 1000), false, 'меньше 4 нот — без бонуса');
+  assert.equal(rhythmBonus({ results: [null, null, 'hit', 'hit', 'hit', 'hit'], errors: [null, null, 0, 0, 0, 0] }, 1000), true, 'затакт (null) не считается');
 });
