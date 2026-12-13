@@ -122,7 +122,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
       }
       g.append(pos);
     });
-    if (syllables) { const t = s('text', { class: 'lane-syl', x, y: SYL_Y, text: rhythmSyllable(e.durBeats) }); g.append(t); sylEls.push({ t, beat: e.beat }); }
+    if (syllables) { const t = s('text', { class: 'lane-syl', x, y: SYL_Y, text: e.syl ?? rhythmSyllable(e.durBeats) }); g.append(t); sylEls.push({ t, beat: e.beat }); }
     world.append(g);
     noteEls.push(g);
   });

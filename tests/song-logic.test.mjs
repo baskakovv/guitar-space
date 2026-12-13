@@ -678,3 +678,11 @@ test('saveTake: поля выступления уходят в альбом; к
     assert.deepEqual(await saveTake({ add: async () => { throw new Error('io'); } }, meta), { error: 'fail' });
   } finally { console.warn = warn; }
 });
+
+test('scheduleItems: подыгрывание из файла (extra) тихо, gain 0.1; в «Сам» без оркестра его нет', () => {
+  const orch = [{ beat: 0, durBeats: 0.1, midi: 0, voice: 'click', accent: true }, { beat: 0.5, durBeats: 1, midi: 45, voice: 'extra', accent: false }];
+  const ex = scheduleItems({ orch }).filter((i) => i.midi === 45);
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].gain, 0.1);
+  assert.deepEqual(scheduleItems({ orch, silent: true }).filter((i) => i.midi === 45), []);
+});

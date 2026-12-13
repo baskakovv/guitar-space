@@ -89,3 +89,28 @@ test('Позывные: у уровней разное число тактов',
   assert.equal(timeline(p, 'green').totalBeats, 4 + 16);
   assert.equal(timeline(p, 'red').totalBeats, 4 + 28);
 });
+
+// --- песенник (Task 7): подыгрывание из файла и слоги ---
+const sbSong = (o = {}) => loadSong({
+  id: 'custom:test', title: 'Т', meter: [2, 4], key: '', tempo: { green: 60, yellow: 60, red: 80 },
+  bars: { green: [[{ sf: '1-0', d: 2 }], [{ sf: '2-0', d: 2 }]], yellow: [[{ sf: '1-0', d: 1, syl: 'Ку-' }, { sf: '1-1', d: 1 }], [{ sf: '2-0', d: 2 }]], red: [[{ sf: '1-0', d: 2 }], [{ sf: '2-0', d: 2 }]] },
+  accompaniment: { melody: 'yellow', melodyShift: 12, bass: false, pad: [] },
+  extra: [{ name: 'Bass', bars: [[{ at: 0.5, d: 1, midi: 45 }], [{ at: 0, d: 2, midi: 50 }]] }],
+  ...o,
+});
+test('orchestra: подыгрывание из файла (extra) — на своём месте после счёта', () => {
+  const s = sbSong();
+  const ex = orchestra(s, 'yellow').filter((o) => o.voice === 'extra');
+  const { countInBeats } = timeline(s, 'yellow');
+  assert.deepEqual(ex.map((o) => [o.beat, o.durBeats, o.midi]), [[countInBeats + 0.5, 1, 45], [countInBeats + 2, 2, 50]]);
+  assert.ok(ex.every((o) => o.accent === false));
+});
+test('orchestra: кусок bars [1, 1] — только подыгрывание второго такта', () => {
+  const ex = orchestra(sbSong(), 'yellow', { bars: [1, 1] }).filter((o) => o.voice === 'extra');
+  assert.deepEqual(ex.map((o) => o.midi), [50]);
+});
+test('timeline: слог из песенника (syl) переносится в событие', () => {
+  const ev = timeline(sbSong(), 'yellow').events;
+  assert.equal(ev[0].syl, 'Ку-');
+  assert.equal(ev[1].syl, undefined);
+});

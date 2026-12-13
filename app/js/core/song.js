@@ -77,7 +77,11 @@ export function timeline(song, level, opts = {}) {
   for (const p of placed) {
     let beat = p.start;
     for (const n of song.bars[level][p.bar]) {
-      if (!n.rest) events.push({ beat, durBeats: n.d, midis: noteMidis(n), sf: Array.isArray(n.sf) ? n.sf : [n.sf], bar: p.bar, formIdx: p.formIdx });
+      if (!n.rest) {
+        const ev = { beat, durBeats: n.d, midis: noteMidis(n), sf: Array.isArray(n.sf) ? n.sf : [n.sf], bar: p.bar, formIdx: p.formIdx };
+        if (n.syl) ev.syl = n.syl; // слог из песенника
+        events.push(ev);
+      }
       beat += n.d;
     }
   }
@@ -115,5 +119,7 @@ export function orchestra(song, level, opts = {}) {
     if (acc.bass && chord) out.push({ beat: p.start, durBeats: 1, midi: chordRootMidi(chord), voice: 'bass', accent: true });
     for (const midi of acc.pad ?? []) out.push({ beat: p.start, durBeats: p.len, midi, voice: 'pad', accent: false });
   }
+  for (const p of lay.placed) // подыгрывание из файла песенника: остальные дорожки, тихо
+    for (const x of song.extra ?? []) for (const o of x.bars?.[p.bar] ?? []) out.push({ beat: p.start + o.at, durBeats: o.d, midi: o.midi, voice: 'extra', accent: false });
   return out.sort((a, b) => a.beat - b.beat);
 }

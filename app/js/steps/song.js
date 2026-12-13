@@ -11,7 +11,7 @@ import { createTempoControl } from '../ui/tempo-ctl.js';
 import { explain } from '../ui/explain.js';
 import { micEnableButton } from '../ui/mic-enable.js';
 import { createTransport } from '../audio/scheduler.js';
-import { timeline, orchestra } from '../core/song.js';
+import { timeline, orchestra, loadSong } from '../core/song.js';
 import { baseTempo, startTempo } from '../core/tempo.js';
 import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
 import { fingerTerm } from '../core/terms.js';
@@ -39,7 +39,8 @@ const PHASE_TAG = { watch: '👀 Смотри', rehearse: '🐾 Репетици
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
-  const song = await app.content.song(step.song);
+  // песня из песенника приходит целиком в step.songData; остальные — из контента по id
+  const song = step.songData ? loadSong(structuredClone(step.songData)) : await app.content.song(step.song);
   let level = step.level ?? 'green'; // выступление может перейти на зелёный уровень («🟢 Сыграть зелёным»)
   const repeats = step.repeats ?? 1;
   const listenOnly = Boolean(step.listenOnly);
@@ -156,6 +157,7 @@ export async function run(stage, step, app, ui) {
     modeBtn.classList.toggle('on', together);
   }
   setTogether(together);
+  if (step.practice === 'wait') setPractice('wait'); // пьески песенника стартуют в «🐾 Жду»
   // ---------- фазы выступления ----------
   // watch | rehearse | perform; rehearsed — был полный проход репетиции («Выступление» открыто; на концерте — сразу, см. performFlow)
   let phase = perform ? 'watch' : null, rehearsed = false;
@@ -557,7 +559,7 @@ export async function run(stage, step, app, ui) {
       setRunning(false);
       // Полный проход «Жду» — настоящая практика (ребёнок сам играл каждую ноту), он идёт в счёт прогонов; «Дальше» он открывает
       // только без порога («Мои песни»): в уроке порог — «Сам» на ≥ 2★. Проход «Вместе» в счёт не идёт: оркестр играет за ребёнка.
-      const aw = afterWaitPass(out, runs, repeats, { gated });
+      const aw = afterWaitPass(out, runs, repeats, { gated: gated && step.practice !== 'wait' }); // шаг «в Жду» засчитывает проход «Жду», как «Мои песни»
       if (aw.leaveWait) { runs = aw.runs; setPractice('song'); if (aw.showNext) showNext(); await say(common.song.waitDone, 'celebrate'); }
       action = await waitAction();
     } else {

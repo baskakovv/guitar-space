@@ -97,7 +97,7 @@ export const SONG_LABELS = 'fingers';
 /** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */
 export function songFingers(events, spec) { return fingerFor(spec, events.map(stringOf), 1); }
 // ---------- расписание звуков ----------
-const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1 };
+const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1, extra: 0.1 };
 /**
  * Что играет приложение: оркестр (клики, мелодия, бас, пэд), при kidPlays — ещё партия ребёнка (щипок),
  * при double — удвоение партии колокольчиком на октаву выше. Ждущий режим молчит целиком.
