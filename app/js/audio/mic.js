@@ -16,7 +16,7 @@
 // «наушники», пока фильтр снова не сойдётся. Иначе осторожный гейт глушит всё, пока звучит приложение.
 // Фильтр сохраняется (deps.aecStore) в конце окна настройки, если он хорошо работает; при старте — восстанавливается
 // (ворклет проверит его первую секунду звука) и стартует с задержки прошлой проверки (deps.aecSeed).
-import { detectPitch, rms as calcRms } from '../core/pitch.js';
+import { detectPitch, lowpass, rms as calcRms } from '../core/pitch.js';
 import { createOnsetDetector } from '../core/onset.js';
 import { AEC_BLOCK } from '../core/aec.js';
 import { createBus, noteFromFreq } from './mic-bus.js';
@@ -29,6 +29,12 @@ const STABLE_CENTS = 30;
 const ONSET_TIMEOUT_MS = 150;
 const AEC_ONSET_TIMEOUT_MS = 210; // с AEC высота устанавливается дольше: остаток эха и звон прежней ноты
 const AEC_PITCH_WIN = 2048; // с AEC высоту свежей атаки ищем по последним 43 мс кадра
+// Бас (6-я и 5-я струны): основной тон маленький микрофон почти не берёт, а обертоны толстой струны «растянуты» — период
+// по сырому кадру не повторяется точно (чёткость < NOTE_CLARITY). Тогда второй поиск по кадру без верхов (ФНЧ), и только бас.
+const BASS_LP_HZ = 500;
+const BASS_MIN_HZ = 75; // ниже ми 6-й струны (82 Гц) — это общий период двух звенящих нот, а не струна
+const BASS_MAX_HZ = 135; // до́ 3-го лада 5-й струны (131 Гц)
+const LP_SETTLE = 256; // начало отфильтрованного кадра — переходный процесс фильтра
 const SUBHARM_THRESHOLD = 0.35; // YIN взял 2–5 периодов вместо одного: на kf периодичность почти такая же
 const REFRACTORY_MS = 120; // между принятыми атаками (отвергнутые атаки эха её не занимают)
 const RISE = 1.15; // новая атака — только на подъёме уровня: тянущаяся нота не «атакует» снова, пока база догоняет
@@ -330,6 +336,12 @@ export function createMic(ctx, deps = {}) {
       p = detectPitch(pb, ctx.sampleRate);
       if (p && !(p.clarity > NOTE_CLARITY)) p = null;
       if (p && tuned && subharm) p = upFromSubharmonic(pb, p);
+      if (!p) {
+        const lw = bassWindow(buf, pb.length);
+        p = bassPitch(lw);
+        // и здесь «бас» может быть общим периодом смеси: ми 1-й струны поверх звенящего ми-баса приложения — период E2
+        if (p && tuned && subharm) p = upFromSubharmonic(lw, p);
+      }
       // нота приложения из динамика: решаем по запасу у атаки (к этому кадру эхо приложения могло догнать ребёнка)
       const mRef = pending ? pending.plMargin : plMargin;
       if (p && mRef < G.pitch && isAppNote(p.freq)) { p = null; appNote = true; }
@@ -370,6 +382,19 @@ export function createMic(ctx, deps = {}) {
     if (freq && Number.isFinite(pd.margin) && lastEmit.freq && pd.t0 - lastEmit.t < DEDUPE_MS && Math.abs(1200 * Math.log2(freq / lastEmit.freq)) <= DEDUPE_CENTS) return;
     if (freq) lastEmit = { t: pd.t0, freq };
     bus.emit('onset', { tMs: pd.t0, freq, rms: pd.rms });
+  }
+
+  /** Кадр без верхов для повторного поиска баса: последние n отсчётов (без переходного начала фильтра). */
+  let lpBuf = null;
+  function bassWindow(buf, n) {
+    if (lpBuf?.length !== buf.length) lpBuf = new Float32Array(buf.length);
+    lowpass(buf, ctx.sampleRate, BASS_LP_HZ, lpBuf);
+    return lpBuf.subarray(Math.max(LP_SETTLE, buf.length - n));
+  }
+  /** Высота баса по такому кадру; не бас (вне 75–135 Гц) или нечётко — null. */
+  function bassPitch(w) {
+    const q = detectPitch(w, ctx.sampleRate);
+    return q && q.clarity > NOTE_CLARITY && q.freq >= BASS_MIN_HZ && q.freq <= BASS_MAX_HZ ? q : null;
   }
 
   /** В смеси двух нот (прежняя ещё звенит: соль 196 + ми 330) YIN берёт их общий период — 65 Гц; бывает и просто
