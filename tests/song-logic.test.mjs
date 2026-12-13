@@ -648,3 +648,33 @@ test('rhythmBonus: ≥ 80 % нот верные и близко к доле (0,1
   assert.equal(rhythmBonus(v([0, 0, 0]), 1000), false, 'меньше 4 нот — без бонуса');
   assert.equal(rhythmBonus({ results: [null, null, 'hit', 'hit', 'hit', 'hit'], errors: [null, null, 0, 0, 0, 0] }, 1000), true, 'затакт (null) не считается');
 });
+
+// ---------- запись выступления в альбом ----------
+import { perfTakeAction, saveTake } from '../app/js/steps/song-logic.js';
+test('perfTakeAction: в альбом — только законченное выступление на 2–3★ с записью', () => {
+  const take = { blob: new Blob(['x']), seconds: 12 };
+  assert.equal(perfTakeAction({ aborted: true, stars: 3, take }), 'drop');
+  assert.equal(perfTakeAction({ aborted: false, stars: 1, take }), 'drop');
+  assert.equal(perfTakeAction({ aborted: false, stars: 2, take: null }), 'drop');
+  assert.equal(perfTakeAction({ aborted: false, stars: 2, take }), 'save');
+  assert.equal(perfTakeAction({ aborted: false, stars: 3, take }), 'save');
+});
+test('saveTake: поля выступления уходят в альбом; квота и прочие ошибки — без исключений', async () => {
+  const take = { blob: new Blob(['x']), seconds: 12 };
+  const meta = { take, title: 'В лесу родилась ёлочка', lessonId: 'Z6', dateISO: '2026-12-13', stars: 2, level: 'green', tempo: 60 };
+  const got = [];
+  const ok = await saveTake({ add: async (m) => { got.push(m); return 7; } }, meta);
+  assert.deepEqual(ok, { id: 7, seconds: 12 });
+  assert.equal(got[0].kind, 'perf');
+  assert.equal(got[0].stars, 2);
+  assert.equal(got[0].level, 'green');
+  assert.equal(got[0].tempo, 60);
+  assert.equal(got[0].title, 'В лесу родилась ёлочка');
+  assert.equal(got[0].blob, take.blob);
+  assert.equal(got[0].seconds, 12);
+  const warn = console.warn; console.warn = () => {};
+  try {
+    assert.deepEqual(await saveTake({ add: async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } }, meta), { error: 'quota' });
+    assert.deepEqual(await saveTake({ add: async () => { throw new Error('io'); } }, meta), { error: 'fail' });
+  } finally { console.warn = warn; }
+});

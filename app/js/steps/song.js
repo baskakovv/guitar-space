@@ -17,12 +17,17 @@ import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
 import { fingerTerm } from '../core/terms.js';
 import { parseSF } from '../core/notes.js';
 import { recordSong, recordTraining, grantTrainingCaps, addDay } from '../store/progress.js';
+import { album as sharedAlbum } from '../store/album.js';
+import { durationText } from '../core/album-format.js';
+import { createPlayback } from '../ui/playback.js';
+import { createPerfRecorder } from './perf-recorder.js';
+import { getStream } from './record.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, shortenMute, createManual } from './mic-util.js';
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
-  songGate, judgeTiming, rhythmBonus, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
+  songGate, judgeTiming, rhythmBonus, perfTakeAction, saveTake, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
   perfSummary, perfSummaryText, stepBest, songNextAllowed, createSpeaker, perfOptions, hasGreenLevel, judgePass, trustLatency,
 } from './song-logic.js';
 
@@ -387,6 +392,32 @@ export async function run(stage, step, app, ui) {
 
   // ---------- итог ----------
   let resultRes = null;
+  // Строка записи выступления на итоге: «📼 В альбоме ✓ · m:ss», «▶ Послушать», «🗑 Эту не надо»; ошибка — тихая строка
+  let takePlayer = null;
+  function stopTake() { takePlayer?.stop(); takePlayer = null; }
+  function takeRow(take, albumNow) {
+    if (!take) return null;
+    if (!take.id) return h('div', { class: 'sg-take sg-take-fail' }, common.perf.takeFail ?? 'запись не сохранилась');
+    const label = h('span', { class: 'sg-take-text' }, `📼 В альбоме ✓ · ${durationText(take.seconds)}`);
+    const listen = h('button', { class: 'btn btn-teal sg-take-btn' }, '▶ Послушать');
+    const drop = h('button', { class: 'btn btn-ghost sg-take-btn' }, '🗑 Эту не надо');
+    listen.onclick = async () => {
+      if (takePlayer) { stopTake(); listen.textContent = '▶ Послушать'; return; }
+      try {
+        const blob = await albumNow.get(take.id);
+        takePlayer = createPlayback(app, { onend: () => { stopTake(); listen.textContent = '▶ Послушать'; } }).load(blob);
+        listen.textContent = '⏸ Стоп';
+        await takePlayer.play();
+      } catch (e) { console.warn('take play', e); stopTake(); listen.textContent = '▶ Послушать'; }
+    };
+    drop.onclick = async () => {
+      stopTake();
+      try { await albumNow.remove(take.id); } catch (e) { console.warn('take remove', e); return; }
+      label.textContent = 'Запись убрана';
+      listen.remove(); drop.remove();
+    };
+    return h('div', { class: 'sg-take' }, label, listen, drop);
+  }
   function showOverlay(children) {
     result.replaceChildren(...children);
     result.hidden = false;
@@ -394,7 +425,7 @@ export async function run(stage, step, app, ui) {
     return new Promise((r) => { resultRes = r; });
   }
   let offResultKeys = null;
-  function closeResult(v) { offResultKeys?.(); offResultKeys = null; result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
+  function closeResult(v) { stopTake(); offResultKeys?.(); offResultKeys = null; result.hidden = true; const r = resultRes; resultRes = null; refreshCtl(); r?.(v); }
   const btn = (cls, label, v) => h('button', { class: `btn ${cls}`, onclick: () => closeResult(v) }, label);
   // клавиши на итоге: PageDown/Space/Enter = «Дальше» (или «Сам»), R/PageUp = «Ещё раз»; привязаны к самим кнопкам карточки
   // withNext: false — Enter остаётся «Дальше» плеера (итог выступления: Пробел/педаль — «Быстрее», Enter — к следующему шагу)
@@ -434,7 +465,7 @@ export async function run(stage, step, app, ui) {
     return p;
   }
   // Итог выступления: звёзды, процент и темп, разбор «вовремя / рано / поздно / не та струна»; кнопки — по лесенке и неудачам подряд
-  function showPerfResult(v, { tempo: t, windowMs, offerFaster, opts, cap, inRhythm }) {
+  function showPerfResult(v, { tempo: t, windowMs, offerFaster, opts, cap, inRhythm, take = null, albumNow = sharedAlbum }) {
     let again = null, fwd = null;
     const buttons = [];
     if (opts.advice) { // третья неудача подряд: помедленнее (ступень вниз) или репетиция; на жёлтом/красном — ещё зелёный уровень
@@ -453,12 +484,13 @@ export async function run(stage, step, app, ui) {
       h('div', { class: 'sg-pct' }, `${Math.round(v.accuracy * 100)}% · ♩ = ${t}`),
       h('div', { class: 'sg-pct sg-pct-sm' }, perfSummaryText(perfSummary(v, windowMs))),
       inRhythm ? h('div', { class: 'sg-pct sg-rhythm' }, '🥁 В ритм!') : null,
+      takeRow(take, albumNow),
       cap ? h('div', { class: 'sg-pct sg-pct-sm' }, h('img', { src: `assets/caps/${cap.id}.webp`, alt: '', style: { height: '64px', verticalAlign: 'middle' } }), ` ${cap.label}!`) : null,
       h('div', { class: 'sg-result-btns' }, ...buttons)].filter(Boolean)); // replaceChildren(null) вставил бы текст «null»
     bindResultKeys(again, fwd, { withNext: false });
     return p;
   }
-  ui.onCancel(() => { offResultKeys?.(); resultRes?.('stop'); speaker.cancel(); });
+  ui.onCancel(() => { stopTake(); offResultKeys?.(); resultRes?.('stop'); speaker.cancel(); });
 
   // ---------- сценарий ----------
   let finishRes, over = false; const finished = new Promise((r) => { finishRes = r; });
@@ -605,8 +637,15 @@ export async function run(stage, step, app, ui) {
       tempo = ladder[idx];
       setPhase('perform', tempo);
       setRunning(true);
+      // запись выступления для альбома: с отсчёта до конца прогона; без микрофона рекордер просто ничего не делает
+      const recSrc = canJudge() ? getStream(app) : null;
+      const recorder = createPerfRecorder({ stream: recSrc?.stream ?? null });
+      recorder.start();
       const out = await perfPass('perform', { judged: canJudge() });
       setRunning(false);
+      let take = null;
+      if (out.aborted || !out.verdict) recorder.cancel(); else take = await recorder.stop();
+      recSrc?.release();
       if (out.aborted) { next = await afterStop(); continue; }
       if (!out.verdict) { // без микрофона звёзд нет: в уроке порог не пройти (кнопка микрофона, пропуск — у папы)
         say(common.song.noMic);
@@ -635,12 +674,16 @@ export async function run(stage, step, app, ui) {
       }
       if (gated && perfNextAllowed({ inTraining: false, concert, stars: v.stars, tempo: out.tempo })) showNext(); // порог пройден (концерт — без порога)
       const lines = [passed ? (lad.offerFaster ? common.perf.faster : common.perf.pass) : opts.advice ? common.perf.slow : pick(common.almost)];
+      const albumNow = app.album ?? sharedAlbum;
+      const takeRes = perfTakeAction({ aborted: false, stars: v.stars, take }) === 'save'
+        ? await saveTake(albumNow, { take, title: song.title, lessonId: ui.lesson?.id ?? '', dateISO: app.today(), stars: v.stars, level, tempo: out.tempo })
+        : v.stars >= 2 && recorder.ok ? { error: 'fail' } : null; // удачное выступление, а запись не вышла — скажем тихо
       const inRhythm = rhythmBonus(v, out.msPerBeat);
       if (inRhythm && common.perf.rhythm) lines.push(common.perf.rhythm);
       if (newRecord) lines.push(common.perf.record);
       if (granted.length) { lines.push(common.capNew); app.audio.synth?.chime?.('star'); }
       speak(lines, passed || granted.length ? 'celebrate' : 'oops');
-      const choice = await Promise.race([showPerfResult(v, { tempo: out.tempo, windowMs: out.windowMs, offerFaster: lad.offerFaster, opts, cap: granted[granted.length - 1], inRhythm }), finished]);
+      const choice = await Promise.race([showPerfResult(v, { tempo: out.tempo, windowMs: out.windowMs, offerFaster: lad.offerFaster, opts, cap: granted[granted.length - 1], inRhythm, take: takeRes, albumNow }), finished]);
       if (choice === 'faster') idx = lad.idx;
       else if (choice === 'slower') { idx = slowerStep(ladder, idx); failStreak = 0; }
       else if (choice === 'rehearse') failStreak = 0;

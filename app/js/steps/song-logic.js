@@ -3,6 +3,7 @@
 import { WINDOW_MS, judgeSong, estimateLatency } from '../core/judge.js';
 import { passesGate, resolveLatencyMs, countIn, failAdvice } from '../core/perform.js';
 import { kidPlayed } from '../core/match.js';
+import { isQuotaError } from '../store/album.js';
 import { suggest, slower } from '../core/tempo.js';
 import { parseSF, freqToMidi } from '../core/notes.js';
 import { fingerFor, defaultFingerMap } from '../ui/visuals/geometry.js';
@@ -355,4 +356,22 @@ export function stepBest(prev, { accuracy, stars, tempo }) {
     stars: Math.max(prev?.stars ?? 0, stars),
     tempo: passTempo != null && (prev?.tempo == null || passTempo > prev.tempo) ? passTempo : (prev?.tempo ?? null),
   };
+}
+
+/** Запись выступления идёт в альбом, только если выступление закончено, есть запись и звёзд 2–3. → 'save' | 'drop'. */
+export function perfTakeAction({ aborted, stars, take }) {
+  return !aborted && stars >= 2 && take ? 'save' : 'drop';
+}
+/**
+ * Кладёт запись выступления в альбом (kind 'perf' со звёздами, уровнем и темпом). Ошибки не бросает:
+ * → {id, seconds} | {error: 'quota' | 'fail'}.
+ */
+export async function saveTake(album, { take, title, lessonId, dateISO, stars, level, tempo }) {
+  try {
+    const id = await album.add({ blob: take.blob, title, lessonId, dateISO, seconds: take.seconds, kind: 'perf', stars, level, tempo });
+    return { id, seconds: take.seconds };
+  } catch (e) {
+    console.warn('perf take', e);
+    return { error: isQuotaError(e) ? 'quota' : 'fail' };
+  }
 }
