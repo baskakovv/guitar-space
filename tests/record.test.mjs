@@ -27,16 +27,17 @@ const L = {
 async function harness({ seconds = 1, stream = {}, addImpl, stopWatchdogMs } = {}) {
   const dom = fakeDom();
   globalThis.MediaRecorder = FakeRecorder; globalThis.Audio = FakeAudio; FakeRecorder.made = [];
-  const said = [], adds = [];
-  let cancelFns = [], hooks = null, nextResolve = null, nextCalls = 0;
+  const said = [], adds = [], removed = [];
+  let cancelFns = [], hooks = null, nextResolve = null, nextCalls = 0, keys = null;
   const app = {
-    content: { common: { record: L } }, mic: { stream, state: 'ok', muted: false, mute() { this.muted = true; }, unmute() { this.muted = false; } }, audio: {}, silent: true, dev: false,
+    content: { common: { record: L, album: { deleted: { id: 'del', text: 'Улетела' }, delfail: { id: 'df', text: 'Не удалилась' } } } }, mic: { stream, state: 'ok', muted: false, mute() { this.muted = true; }, unmute() { this.muted = false; } }, audio: {}, silent: true, dev: false,
     today: () => '2026-12-12', akkordiy: { clear() {}, pose() {} }, voice: { stop() {} },
-    album: { add: async (m) => { adds.push(m); if (addImpl) return addImpl(m); return 1; } },
+    album: { add: async (m) => { adds.push(m); if (addImpl) return addImpl(m); return adds.length; }, remove: async (id) => { removed.push(id); } },
   };
   const ui = {
     pose() {}, layout() {}, showDadTip() {}, alive: () => !cancelled(), onCancel: (f) => cancelFns.push(f), onExplain: (h) => { hooks = h; },
     later: (ms, fn) => setTimeout(() => { if (!cancelled()) fn(); }, 1), lesson: { id: 'K3' },
+    hotkeys: { bind: (a) => { keys = a; return () => {}; } },
     say: async (l) => { said.push(l.id ?? l); }, setNext: () => { nextCalls++; return new Promise((r) => { nextResolve = r; }); },
   };
   let dead = false; const cancelled = () => dead;
@@ -44,7 +45,8 @@ async function harness({ seconds = 1, stream = {}, addImpl, stopWatchdogMs } = {
   const { run } = await import('../app/js/steps/record.js');
   const result = run(stage, { type: 'record', title: 'До', seconds, ...(stopWatchdogMs ? { stopWatchdogMs } : {}), prompt: { id: 'p', text: 'Играй' } }, app, ui);
   return {
-    app, ui, stage, said, adds, result, FakeRecorder,
+    app, ui, stage, said, adds, removed, result, FakeRecorder,
+    key: (name) => keys?.[name]?.(), // педаль/клавиша: true — шаг забрал нажатие
     hooks: () => hooks, next: () => nextResolve, nextCalls: () => nextCalls,
     cancel: () => { dead = true; cancelFns.forEach((f) => f()); },
     btn: (label) => byLabel(stage, label),
@@ -62,7 +64,7 @@ test('record: без микрофона — карточка из common.json и
   assert.deepEqual(await t.result, { score: null });
 });
 
-test('record: полный путь — кнопка ждёт, пока говорит подсказка, отсчёт, автостоп, прослушать, сохранить, «Записано»', async () => {
+test('record: полный путь — кнопка ждёт подсказку, отсчёт, автостоп, запись САМА в альбоме, «Записано», «Дальше ▶» без второго «Дальше» урока', async () => {
   const t = await harness({ seconds: 1 });
   await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
   assert.match(t.text(), /Запись: 1 секунда/);
@@ -70,16 +72,73 @@ test('record: полный путь — кнопка ждёт, пока гово
   t.btn('⏺ Запись').click();
   await until(() => t.has('⏹ Стоп'));
   assert.equal(t.FakeRecorder.made.length, 1);
-  await until(() => t.has('Сохранить в альбом'), 4000); // автостоп через seconds
-  assert.ok(t.said.includes('r'));
-  t.btn('Сохранить в альбом').click();
-  await until(() => t.next());
+  await until(() => t.has('⏺ Ещё запись'), 4000); // автостоп через seconds — и сразу в альбом
   assert.equal(t.adds.length, 1);
   assert.deepEqual([t.adds[0].title, t.adds[0].lessonId, t.adds[0].dateISO], ['До', 'K3', '2026-12-12']);
   assert.ok(t.adds[0].blob instanceof Blob);
+  assert.match(t.text(), /В альбоме ✓/);
+  assert.ok(t.has('▶ Послушать') && t.has('🗑 Эту не надо') && t.has('Дальше ▶'));
+  assert.equal(t.has('Сохранить в альбом'), false, 'кнопки «Сохранить» больше нет');
   assert.ok(t.said.includes('s'), 'после сохранения звучит «Записано»');
-  t.next()();
+  t.btn('Дальше ▶').click();
   assert.deepEqual(await t.result, { score: null });
+  assert.equal(t.nextCalls(), 0, '«Дальше» шага и есть выход: второго «Дальше» урока нет');
+});
+
+test('record: «⏺ Ещё запись» — прошлая остаётся в альбоме, новая ложится туда же; «Записано» звучит один раз', async () => {
+  const t = await harness({ seconds: 1 });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('⏺ Ещё запись'), 4000);
+  t.btn('⏺ Ещё запись').click();
+  await until(() => t.has('⏹ Стоп'));
+  assert.equal(t.FakeRecorder.made.length, 2, 'сразу новая запись (отсчёт), без лишнего нажатия');
+  await until(() => t.adds.length === 2 && t.has('⏺ Ещё запись'), 4000);
+  assert.deepEqual(t.removed, []);
+  assert.equal(t.said.filter((x) => x === 's').length, 1);
+  t.btn('Дальше ▶').click();
+  assert.deepEqual(await t.result, { score: null });
+});
+
+test('record: «🗑 Эту не надо» убирает только последнюю; если в альбоме что-то осталось — «Дальше ▶», иначе «Пропустить»', async () => {
+  const t = await harness({ seconds: 1 });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('⏺ Ещё запись'), 4000);
+  t.btn('🗑 Эту не надо').click();
+  await until(() => t.has('⏺ Запись'));
+  assert.deepEqual(t.removed, [1]);
+  assert.ok(t.said.includes('del'));
+  assert.ok(t.has('Пропустить') && !t.has('Дальше ▶'), 'в альбоме от шага ничего нет');
+  t.btn('⏺ Запись').click();
+  await until(() => t.adds.length === 2 && t.has('⏺ Ещё запись'), 4000);
+  t.btn('⏺ Ещё запись').click();
+  await until(() => t.adds.length === 3 && t.has('⏺ Ещё запись'), 6000);
+  t.btn('🗑 Эту не надо').click();
+  await until(() => t.has('⏺ Запись'));
+  assert.deepEqual(t.removed, [1, 3]);
+  assert.ok(t.has('Дальше ▶') && !t.has('Пропустить'), 'вторая запись осталась — выход «Дальше ▶»');
+  t.btn('Дальше ▶').click();
+  assert.deepEqual(await t.result, { score: null });
+});
+
+test('record: педаль — «Ещё раз» во время записи глотается, после записи = «⏺ Ещё запись»; Пробел = «Дальше ▶»', async () => {
+  const t = await harness({ seconds: 1 });
+  await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
+  assert.equal(t.key('main'), false, 'до записи Пробел шагу не нужен');
+  t.btn('⏺ Запись').click();
+  await until(() => t.has('⏹ Стоп'));
+  assert.equal(t.key('again'), true, 'во время записи R/PageUp ничего не делает');
+  assert.equal(t.key('main'), false);
+  assert.equal(t.FakeRecorder.made.length, 1);
+  await until(() => t.has('⏺ Ещё запись'), 4000);
+  assert.equal(t.key('again'), true);
+  await until(() => t.has('⏹ Стоп'));
+  assert.equal(t.FakeRecorder.made.length, 2);
+  await until(() => t.adds.length === 2 && t.has('Дальше ▶'), 4000);
+  assert.equal(t.key('main'), true);
+  assert.deepEqual(await t.result, { score: null });
+  assert.equal(t.adds.length, 2);
 });
 
 test('record: слишком короткая запись — назад к кнопке, ничего не сохранено', async () => {
@@ -137,9 +196,7 @@ test('record: квота при сохранении — кнопка «Сохр
   const t = await harness({ seconds: 1, addImpl: async () => { throw Object.assign(new Error('full'), { quota: true }); } });
   await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
   t.btn('⏺ Запись').click();
-  await until(() => t.has('Сохранить в альбом'), 4000);
-  t.btn('Сохранить в альбом').click();
-  await until(() => t.has('⬇ Скачать'));
+  await until(() => t.has('⬇ Скачать'), 4000); // сохранение само, сразу после записи
   assert.ok(t.has('Сохранить') && t.has('Пропустить'));
   assert.equal(t.has('Ещё раз'), false);
   assert.ok(t.said.includes('q'));
@@ -170,32 +227,32 @@ async function reviewPlaying(opts = {}) {
   const t = await harness({ seconds: 1, ...opts });
   await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
   t.btn('⏺ Запись').click();
-  await until(() => t.has('Сохранить в альбом'), 4000);
+  await until(() => t.has('⏺ Ещё запись'), 4000);
   t.btn('▶ Послушать').click();
   await until(() => t.app.mic.muted === true);
   return t;
 }
 const unmutedAfterTail = async (t) => { await sleep(750); assert.equal(t.app.mic.muted, false, 'микрофон снова слышит'); };
 
-test('record: «Пропустить» во время прослушивания — микрофон размыкается после хвоста', async () => {
+test('record: «Дальше ▶» во время прослушивания — микрофон размыкается после хвоста', async () => {
   const t = await reviewPlaying();
-  t.btn('Пропустить').click();
+  t.btn('Дальше ▶').click();
   assert.deepEqual(await t.result, { score: null });
   await unmutedAfterTail(t);
 });
-test('record: «Ещё раз» во время прослушивания — микрофон размыкается', async () => {
+test('record: «⏺ Ещё запись» во время прослушивания — микрофон размыкается', async () => {
   const t = await reviewPlaying();
-  t.btn('Ещё раз').click();
-  await until(() => t.has('⏺ Запись'));
+  t.btn('⏺ Ещё запись').click();
+  await until(() => t.has('Не надо'));
   await unmutedAfterTail(t);
   t.cancel();
 });
-test('record: «Сохранить» во время прослушивания — микрофон размыкается', async () => {
+test('record: «🗑 Эту не надо» во время прослушивания — микрофон размыкается', async () => {
   const t = await reviewPlaying();
-  t.btn('Сохранить в альбом').click();
-  await until(() => t.next());
+  t.btn('🗑 Эту не надо').click();
+  await until(() => t.has('⏺ Запись'));
   await unmutedAfterTail(t);
-  t.next()();
+  t.cancel();
 });
 test('record: отмена шага во время прослушивания — микрофон размыкается (и повторная отмена безвредна)', async () => {
   const t = await reviewPlaying();
@@ -210,19 +267,20 @@ test('record: пауза и конец прослушивания тоже ра�
   t.cancel();
 });
 
-test('record: двойной тап «Сохранить в альбом» сохраняет один раз', async () => {
+test('record: пока идёт сохранение — кнопок нет, педаль ничего не делает; сохраняется один раз', async () => {
   let release; const gate = new Promise((r) => { release = r; });
   const t = await harness({ seconds: 1, addImpl: async () => { await gate; return 1; } });
   await until(() => t.has('⏺ Запись') && !t.btn('⏺ Запись').disabled);
   t.btn('⏺ Запись').click();
-  await until(() => t.has('Сохранить в альбом'), 4000);
-  const b = t.btn('Сохранить в альбом');
-  b.click(); b.click();
-  assert.equal(t.has('Сохранить в альбом'), false, 'кнопки убраны, пока идёт сохранение');
+  await until(() => /Сохраняю/.test(t.text()), 4000);
+  assert.equal(t.has('⏺ Ещё запись') || t.has('Дальше ▶') || t.has('Пропустить'), false, 'пока сохраняем — без кнопок');
+  assert.equal(t.key('again'), true, 'педаль «Ещё раз» не перезапускает шаг посреди сохранения');
+  assert.equal(t.key('main'), false);
   release();
-  await until(() => t.next());
+  await until(() => t.has('⏺ Ещё запись'));
   assert.equal(t.adds.length, 1);
-  t.next()();
+  t.btn('Дальше ▶').click();
+  assert.deepEqual(await t.result, { score: null });
 });
 
 test('record: M4 — onstop не пришёл: через ~3 с сторожок открывает прослушивание, повторно не открывает', async () => {
@@ -234,10 +292,11 @@ test('record: M4 — onstop не пришёл: через ~3 с сторожок
   const rec = t.FakeRecorder.made[0];
   rec.stop = function () { this.stops++; this.state = 'inactive'; }; // как на Android: onstop молчит
   t.btn('⏹ Стоп').click();
-  assert.equal(t.has('Сохранить в альбом'), false, 'сразу прослушивания нет');
-  await until(() => t.has('Сохранить в альбом'), 2000);
+  assert.equal(t.has('⏺ Ещё запись'), false, 'сразу прослушивания нет');
+  await until(() => t.has('⏺ Ещё запись'), 2000);
   rec.onstop?.(); // запоздалый onstop не должен ничего сломать
   await sleep(30);
-  assert.ok(t.has('Сохранить в альбом'));
+  assert.ok(t.has('⏺ Ещё запись'));
+  assert.equal(t.adds.length, 1, 'onstop после сторожка не сохраняет второй раз');
   t.cancel();
 });

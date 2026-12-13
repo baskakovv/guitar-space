@@ -1,5 +1,6 @@
 // Шаг record: «концерт» в космический альбом. Пишем сырой микрофон (комнату: гитара плюс оркестр из колонок), оценки нет (score null),
-// записанное в судью не попадает. Пока идёт запись, Аккордий молчит (ни подсказок, ни ui.later-реплик).
+// записанное в судью не попадает. Каждая законченная запись сразу ложится в альбом (кнопки «Сохранить» нет): «⏺ Ещё запись» и
+// педаль ничего не стирают, «🗑 Эту не надо» убирает только последнюю, «Дальше ▶» — выход из шага. Пока идёт запись, Аккордий молчит (ни подсказок, ни ui.later-реплик).
 // Микрофон никогда не держит урок: в каждом состоянии без сохранения есть «Пропустить».
 // Карточка «нажми — объясню» во время записи СТАВИТ ЗАПИСЬ НА ПАУЗУ (MediaRecorder.pause + таймер + проигрыватель):
 // иначе голос объяснения из колонок попал бы в семейную запись. Запись возобновляется через 300 мс после закрытия карточки,
@@ -56,7 +57,10 @@ export async function run(stage, step, app, ui) {
   const timer = createRecTimer({ seconds });
   const minSec = Math.min(2, seconds);
   let recorder = null, chunks = [], blob = null, tickIv = 0, dead = false, discard = false, countToken = 0, resumeTimer = 0, stopWd = 0, reviewed = false;
-  let saved = false, skipped = false, finishRun = () => {};
+  let skipped = false, finishRun = () => {};
+  let mode = 'idle'; // idle | count | rec | saving | review | fail
+  const savedIds = []; // что этот шаг положил в альбом (и не убрал)
+  let nextEl = null, nextCand = null; // «Дальше ▶» на экране: его жмёт педаль (Пробел/PageDown, Enter)
   const lessonId = ui.lesson?.id ?? '';
   const finished = new Promise((r) => { finishRun = r; });
   // Микрофон глух, пока звучит прослушивание. Удержание одно, идемпотентное: снимаем при паузе, конце, stop() проигрывателя и в cleanup,
@@ -74,14 +78,26 @@ export async function run(stage, step, app, ui) {
 
   const btn = (label, cls, fn, extra = {}) => h('button', { class: `btn ${cls} rec-btn`, onclick: fn, ...extra }, label);
   const skipBtn = () => btn('Пропустить', 'btn-ghost rec-skip', () => { skipped = true; cleanup(); finishRun(); });
+  /** Выход из шага: если от шага что-то лежит в альбоме — «Дальше ▶», иначе «Пропустить». */
+  const exitBtn = () => (savedIds.length ? (nextCand = btn('Дальше ▶', 'btn-gold rec-big', () => finishRun())) : skipBtn());
   const stopRecorder = () => { discard = true; if (recorder && recorder.state !== 'inactive') safe(() => recorder.stop()); };
   function cleanup() {
     dead = true; clearInterval(tickIv); clearTimeout(resumeTimer); clearTimeout(stopWd);
     player.stop(); release(); stopRecorder(); src.release();
   }
   ui.onCancel(cleanup);
-  // во время записи R/PageUp ничего не делает: «Ещё раз» из плеера не должен стереть запись случайным нажатием педали
-  ui.hotkeys?.bind({ again: () => recorder?.state === 'recording' || recorder?.state === 'paused' });
+  // педаль: во время записи и сохранения R/PageUp ничего не делает (не перезапустить шаг посреди записи); после записи —
+  // «⏺ Ещё запись» (прошлая уже в альбоме). Пробел/PageDown и Enter — «Дальше ▶», когда он на экране
+  const pressNext = () => { if (!nextEl) return false; nextEl.click(); return true; };
+  ui.hotkeys?.bind({
+    again: () => {
+      if (mode === 'rec' || mode === 'saving' || recorder?.state === 'recording' || recorder?.state === 'paused') return true;
+      if (mode === 'review') { more(); return true; }
+      return false;
+    },
+    main: pressNext,
+    next: pressNext,
+  });
   // карточка объяснения: запись, таймер и проигрыватель встают на паузу; возобновление чуть позже, чтобы хвост голоса не записался
   ui.onExplain({
     pause() {
@@ -100,16 +116,21 @@ export async function run(stage, step, app, ui) {
     },
   });
 
-  const render = (...kids) => { box.replaceChildren(h('div', { class: 'rec-panel' }, h('div', { class: 'rec-title' }, step.title), ...kids)); };
+  const render = (...kids) => { // аргументы уже вычислены: exitBtn() положил «Дальше ▶» в nextCand, если он есть на этом экране
+    nextEl = nextCand; nextCand = null;
+    box.replaceChildren(h('div', { class: 'rec-panel' }, h('div', { class: 'rec-title' }, step.title), ...kids));
+  };
 
   function idle(enabled = true) {
+    mode = 'idle';
     chunks = []; blob = null;
     render(h('div', { class: 'rec-sub' }, `Запись: ${durationWords(seconds)}`),
-      btn('⏺ Запись', 'btn-red rec-big', () => countdown(), enabled ? {} : { disabled: true }), skipBtn());
+      btn('⏺ Запись', 'btn-red rec-big', () => countdown(), enabled ? {} : { disabled: true }), exitBtn());
   }
 
   async function countdown() {
     const my = ++countToken;
+    mode = 'count';
     app.voice?.stop?.(); app.akkordiy?.clear?.(); // дальше Аккордий молчит: его голос не должен попасть в запись
     for (let n = 3; n >= 1; n--) {
       render(h('div', { class: 'rec-count' }, String(n)), btn('Не надо', 'btn-ghost rec-skip', () => { countToken++; timer.reset(); idle(); }));
@@ -121,7 +142,7 @@ export async function run(stage, step, app, ui) {
 
   function startRecording() {
     try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { console.warn('MediaRecorder', e); return failed(); }
-    discard = false; reviewed = false;
+    discard = false; reviewed = false; mode = 'rec';
     const rec = recorder;
     rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
     rec.onstop = () => { if (rec !== recorder) return; clearTimeout(stopWd); if (!discard && !dead) review(); }; // запоздалый onstop прежнего рекордера игнорируем
@@ -154,40 +175,65 @@ export async function run(stage, step, app, ui) {
     if (timer.elapsedSec() < minSec || !chunks.length) { timer.reset(); ui.say(L.again, 'think'); idle(); return; }
     blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
     player.load(blob);
+    save(); // сразу в альбом: «⏺ Ещё запись», «🔁 Ещё раз» и педаль её уже не сотрут
+  }
+  /** Запись в альбоме: послушать, записать ещё (прошлая остаётся), убрать эту, дальше. */
+  function afterSave(first) {
+    mode = 'review';
     const play = h('button', { class: 'btn btn-teal rec-btn', onclick: () => { if (player.paused) player.play().catch(() => {}); else player.pause(); } }, '▶ Послушать');
     paintPlay = () => { play.textContent = player.paused ? '▶ Послушать' : '⏸ Пауза'; };
-    render(h('div', { class: 'rec-sub' }, `Записано: ${durationText(timer.elapsedSec())}`),
-      h('div', { class: 'rec-row' }, play, btn('Сохранить в альбом', 'btn-gold', () => save()), btn('Ещё раз', 'btn-ghost', () => again())), skipBtn());
-    ui.say(L.review, 'celebrate');
+    render(h('div', { class: 'rec-msg' }, `📼 В альбоме ✓ · ${durationText(timer.elapsedSec())}`),
+      h('div', { class: 'rec-row' }, play, btn('⏺ Ещё запись', 'btn-red', () => more()), btn('🗑 Эту не надо', 'btn-ghost', () => drop())), exitBtn());
+    if (first) ui.say(L.saved, 'celebrate');
+  }
+  function more() { player.stop(); timer.reset(); countdown(); }
+  async function drop() {
+    const id = savedIds[savedIds.length - 1];
+    player.stop();
+    mode = 'saving';
+    render(h('div', { class: 'rec-msg' }, 'Убираю…'));
+    try { await album.remove(id); } catch (e) {
+      console.warn('record: не удалилась', e);
+      if (!dead) { afterSave(false); ui.say(common.album?.delfail ?? L.fail, 'think'); }
+      return;
+    }
+    savedIds.pop();
+    if (dead) return;
+    timer.reset();
+    if (common.album?.deleted) ui.say(common.album.deleted, 'think');
+    idle();
   }
   function again() { player.stop(); timer.reset(); ui.say(L.again, 'guitar'); idle(); }
   function failed() {
+    mode = 'fail';
     discard = true; clearInterval(tickIv); stopRecorder();
-    render(h('div', { class: 'rec-msg' }, 'Запись не вышла'), btn('Ещё раз', 'btn-gold', () => again()), skipBtn());
+    render(h('div', { class: 'rec-msg' }, 'Запись не вышла'), btn('Ещё раз', 'btn-gold', () => again()), exitBtn());
     ui.say(L.fail, 'think');
   }
 
   let saving = false;
   async function save() {
-    if (saving) return; // двойной тап не сохраняет дважды
-    saving = true;
+    if (saving) return; // сторожок и запоздалый onstop не сохраняют дважды; повтор после ошибки — тоже один
+    saving = true; mode = 'saving';
     render(h('div', { class: 'rec-msg' }, 'Сохраняю…'));
     const meta = { blob, title: step.title, lessonId, dateISO: app.today(), seconds: Math.max(1, timer.elapsedSec()) };
+    let id;
     try {
-      await album.add(meta);
+      id = await album.add(meta);
     } catch (e) {
       saving = false;
       if (dead) return;
+      mode = 'fail';
       const quota = isQuotaError(e);
       render(h('div', { class: 'rec-msg' }, quota ? 'В альбоме не хватает места' : 'Не удалось сохранить'),
-        h('div', { class: 'rec-row' }, btn('⬇ Скачать', 'btn-teal', () => safe(() => downloadBlob(blob, `akkordiy-${step.title}.${extFor(blob.type)}`))), btn('Сохранить', 'btn-gold', () => save())), skipBtn());
+        h('div', { class: 'rec-row' }, btn('⬇ Скачать', 'btn-teal', () => safe(() => downloadBlob(blob, `akkordiy-${step.title}.${extFor(blob.type)}`))), btn('Сохранить', 'btn-gold', () => save())), exitBtn());
       ui.say(quota ? L.quota : L.fail, 'think');
       return;
     }
+    saving = false;
+    savedIds.push(id); // даже если шаг уже закрыли — запись в альбоме
     if (dead) return;
-    saved = true; player.stop();
-    render(h('div', { class: 'rec-ico' }, '📼'), h('div', { class: 'rec-msg' }, 'Записано в альбом ✓'));
-    finishRun();
+    afterSave(savedIds.length === 1);
   }
 
   idle(false); // кнопка видна сразу, но нажимается, когда Аккордий договорил подсказку
@@ -195,11 +241,7 @@ export async function run(stage, step, app, ui) {
   if (!ui.alive()) return { score: null };
   idle(true);
   ui.say(L.start, 'guitar');
-  await finished;
-  if (!ui.alive() || skipped) { cleanup(); return { score: null }; }
-  if (saved) {
-    await ui.say(L.saved, 'celebrate');
-    await ui.setNext();
-  }
+  await finished; // «Дальше ▶» или «Пропустить» шага — второго «Дальше» урока не нужно
+  cleanup();
   return { score: null };
 }

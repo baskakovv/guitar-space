@@ -8,6 +8,12 @@ import { hotkeys } from './hotkeys.js';
 
 let cleanup = [];
 
+/** Свободная запись из альбома: урок из одного шага record; конец и «Назад» — снова в альбом. */
+export function albumRecordParams(prompt) {
+  const id = 'T-album-rec';
+  return { lessonId: id, inline: { id, steps: [{ type: 'record', block: 'song', title: 'Моя музыка', seconds: 60, prompt }] }, back: 'album' };
+}
+
 export function albumScreen(el, params, app) {
   const album = app.album ?? sharedAlbum;
   const L = app.content.common.album;
@@ -107,7 +113,8 @@ export function albumScreen(el, params, app) {
   }
 
   el.append(
-    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом')),
+    h('div', { class: 'topbar gr-top' }, h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'), h('div', { class: 'al-head' }, '📼 Космический альбом'),
+      h('button', { class: 'btn btn-red al-rec', onclick: () => showScreen('lesson', albumRecordParams(L.record)) }, '⏺ Записать')),
     h('div', { class: 'al' }, list, msg));
   load();
   cleanup.push(() => { alive = false; stopAudio(); });

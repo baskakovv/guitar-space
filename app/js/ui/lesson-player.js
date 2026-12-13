@@ -435,12 +435,13 @@ async function inlineScreen(el, params, app) {
   abort = new AbortController();
   const mine = abort;
   app.akkordiy.pose('guitar');
-  const toTrainings = params.back === 'trainings';
+  const toTrainings = params.back === 'trainings', toAlbum = params.back === 'album';
   const ids = params.day ?? (params.training ? [params.training] : []);
   const playsBefore = Object.fromEntries(ids.map((id) => [id, app.progress.get().trainings?.[id]?.plays ?? 0]));
-  const res = await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal, backLabel: toTrainings ? '◀ Тренировки' : undefined }, app);
+  const res = await playLesson(params.lessonId, { el, inline: params.inline, bgFrom: params.bgFrom, signal: abort.signal, backLabel: toTrainings ? '◀ Тренировки' : toAlbum ? '◀ Альбом' : undefined }, app);
   if (mine.signal.aborted) return;
   abort = null;
+  if (toAlbum) return showScreen('album'); // свободная запись: новые записи видны сразу
   if (!toTrainings) return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
   // тренировки: дошли до конца — записываем то, что не записал шаг-песня, и возвращаемся к карточкам
   const out = afterTrainingRun(app, params, res, playsBefore);
