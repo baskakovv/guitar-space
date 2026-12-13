@@ -144,3 +144,9 @@
   .home-top .plate { padding: 6px 16px; }
   .home-main { gap: 8px; }
 }
+/* полка «🎈 Песни от папы» */
+.my-col { width: 100%; display: flex; flex-direction: column; gap: 16px; align-content: start; }
+.my-shelf { display: flex; flex-direction: column; gap: 10px; }
+.my-shelf-title { font-size: 28px; font-weight: 800; }
+.my-dad { position: relative; border-color: rgba(255, 215, 106, .7); }
+.my-new { position: absolute; top: -10px; right: 10px; padding: 2px 12px; border-radius: 999px; background: #ffd76a; color: #2a1a00; font-size: 17px; font-weight: 800; }

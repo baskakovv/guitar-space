@@ -442,7 +442,7 @@ async function inlineScreen(el, params, app) {
   if (mine.signal.aborted) return;
   abort = null;
   if (toAlbum) return showScreen('album'); // свободная запись: новые записи видны сразу
-  if (!toTrainings) return showScreen('songs', { song: params.inline.steps[0].song }); // назад на карточку этой песни: свежий рекорд виден сразу
+  if (!toTrainings) return showScreen('songs', { song: params.inline.steps.find((st) => st.song)?.song }); // назад на карточку этой песни (у урока песенника первый шаг — название): свежий рекорд виден сразу
   // тренировки: дошли до конца — записываем то, что не записал шаг-песня, и возвращаемся к карточкам
   const out = afterTrainingRun(app, params, res, playsBefore);
   return showScreen('trainings', out);

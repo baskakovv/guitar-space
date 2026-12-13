@@ -35,3 +35,19 @@ test('mergeSaved: повторное сохранение той же песни
   const m = mergeSaved(song, old, { shelf: false });
   assert.deepEqual([m.id, m.dateISO, m.onShelf, m.isNew], ['custom:1', '2026-12-01', true, false]);
 });
+
+test('shelfCards: только песни на полке, новые сверху; звёзды из прогресса', async () => {
+  const { shelfCards } = await import('../app/js/ui/songbook-logic.js');
+  const { starsForAccuracy } = await import('../app/js/core/judge.js');
+  const rows = [
+    { id: 'custom:aaa', title: 'Старая', dateISO: '2026-12-10', onShelf: true, isNew: false },
+    { id: 'custom:bbb', title: 'Не на полке', dateISO: '2026-12-12', onShelf: false, isNew: true },
+    { id: 'custom:ccc', title: 'Новая', dateISO: '2026-12-13', onShelf: true, isNew: true },
+  ];
+  const state = { songs: { 'custom:aaa': { yellow: { accuracy: 0.95, tempo: 60 } } } };
+  const cards = shelfCards(rows, state);
+  assert.deepEqual(cards.map((c) => [c.id, c.title, c.isNew]), [['custom:ccc', 'Новая', true], ['custom:aaa', 'Старая', false]]);
+  assert.deepEqual(cards[1].levels, [{ level: 'green', stars: 0 }, { level: 'yellow', stars: starsForAccuracy(0.95) }, { level: 'red', stars: 0 }]);
+  assert.ok(cards[1].levels[1].stars > 0);
+  assert.deepEqual(shelfCards([], state), []);
+});
