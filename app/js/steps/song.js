@@ -317,7 +317,7 @@ export async function run(stage, step, app, ui) {
           verdict = j.verdict;
           if (trustLatency(j.est)) learnedLatency = j.est.ms;
           // метки — по итогу (с замеренной задержкой), а не живые: устройство, которое «опаздывает», не делает игру «поздней»
-          verdict.results.forEach((r, i) => { ln.mark(i, r); ln.tag(i, r === 'hit' ? classifyTiming(verdict.errors[i], pass.windowMs) : null); });
+          verdict.results.forEach((r, i) => { ln.mark(i, r, { quiet: true }); ln.tag(i, r === 'hit' ? classifyTiming(verdict.errors[i], pass.windowMs) : null); });
         }
         cur = null;
         resolve({ aborted, verdict, tempo: passTempo, windowMs: pass.windowMs, msPerBeat });

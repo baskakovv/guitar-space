@@ -52,14 +52,18 @@
 .lane-note.now .dot { stroke-width: 6; }
 .lane-note .ring { opacity: 0; transition: opacity .15s; }
 .lane-note.next .ring { opacity: .85; animation: lane-next 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.lane-note .star { display: none; }
+.lane-note .check, .lane-note .cross { display: none; }
 .lane-note[data-state="hit"] { opacity: 1; }
-.lane-note[data-state="hit"] .dot { fill: #ffc83d; stroke: #fff; }
-.lane-note[data-state="hit"] .lane-note-text { fill: #5a3a00; }
-.lane-note[data-state="hit"] .star { display: inline; }
+.lane-note[data-state="hit"] .dot { fill: #3ddc84; stroke: #fff; filter: drop-shadow(0 0 10px #3ddc84); }
+.lane-note[data-state="hit"] .lane-note-text { fill: #08331b; }
+.lane-note[data-state="hit"] .check { display: inline; }
 .lane-note[data-state="hit"] .body { animation: lane-hit .5s cubic-bezier(.2, 1.6, .4, 1); }
-.lane-note[data-state="wrong"] .dot { fill: #ffb3b3; stroke: #ff8a8a; }
-.lane-note[data-state="wrong"] .lane-note-text { fill: #7a2a2a; }
+.lane-note[data-state="wrong"] .dot { fill: #ff5a5a; stroke: #fff; }
+.lane-note[data-state="wrong"] .lane-note-text { fill: #fff; }
+.lane-note[data-state="wrong"] .cross { display: inline; }
+.lane-note[data-state="wrong"] .body { animation: lane-shake .4s ease-in-out; }
+.lane-note.fx-quiet .body { animation: none; }
+.lane-streak { font-size: 40px; font-weight: 900; fill: #3ddc84; stroke: #0a1030; stroke-width: 6px; paint-order: stroke; text-anchor: middle; }
 .lane-note[data-state="miss"] { opacity: .4; }
 .lane-note[data-state="miss"] .dot { fill: #8a8fa3; stroke: #aab; }
 .lane-note[data-state="miss"] .lane-note-text { fill: #2b2f44; }
@@ -67,6 +71,7 @@
 .lane-count { position: absolute; left: 6%; top: 50%; transform: translateY(-50%); width: 18%; text-align: center; font-size: 120px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 24px #4cc9f0, 0 4px 0 rgba(0, 0, 0, .4); pointer-events: none; opacity: 0; }
 @keyframes lane-next { 0%, 100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.12); opacity: 1; } }
 @keyframes lane-hit { from { transform: scale(.6); } to { transform: scale(1); } }
+@keyframes lane-shake { 0%, 100% { translate: 0; } 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
 
 /* ---------- техника-анимация ---------- */
 .tech-badge { font-size: 25px; font-weight: 900; }

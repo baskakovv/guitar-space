@@ -3,6 +3,7 @@ import { midiToName, parseSF, sfToMidi, stringColor } from '../../core/notes.js'
 import { stringY, stringWidth, rhythmSyllable, ANIMALS, clampTagX, eventFingers, noteChips } from './geometry.js';
 import { s, inkOn } from './svg.js';
 import { fingerBadge } from './finger-badge.js';
+import { createStreak, createMissTracker } from './lane-fx.js';
 
 let uid = 0;
 
@@ -105,7 +106,13 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
         s('circle', { class: 'ring', r: R + 8, fill: 'none', stroke: '#fff', 'stroke-width': 4 }),
         s('circle', { class: 'dot', r: R, fill: color, stroke: '#fff', 'stroke-width': 3.5 }),
         s('text', { class: `lane-note-text${txt.length > 2 ? ' sm' : ''}`, y: txt.length > 2 ? 8 : 9, fill: inkOn(color), text: txt }),
-        s('path', { class: 'star', d: 'M0 -17 L5 -6 L17 -5 L8 3 L11 15 L0 9 L-11 15 L-8 3 L-17 -5 L-5 -6 Z', transform: `translate(${R - 4} ${-R - 8}) scale(.7)`, fill: '#fff4b8', stroke: '#ffb21e', 'stroke-width': 2 }));
+        s('g', { class: 'check', transform: `translate(${R - 2} ${-R + 2})` },
+          s('circle', { r: 12, fill: '#3ddc84', stroke: '#fff', 'stroke-width': 3 }),
+          s('path', { d: 'M-5.5 0.5 L-1.5 4.5 L6 -4', fill: 'none', stroke: '#fff', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),
+        // ✕ у неверной ноты: «до» и так красная, без значка неверную ноту не отличить
+        s('g', { class: 'cross', transform: `translate(${R - 2} ${-R + 2})` },
+          s('circle', { r: 12, fill: '#c81e3c', stroke: '#fff', 'stroke-width': 3 }),
+          s('path', { d: 'M-4.5 -4.5 L4.5 4.5 M4.5 -4.5 L-4.5 4.5', stroke: '#fff', 'stroke-width': 3.5, 'stroke-linecap': 'round' })));
       pos.append(body);
       if (chips) {
         const cg = s('g', { class: 'chips' });
@@ -121,13 +128,40 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   });
 
   const badges = s('g', { class: 'lane-badges' });
+  const badgeEls = new Map(); // струна → кружок с номером (вспыхивает при попадании)
   badges.append(s('rect', { x: 0, y: TOP - 30, width: CLIP_X - 8, height: BOT - TOP + 60, rx: 18, fill: 'rgba(10,16,48,.9)' }));
   for (const n of rowList) {
     const col = stringColor(n);
-    badges.append(s('circle', { cx: 28, cy: railY(n), r: 18, fill: col, stroke: '#fff', 'stroke-width': 3 }),
+    const bc = s('circle', { cx: 28, cy: railY(n), r: 18, fill: col, stroke: '#fff', 'stroke-width': 3, style: 'transform-box: fill-box; transform-origin: center' });
+    badgeEls.set(n, { el: bc, col });
+    badges.append(bc,
       s('text', { class: 'lane-badge-text', x: 28, y: railY(n) + 9, fill: inkOn(col), text: n }));
   }
   svg.append(badges);
+  // Вспышки попаданий: кольцо у линии «сейчас», плашка серии. Слой поверх дорожки, без обрезки; элементы живут ≤ 1 с
+  const fxLayer = s('g', { class: 'lane-fx' });
+  svg.append(fxLayer);
+  const streak = createStreak(), missTracker = createMissTracker(), states = new Map();
+  const fxGone = (el, ms) => setTimeout(() => el.remove(), ms);
+  function hitFx(idx) {
+    const e = evs[idx];
+    const string = parseSF(e.sf[0]).string;
+    if (!fit) {
+      const ring = s('circle', { class: 'lane-fx-ring', cx: NOW_X, cy: railY(string), r: R + 4, fill: 'none', stroke: '#3ddc84', 'stroke-width': 7, style: 'transform-box: fill-box; transform-origin: center' });
+      fxLayer.append(ring);
+      ring.animate?.([{ transform: 'scale(1)', opacity: .95 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' });
+      fxGone(ring, 550);
+    }
+    const b = badgeEls.get(string);
+    b?.el.animate?.([{ transform: 'scale(1)', fill: b.col }, { transform: 'scale(1.3)', fill: '#3ddc84', offset: .35 }, { transform: 'scale(1)', fill: b.col }], { duration: 500, easing: 'ease-out' });
+    const n = streak.hit();
+    if (n) {
+      const t = s('text', { class: 'lane-streak', x: fit ? VB_W / 2 : NOW_X + 230, y: Math.max(44, TOP - 70), text: `${n} подряд! 🔥` });
+      fxLayer.append(t);
+      t.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)', offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 1000, fill: 'forwards' });
+      fxGone(t, 1050);
+    }
+  }
 
   let beatNow = -Infinity, lastSig = '', lastBeatInt = NaN, lastCount = 0, dead = false;
   setWorld(0);
@@ -151,6 +185,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     beatNow = b;
     if (!fit) setWorld(b);
     applyStates(b);
+    if (!fit) for (const i of missTracker.since(evs, states, b, 1)) { void i; streak.miss(); } // нота уплыла без звука — серия заново
     if (!fit) for (const y of sylEls) { // слог у левого края гаснет целиком, а не обрезается до палочки
       const sx = NOW_X + (y.beat - b) * ppb, o = Math.max(0, Math.min(1, (sx - CLIP_X - 14) / 30));
       if (o !== y.o) { y.o = o; y.t.setAttribute('opacity', o); }
@@ -174,10 +209,16 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     }
   }
 
-  function mark(idx, state) {
+  /** quiet — перекраска по итогу прогона: без вспышек, дрожи и серии. Эффекты — только при смене состояния. */
+  function mark(idx, state, { quiet = false } = {}) {
     const g = noteEls[idx];
     if (!g) return;
-    if (state) g.dataset.state = state; else delete g.dataset.state;
+    const prev = states.get(idx) ?? null;
+    g.classList.toggle('fx-quiet', quiet);
+    if (state) { g.dataset.state = state; states.set(idx, state); } else { delete g.dataset.state; states.delete(idx); }
+    if (quiet || state === prev) return;
+    if (state === 'hit') hitFx(idx);
+    else if (state === 'wrong') streak.wrong();
   }
 
   // Метки «рано / вовремя / поздно»: в слое без обрезки у линии «сейчас», гаснут через ~1,2 с и удаляются
