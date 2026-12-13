@@ -150,3 +150,10 @@
 .my-shelf-title { font-size: 28px; font-weight: 800; }
 .my-dad { position: relative; border-color: rgba(255, 215, 106, .7); }
 .my-new { position: absolute; top: -10px; right: 10px; padding: 2px 12px; border-radius: 999px; background: #ffd76a; color: #2a1a00; font-size: 17px; font-weight: 800; }
+
+/* ---------- подсказка грифа над дорожкой песни ---------- */
+.sg-hint .fb-marks, .sg-hint .fb-cells { transition: opacity .15s; }
+.sg-hint.fh-swap .fb-marks, .sg-hint.fh-swap .fb-cells { opacity: .35; transition: none; }
+.sg-hint .fb { transition: opacity .3s; }
+.sg-hint.fh-off .fb { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .sg-hint .fb, .sg-hint .fb-marks, .sg-hint .fb-cells { transition: none; } }

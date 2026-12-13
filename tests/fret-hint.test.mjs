@@ -39,3 +39,49 @@ test('hintFrets: открытые — 0; лады до 5 — 5; песенник
   const song = (lv) => ({ bars: { green: [[{ sf: '1-0', d: 2 }, { rest: true, d: 2 }]], yellow: [[{ sf: ['2-1', '1-0'], d: 4 }]], red: [[{ sf: '1-7', d: 4 }]], ...lv } });
   assert.deepEqual([hintFrets(song(), 'green'), hintFrets(song(), 'yellow'), hintFrets(song(), 'red')], [0, 5, 7]);
 });
+
+// --- компонент ---
+const fakeRender = () => {
+  const calls = [];
+  const render = (_el, opts) => ({ opts, setMarks: (m) => calls.push(m), destroy() {} });
+  return { calls, render };
+};
+const fakeEl = () => { const c = new Set(); return { classList: { add: (x) => c.add(x), remove: (x) => c.delete(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)), contains: (x) => c.has(x) }, _c: c }; };
+
+test('createFretHint: 600 кадров по Ёлочке-подобным событиям → setMarks не чаще смен ключа', async () => {
+  const { createFretHint } = await import('../app/js/ui/visuals/fret-hint.js');
+  const { calls, render } = fakeRender();
+  const h = createFretHint(fakeEl(), { events: E, frets: 5 }, render);
+  let changes = 0, last = null;
+  for (let b = -1; b < 11; b += 0.02) { h.update(b); const k = hintKey(hintTargets(E, b)); if (k !== last) { changes++; last = k; } }
+  assert.ok(calls.length <= changes, `${calls.length} > ${changes}`);
+  assert.ok(changes <= 6);
+});
+test('createFretHint: бледные метки идут первыми и с dim, яркие — следом', async () => {
+  const { createFretHint } = await import('../app/js/ui/visuals/fret-hint.js');
+  const { calls, render } = fakeRender();
+  const h = createFretHint(fakeEl(), { events: E, frets: 5 }, render);
+  h.update(4.2);
+  assert.deepEqual(calls.at(-1), [{ sf: '2-3', finger: 3, dim: true }, { sf: '2-1', finger: 1 }]);
+});
+test('createFretHint: впереди пусто → класс fh-off; снова есть → класс снят', async () => {
+  const { createFretHint } = await import('../app/js/ui/visuals/fret-hint.js');
+  const { render } = fakeRender();
+  const el = fakeEl();
+  const h = createFretHint(el, { events: E, frets: 5 }, render);
+  h.update(9.6);
+  assert.ok(el.classList.contains('fh-off'));
+  h.update(4.2);
+  assert.ok(!el.classList.contains('fh-off'));
+});
+test('createFretHint «Жду»: wait(idx) не меняет метки, пока idx тот же; после попадания — следующая', async () => {
+  const { createFretHint } = await import('../app/js/ui/visuals/fret-hint.js');
+  const { calls, render } = fakeRender();
+  const h = createFretHint(fakeEl(), { events: E, frets: 5 }, render);
+  h.wait(3);
+  const n = calls.length;
+  h.wait(3);
+  assert.equal(calls.length, n);
+  h.wait(5);
+  assert.deepEqual(calls.at(-1).filter((m) => !m.dim).map((m) => m.sf), ['3-2', '2-1']);
+});
