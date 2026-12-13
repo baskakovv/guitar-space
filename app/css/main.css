@@ -132,6 +132,9 @@ body[data-screen=dad] { --akk-h: 0; }
 .dad-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-top: 18px; align-items: start; }
 .dad-card { display: flex; flex-direction: column; gap: 14px; }
 .dad-card .btn { white-space: normal; font-size: 26px; }
+.input-row { display: flex; flex-direction: column; gap: 12px; }
+.input-list { display: flex; flex-direction: column; gap: 10px; }
+.input-list:empty { display: none; }
 .hint { margin: 0; font-size: 24px; line-height: 1.35; user-select: text; -webkit-user-select: text; }
 .switch-row { display: flex; align-items: center; gap: 18px; }
 .switch { width: 120px; height: 72px; border-radius: 36px; border: 2px solid var(--edge); background: rgba(255,255,255,.15); position: relative; cursor: pointer; flex: none; padding: 0; }

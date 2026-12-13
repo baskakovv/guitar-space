@@ -58,6 +58,7 @@ async function boot() {
     reference: master.ref, playlog, headphones: () => !AEC_ON || store.get().settings.headphones === true,
     // фильтр эха между запусками (IndexedDB) и стартовая задержка из последней проверки звука
     aecStore: createAecStore(), aecSeed: () => store.get().settings.aec,
+    inputId: () => store.get().settings.inputId, // вход, выбранный папой (звуковая карта); смена — после перезапуска
   });
   hotkeys.install(); // раньше fake-mic: клавиша, занятая кнопкой, не должна ещё и «хлопать»
   if (dev) bindDevKeys(mic, window);

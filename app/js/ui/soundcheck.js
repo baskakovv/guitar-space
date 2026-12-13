@@ -7,6 +7,7 @@
 // Реплики лежат в common.json (раздел soundcheck, id C-sc-*): их озвучивает контролёр.
 import { h, registerScreen, showScreen } from './screens.js';
 import { TARGET_NOTES as TARGET, GOOD_ERLE_DB, LISTEN_SEC, PLAY_SEC, verdictOf, showPhones, readAec, runSoundcheck } from './soundcheck-logic.js';
+import { levelZone, heardText } from '../core/audio-input.js';
 
 const SAY_MAX_MS = 15000; // реплика не закончилась (нет озвучки, молчит браузер) — идём дальше
 
@@ -94,7 +95,32 @@ function soundcheckScreen(el, params, app) {
     return h('div', { class: 'switch-row' }, sw, h('span', { class: 'switch-text' }, 'Играем в наушниках'));
   }
 
+  // Звуковая карта: эха в кабеле нет, калибровать нечего — показываем уровень и что узнаётся
+  const cable = () => app.mic?.input === 'cable';
+  function cableCheck() {
+    const fillBar = h('div', { class: 'sc-lvl-fill' });
+    const zoneText = h('div', { class: 'sc-note' }, 'Сыграйте струну…');
+    const heard = h('div', { class: 'sc-lead sc-heard' }, '—');
+    fill(body,
+      h('p', { class: 'sc-lead' }, 'Звук идёт по кабелю со звуковой карты — эха нет, калибровать нечего. Сыграйте открытые струны по очереди: каждая должна узнаваться, полоска — в зелёной зоне, не в красной.'),
+      h('div', { class: 'sc-lvl' }, fillBar), zoneText, heard,
+      h('div', { class: 'sc-actions' }, h('button', { class: 'btn btn-ghost', onclick: back }, 'Готово')));
+    const ZONE = { low: ['Тихо — прибавьте громкость записи на карте или громкость гитары', 'low'], ok: ['Хорошо ✓', 'ok'], hot: ['Слишком громко — убавьте громкость записи на карте', 'hot'] };
+    Promise.resolve(app.mic.start?.()).catch(() => {}).then(() => {
+      if (dead) return;
+      app.mic.listening?.(true);
+      offs.push(app.mic.on('level', ({ rms }) => {
+        const z = levelZone(rms);
+        fillBar.style.width = `${Math.max(2, Math.min(100, 100 + (20 * Math.log10(Math.max(rms, 1e-6))) * 100 / 60))}%`;
+        fillBar.dataset.zone = z;
+        zoneText.textContent = ZONE[z][0];
+      }));
+      offs.push(app.mic.on('note', ({ midi }) => { heard.textContent = heardText(midi); }));
+    });
+  }
+
   function intro() {
+    if (cable()) return cableCheck();
     const last = store.get().settings.aec;
     fill(body,
       h('p', { class: 'sc-lead' }, headphones()
@@ -212,7 +238,7 @@ function soundcheckScreen(el, params, app) {
     return;
   }
   intro();
-  if (!headphones() && !silent) app.akkordiy.say(L.intro);
+  if (!headphones() && !cable() && !silent) app.akkordiy.say(L.intro);
 }
 
 function ensureStyles() {
@@ -225,6 +251,11 @@ body[data-screen=soundcheck] { --akk-h: 42vh; }
 .sc-panel { display: flex; flex-direction: column; gap: 22px; max-width: 860px; margin: 12px 0 12px auto; width: calc(100% - 25vw); box-sizing: border-box; }
 .sc-lead { font-size: 30px; line-height: 1.3; margin: 0; }
 .sc-note { font-size: 24px; opacity: .8; margin: 0; }
+.sc-lvl { height: 34px; border-radius: 17px; background: rgba(255,255,255,.12); overflow: hidden; }
+.sc-lvl-fill { height: 100%; width: 2%; background: #8a93b8; transition: width .1s linear; }
+.sc-lvl-fill[data-zone="ok"] { background: #3ddc84; }
+.sc-lvl-fill[data-zone="hot"] { background: #ff5a5a; }
+.sc-heard { font-weight: 800; }
 .sc-actions { display: flex; gap: 20px; flex-wrap: wrap; }
 .sc-actions .btn { min-height: 84px; min-width: 220px; font-size: 30px; }
 .sc-status { font-size: 36px; font-weight: 800; }

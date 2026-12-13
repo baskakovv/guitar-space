@@ -62,7 +62,7 @@ test('parse приводит поля неверного типа к безоп�
   }));
   assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
   assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
-  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null });
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null });
   assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
 });
 test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
@@ -258,4 +258,18 @@ test('dayPick: по умолчанию null, parse чистит, dayPickFor во
   const s = saveDayPick(emptyState(), '2026-12-13', ['t04', 't03']);
   assert.deepEqual(dayPickFor(s, ts, '2026-12-13'), ['t04', 't03']);
   assert.equal(dayPickFor(s, ts, '2026-12-14').length, 3); // другая дата — считаем заново
+});
+
+test('вход звука: inputId и inputLabel переживают сохранение; мусор → null', () => {
+  const s = emptyState();
+  const card = { ...s, settings: { ...s.settings, inputId: 'abc123', inputLabel: 'USB Audio' } };
+  const back = parse(serialize(card));
+  assert.equal(back.settings.inputId, 'abc123');
+  assert.equal(back.settings.inputLabel, 'USB Audio');
+  for (const bad of [42, '', 'x'.repeat(201), { a: 1 }]) {
+    const b = parse(serialize({ ...s, settings: { ...s.settings, inputId: bad, inputLabel: bad } }));
+    assert.equal(b.settings.inputId, null);
+    assert.equal(b.settings.inputLabel, null);
+  }
+  assert.equal(emptyState().settings.inputId, null);
 });

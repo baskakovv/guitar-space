@@ -17,7 +17,7 @@ export function emptyState() {
     trainings: {},
     stringsCheckedDay: null,
     dayPick: null,
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
   };
 }
 
@@ -252,9 +252,13 @@ function normalize(o) {
       headphones: st.headphones === true, // играем в наушниках: эхоподавление и его гейты выключены
       aec: cleanAec(st.aec), // итог последней проверки звука
       measuredLatencyMs: isNum(st.measuredLatencyMs) && st.measuredLatencyMs >= 0 && st.measuredLatencyMs <= 1000 ? st.measuredLatencyMs : null, // измеренная задержка микрофона
+      inputId: shortStr(st.inputId), // вход звука, выбранный папой (звуковая карта); null — микрофон по умолчанию
+      inputLabel: shortStr(st.inputLabel),
     },
   };
 }
+
+const shortStr = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : null);
 
 /** Имена планет: только строки (числа приводим), не длиннее 24 символов. */
 function cleanNames(n) {

@@ -475,3 +475,43 @@ test('mic.stream: null до старта, после — сырой поток g
   await fake.start();
   assert.equal(fake.stream, null);
 });
+
+// ---------- вход: микрофон планшета или звуковая карта (выбор папы, settings.inputId) ----------
+function setupInput({ inputId = null, failExact = null } = {}) {
+  const calls = [];
+  const md = { getUserMedia: async (c) => { calls.push(c); if (failExact && c.audio.deviceId) throw err(failExact); return { getTracks: () => [] }; } };
+  Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: md }, configurable: true, writable: true });
+  const ctx = { state: 'running', sampleRate: SR, resume: async () => {}, createMediaStreamSource: () => ({ connect() {} }), createAnalyser: () => ({ fftSize: 0, getFloatTimeDomainData() {} }) };
+  const mic = createMic(ctx, { now: () => 0, setInterval: () => 1, inputId: () => inputId });
+  return { mic, calls };
+}
+test('вход: без выбора — микрофон по умолчанию, mic.input = builtin', async () => {
+  const s = setupInput();
+  assert.equal(await s.mic.start(), 'ok');
+  assert.equal(s.calls[0].audio.deviceId, undefined);
+  assert.equal(s.mic.input, 'builtin');
+});
+test('вход: выбрана карта — deviceId exact, остальные ограничения те же, mic.input = cable', async () => {
+  const s = setupInput({ inputId: 'card-1' });
+  assert.equal(await s.mic.start(), 'ok');
+  assert.deepEqual(s.calls[0].audio.deviceId, { exact: 'card-1' });
+  assert.equal(s.calls[0].audio.channelCount, 1);
+  assert.equal(s.calls[0].audio.echoCancellation, false);
+  assert.equal(s.mic.input, 'cable');
+});
+test('вход: карта не найдена — повтор без deviceId, mic.input = fallback', async () => {
+  for (const name of ['OverconstrainedError', 'NotFoundError']) {
+    const s = setupInput({ inputId: 'card-1', failExact: name });
+    assert.equal(await s.mic.start(), 'ok');
+    assert.equal(s.calls.length, 2);
+    assert.equal(s.calls[1].audio.deviceId, undefined);
+    assert.equal(s.mic.input, 'fallback');
+  }
+});
+test('вход: по кабелю подавитель эха выключен, как в наушниках', async () => {
+  const s = setupAec({ deps: { inputId: () => 'card-1' } }); await s.mic.start();
+  s.step({ res: quiet(), raw: quiet() });
+  assert.equal(s.mic.input, 'cable');
+  assert.ok(s.node.port.sent.some((m) => m.type === 'enable' && m.on === false));
+  assert.equal(s.mic.aec.active, false);
+});

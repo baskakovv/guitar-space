@@ -5,6 +5,7 @@ import { nextLesson, parse, serialize } from '../store/progress.js';
 import { hotkeys } from './hotkeys.js';
 import { updateNow, hardRefresh } from '../core/sw-register.js';
 import { storageText } from '../store/persist.js';
+import { inputChoices, inputStatus } from '../core/audio-input.js';
 
 const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
 
@@ -182,6 +183,7 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'panel-title' }, 'Звук'),
         h('div', { class: 'hint' }, app.mic?.state === 'ok' ? '🎤 Микрофон включён ✓' : '🎤 Микрофон выключен'),
         app.mic?.state === 'ok' ? null : micEnableButton(app),
+        inputRow(app, get, setSetting),
         vol, music, lat,
         app.aecOn === false ? null : h('button', { class: 'btn btn-teal sound-check-btn', style: 'min-height:72px', onclick: () => showScreen('soundcheck') }, '🔊 Проверка звука'),
         h('div', { class: 'panel-title' }, 'Темп'),
@@ -239,6 +241,33 @@ export async function versionText(keys = () => globalThis.caches?.keys?.()) {
     const k = names.filter((n) => /^akkordiy-/.test(n)).sort().pop();
     return k ? k.slice('akkordiy-'.length) : '—';
   } catch { return '—'; }
+}
+
+/** Вход звука: микрофон планшета или звуковая карта (JOYO MOMIX и т. п.). Смена входа применяется перезапуском. */
+function inputRow(app, get, setSetting) {
+  const status = h('div', { class: 'hint' }, inputStatus(app.mic?.input ?? null, get().settings.inputLabel));
+  const list = h('div', { class: 'input-list' });
+  const note = h('div', { class: 'hint', role: 'status' });
+  async function open() {
+    let devices = [];
+    try { devices = await globalThis.navigator?.mediaDevices?.enumerateDevices?.() ?? []; } catch (e) { console.warn('enumerateDevices', e); }
+    const cur = get().settings.inputId;
+    list.replaceChildren(...inputChoices(devices, cur).map((c) => h('button', {
+      class: `btn ${c.on ? 'btn-gold' : 'btn-ghost'}`,
+      onclick: () => {
+        if (c.id === get().settings.inputId) { list.replaceChildren(); return; }
+        setSetting({ inputId: c.id, inputLabel: c.id ? c.label.replace(/^🎸 /, '') : null });
+        list.replaceChildren();
+        note.replaceChildren('Применится после перезапуска. ',
+          h('button', { class: 'btn btn-teal', onclick: () => location.reload() }, '🔄 Перезапустить'));
+      },
+    }, c.label)));
+    if (devices.every((d) => d.kind !== 'audioinput' || !d.label)) note.textContent = 'Имена входов видны, когда микрофон включён.';
+  }
+  return h('div', { class: 'input-row' },
+    h('div', { class: 'panel-title' }, 'Вход звука'), status,
+    h('button', { class: 'btn btn-teal', onclick: open }, '🎚 Выбрать вход'), list, note,
+    h('p', { class: 'hint' }, 'Звуковая карта: гитару — кабелем 6,3 мм в карту, карту — в планшет (USB-C), наушники — в гнездо карты. Реверберацию и хорус гитары — в ноль. Громкость записи на карте подберите по полоске в «Проверке звука».'));
 }
 
 function dadScreen(el, params, app) {

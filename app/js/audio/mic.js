@@ -70,7 +70,8 @@ const maxDelayFor = (ctx) => {
 export function createMic(ctx, deps = {}) {
   const now = deps.now ?? (() => performance.now());
   const setIv = deps.setInterval ?? ((f, ms) => setInterval(f, ms));
-  const headphones = deps.headphones ?? (() => false);
+  // Без подавителя эха: режим «наушники» или звук идёт по кабелю со звуковой карты (эха в кабеле нет)
+  const headphones = () => (deps.headphones?.() ?? false) || mic.input === 'cable';
   const blockSize = deps.blockSize ?? AEC_BLOCK;
   const postFilter = deps.aecPost !== false; // постфильтр по бинам: гейт и высота — по маскированному остатку
   const latencySamples = (LATENCY_BLOCKS + (postFilter ? 1 : 0)) * blockSize;
@@ -97,6 +98,9 @@ export function createMic(ctx, deps = {}) {
     state: 'off',
     muted: false,
     stream: null,
+    /** Откуда звук: 'builtin' — микрофон по умолчанию, 'cable' — выбранный папой вход (звуковая карта),
+     *  'fallback' — выбранный вход не найден, слушаем микрофон по умолчанию; null — ещё не запускали. */
+    input: null,
     on(type, fn) {
       const off = bus.on(type, fn);
       if (type in subs) subs[type]++;
@@ -165,9 +169,17 @@ export function createMic(ctx, deps = {}) {
     try {
       const md = globalThis.navigator?.mediaDevices;
       if (!md?.getUserMedia) return (mic.state = 'unavailable');
-      stream = await md.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      const audio = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      const id = deps.inputId?.() ?? null;
+      try {
+        stream = await md.getUserMedia({ audio: id ? { ...audio, deviceId: { exact: id } } : audio });
+        mic.input = id ? 'cable' : 'builtin';
+      } catch (e) {
+        // карту выдернули или её id сменился: слушаем микрофон по умолчанию, папа увидит «карта не найдена»
+        if (!id || !(e?.name === 'OverconstrainedError' || e?.name === 'NotFoundError')) throw e;
+        stream = await md.getUserMedia({ audio });
+        mic.input = 'fallback';
+      }
       try { if (ctx.state !== 'running') await ctx.resume(); } catch { /* ignore */ }
       const src = ctx.createMediaStreamSource(stream);
       const raw = ctx.createAnalyser();
