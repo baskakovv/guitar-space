@@ -121,6 +121,9 @@
 .tr-rec { font-size: 20px; opacity: .85; }
 .tr-recbtn { min-height: 72px; }
 .day-badge { white-space: nowrap; }
+.upd-row { margin: 10px 0 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 18px; }
+.upd-msg { font-size: 20px; flex: 1; }
+.upd-row .version-line { margin: 0 0 0 auto; }
 .version-line { margin-top: 18px; font-size: 16px; opacity: .55; text-align: center; }
 @media (max-height: 700px) {
   .tr-day { min-height: 84px; padding: 6px 18px; }

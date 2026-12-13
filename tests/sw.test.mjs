@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../app/sw-lib.js';
-import { initSw } from '../app/js/core/sw-register.js';
+import { initSw, updateNow } from '../app/js/core/sw-register.js';
 
 const { cacheKey, rangeResponse, pool } = globalThis.SWLIB;
 const TOOL = fileURLToPath(new URL('../tools/build_precache.py', import.meta.url));
@@ -104,7 +104,7 @@ test('build_precache --stamp-sw: разные версии в sw.js, идемп�
 });
 
 // ---------- initSw на фейковом DOM ----------
-function fakeEnv({ controller }) {
+function fakeEnv({ controller, waiting = true, now = () => 0 }) {
   const body = { dataset: { screen: 'lesson' } };
   const created = [];
   const doc = {
@@ -115,11 +115,11 @@ function fakeEnv({ controller }) {
   const swl = {}; const regl = {};
   const posted = [];
   const waitingW = { state: 'installed', postMessage: (m) => posted.push(m), addEventListener: (e, f) => { waitingW.on = f; } };
-  const reg = { waiting: waitingW, installing: null, addEventListener: (e, f) => { regl[e] = f; }, update: async () => {} };
+  const reg = { waiting: waiting ? waitingW : null, installing: null, addEventListener: (e, f) => { regl[e] = f; }, updates: 0, update: async () => { reg.updates++; } };
   const nav = { serviceWorker: { controller: controller ? {} : null, register: async () => reg, addEventListener: (e, f) => { swl[e] = f; } } };
-  let obs = null; let reloads = 0;
-  return { doc, nav, swl, posted, waitingW, created, get banner() { return created.find((c) => c.id === 'sw-update'); }, setObs: () => obs, obsFn: () => obs, reloads: () => reloads,
-    opts: { loc: { hostname: 'x.github.io', search: '' }, nav, doc, reload: () => { reloads++; }, timers: { setTimeout() {} }, observe: (b, f) => { obs = f; } } };
+  let obs = null; let reloads = 0; let tick = null;
+  return { doc, nav, swl, regl, reg, posted, waitingW, interval: () => tick, created, get banner() { return created.find((c) => c.id === 'sw-update'); }, setObs: () => obs, obsFn: () => obs, reloads: () => reloads,
+    opts: { loc: { hostname: 'x.github.io', search: '' }, nav, doc, now, reload: () => { reloads++; }, timers: { setTimeout() {}, setInterval: (f) => { tick = f; } }, observe: (b, f) => { obs = f; } } };
 }
 
 test('initSw: баннер только на home, SKIP_WAITING, reload при hadController', async () => {
@@ -146,6 +146,77 @@ test('initSw: первая установка (нет controller) не пере�
   assert.equal(e.banner.classList.contains('show'), false);
   e.swl.controllerchange();
   assert.equal(e.reloads(), 0);
+});
+
+// ---------- кнопка «🔄 Проверить обновление» в папиной панели ----------
+/** Воркер, который ставится: state меняется через set(), подписчики statechange получают событие. */
+function newWorker(state = 'installing') {
+  const ls = []; const posted = [];
+  const w = { state, posted, postMessage: (m) => posted.push(m), addEventListener: (e, f) => { if (e === 'statechange') ls.push(f); }, set(st) { w.state = st; ls.forEach((f) => f()); } };
+  return w;
+}
+const quick = { settleMs: 20, timeoutMs: 200 };
+
+test('updateNow: без service worker (localhost) — nosw', async () => {
+  const e = fakeEnv({ controller: true });
+  await initSw({ ...e.opts, loc: { hostname: 'localhost', search: '' } });
+  assert.equal(await updateNow(quick), 'nosw');
+});
+test('updateNow: обновление уже скачано (ждёт) — SKIP_WAITING, applying', async () => {
+  const e = fakeEnv({ controller: true });
+  await initSw(e.opts);
+  assert.equal(await updateNow(quick), 'applying');
+  assert.deepEqual(e.posted, [{ type: 'SKIP_WAITING' }]);
+});
+test('updateNow: новой версии на сайте нет — latest', async () => {
+  const e = fakeEnv({ controller: true, waiting: false });
+  await initSw(e.opts);
+  const before = e.reg.updates;
+  assert.equal(await updateNow(quick), 'latest');
+  assert.equal(e.reg.updates, before + 1, 'спросили сайт');
+});
+test('updateNow: нашлась новая версия, скачалась — SKIP_WAITING, applying', async () => {
+  const e = fakeEnv({ controller: true, waiting: false });
+  await initSw(e.opts);
+  const w = newWorker();
+  e.reg.update = async () => { e.reg.installing = w; e.regl.updatefound?.(); setTimeout(() => { e.reg.installing = null; e.reg.waiting = w; w.set('installed'); }, 30); };
+  assert.equal(await updateNow(quick), 'applying');
+  assert.deepEqual(w.posted, [{ type: 'SKIP_WAITING' }]);
+});
+test('updateNow: новая версия нашлась чуть позже update() (updatefound) — тоже ставится', async () => {
+  const e = fakeEnv({ controller: true, waiting: false });
+  await initSw(e.opts);
+  const w = newWorker();
+  e.reg.update = async () => { setTimeout(() => { e.reg.installing = w; e.regl.updatefound(); setTimeout(() => w.set('installed'), 10); }, 5); };
+  assert.equal(await updateNow(quick), 'applying');
+  assert.deepEqual(w.posted, [{ type: 'SKIP_WAITING' }]);
+});
+test('updateNow: установка упала (файл не скачался) — failed; зависла — timeout; нет сети — offline', async () => {
+  const e = fakeEnv({ controller: true, waiting: false });
+  await initSw(e.opts);
+  const w = newWorker();
+  e.reg.update = async () => { e.reg.installing = w; setTimeout(() => w.set('redundant'), 10); };
+  assert.equal(await updateNow(quick), 'failed');
+  assert.deepEqual(w.posted, []);
+  e.reg.update = async () => { e.reg.installing = newWorker(); };
+  assert.equal(await updateNow(quick), 'timeout');
+  e.reg.update = async () => { throw new TypeError('Failed to fetch'); };
+  e.reg.installing = null;
+  assert.equal(await updateNow(quick), 'offline');
+});
+test('initSw: сама проверяет обновление каждые 30 минут и при входе на главный (не чаще раза в 5 минут)', async () => {
+  let t = 0;
+  const e = fakeEnv({ controller: true, waiting: false, now: () => t });
+  await initSw(e.opts);
+  const n0 = e.reg.updates;
+  e.doc.body.dataset.screen = 'home'; e.obsFn()();
+  assert.equal(e.reg.updates, n0, 'только что проверяли при запуске');
+  t = 6 * 60 * 1000; e.obsFn()();
+  assert.equal(e.reg.updates, n0 + 1, 'вернулись на главный через 6 минут — проверили');
+  t += 60 * 1000; e.obsFn()();
+  assert.equal(e.reg.updates, n0 + 1, 'через минуту — не дёргаем сайт');
+  t += 30 * 60 * 1000; e.interval()();
+  assert.equal(e.reg.updates, n0 + 2, 'раз в 30 минут — даже если экран не гаснет');
 });
 
 // ---------- обработчики sw.js в node:vm ----------

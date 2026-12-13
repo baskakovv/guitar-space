@@ -1,6 +1,11 @@
 // Регистрация service worker и баннер обновления.
 // На localhost SW выключен (чтобы не отдавал старые файлы при разработке), кроме ?sw=1.
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const CHECK_EVERY_MS = 30 * 60 * 1000; // экран больше не гаснет (wake lock), возврата из фона может не быть — проверяем сами
+const CHECK_GAP_MS = 5 * 60 * 1000; // на главный экран заходят часто: сайт спрашиваем не чаще раза в 5 минут
+
+// Управление обновлением для кнопки в папиной панели; null — service worker не зарегистрирован (localhost, нет поддержки)
+let ctl = null;
 
 export function shouldRegister(loc) {
   if (!LOCAL.has(loc.hostname)) return true;
@@ -28,7 +33,8 @@ function makeBanner(doc, onTap) {
   return b;
 }
 
-export async function initSw({ loc = location, nav = navigator, doc = document, reload = () => location.reload(), timers = { setTimeout }, observe = (body, fn) => new MutationObserver(fn).observe(body, { attributes: true, attributeFilter: ['data-screen'] }) } = {}) {
+export async function initSw({ loc = location, nav = navigator, doc = document, reload = () => location.reload(), now = () => Date.now(), timers = { setTimeout, setInterval }, observe = (body, fn) => new MutationObserver(fn).observe(body, { attributes: true, attributeFilter: ['data-screen'] }) } = {}) {
+  ctl = null;
   if (!('serviceWorker' in nav)) return;
   if (!shouldRegister(loc)) { await cleanup(); return; }
   const sw = nav.serviceWorker;
@@ -41,14 +47,21 @@ export async function initSw({ loc = location, nav = navigator, doc = document, 
   });
   // Баннер только на главном экране: урок не прерываем.
   const refresh = () => banner.classList.toggle('show', !!waiting && doc.body.dataset.screen === 'home');
-  observe(doc.body, refresh);
+  let reg = null, checkedAt = now();
+  const check = () => { checkedAt = now(); reg?.update().catch(() => {}); };
+  observe(doc.body, () => {
+    refresh();
+    if (doc.body.dataset.screen === 'home' && now() - checkedAt >= CHECK_GAP_MS) check(); // вернулись на главный — заодно проверим
+  });
   let reloading = false;
   const hadController = !!sw.controller;
   sw.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return; // первая установка: перезагрузка не нужна
     reloading = true; reload();
   });
-  const reg = await sw.register('sw.js', { updateViaCache: 'none' });
+  reg = await sw.register('sw.js', { updateViaCache: 'none' });
+  checkedAt = now(); // регистрация сама сверила sw.js с сайтом
+  const found = new Set(); // ждущие updatefound (кнопка «Проверить обновление»)
   const setWaiting = (w) => {
     waiting = w; refresh();
     w.addEventListener('statechange', () => { if (w.state === 'redundant' && waiting === w) { waiting = null; banner.disabled = false; refresh(); } });
@@ -58,7 +71,50 @@ export async function initSw({ loc = location, nav = navigator, doc = document, 
   });
   if (reg.waiting && sw.controller) setWaiting(reg.waiting);
   if (reg.installing) watch(reg.installing);
-  reg.addEventListener('updatefound', () => reg.installing && watch(reg.installing));
-  // проверяем обновление при возврате в приложение
-  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) reg.update().catch(() => {}); });
+  reg.addEventListener('updatefound', () => { if (reg.installing) { watch(reg.installing); found.forEach((f) => f(reg.installing)); } });
+  // проверяем обновление при возврате в приложение и раз в полчаса, пока оно открыто
+  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) check(); });
+  timers.setInterval?.(() => { if (now() - checkedAt >= CHECK_EVERY_MS - 1000) check(); }, CHECK_EVERY_MS);
+  ctl = {
+    reg, found,
+    waiting: () => waiting,
+    apply(w) { (w ?? waiting)?.postMessage({ type: 'SKIP_WAITING' }); }, // смена контроллера → reload (слушатель выше)
+    reload,
+  };
+}
+
+/**
+ * Кнопка «🔄 Проверить обновление»: спросить сайт, скачать новую версию и перезапуститься.
+ * → 'applying' (скачано, сейчас перезапуск) | 'latest' | 'failed' (установка упала: файл не скачался) | 'timeout' | 'offline' | 'nosw'.
+ */
+export async function updateNow({ settleMs = 3000, timeoutMs = 3 * 60 * 1000 } = {}) {
+  const c = ctl;
+  if (!c) return 'nosw';
+  if (c.waiting()) { c.apply(); return 'applying'; }
+  let onFound = null;
+  const appeared = new Promise((r) => { onFound = r; c.found.add(r); });
+  try {
+    try { await c.reg.update(); } catch { return 'offline'; }
+    // новая версия: воркер ставится сейчас (installing), уже встал (waiting) или появится чуть позже (updatefound)
+    const w = c.reg.waiting ?? c.reg.installing ?? await Promise.race([appeared, new Promise((r) => setTimeout(() => r(null), settleMs))]);
+    if (!w) return 'latest';
+    const st = await new Promise((resolve) => {
+      const t = setTimeout(() => resolve('timeout'), timeoutMs);
+      const look = () => {
+        if (w.state === 'installed' || w.state === 'activating' || w.state === 'activated') { clearTimeout(t); resolve('ok'); }
+        else if (w.state === 'redundant') { clearTimeout(t); resolve('failed'); }
+      };
+      w.addEventListener('statechange', look);
+      look();
+    });
+    if (st !== 'ok') return st;
+    if (w.state === 'installed') c.apply(w); else c.reload(); // без прежнего контроллера новая версия встаёт сама
+    return 'applying';
+  } finally { c.found.delete(onFound); }
+}
+
+/** «🧹 Обновить начисто»: снять service worker и кэш приложения, загрузить всё с сайта заново. Прогресс и альбом не трогаем. */
+export async function hardRefresh({ reload = () => location.reload() } = {}) {
+  await cleanup();
+  reload();
 }

@@ -3,6 +3,7 @@ import { micEnableButton } from './mic-enable.js';
 import { h, registerScreen, showScreen } from './screens.js';
 import { nextLesson, parse, serialize } from '../store/progress.js';
 import { hotkeys } from './hotkeys.js';
+import { updateNow, hardRefresh } from '../core/sw-register.js';
 import { storageText } from '../store/persist.js';
 
 const QUESTIONS = [[7, 8], [6, 9], [8, 7]];
@@ -126,6 +127,7 @@ function panelScreen(el, app, note = '') {
   if (note) say(note);
   const versionLine = h('p', { class: 'hint version-line' }, 'Версия: —');
   versionText().then((v) => { versionLine.textContent = `Версия: ${v}`; });
+  const updRow = updateRow(el, versionLine);
   const storageLine = h('p', { class: 'hint', role: 'status' }, 'Хранилище: проверяю…');
   storageText().then((s) => { storageLine.textContent = s; });
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
@@ -160,6 +162,7 @@ function panelScreen(el, app, note = '') {
     h('div', { class: 'topbar' },
       h('button', { class: 'btn btn-ghost', onclick: () => showScreen('home') }, '◀ Домой'),
       h('h1', { class: 'screen-title' }, 'Папина панель')),
+    updRow,
     h('div', { class: 'dad-grid' },
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Уроки'),
@@ -189,8 +192,43 @@ function panelScreen(el, app, note = '') {
         h('div', { class: 'panel-title' }, 'Клавиши и педаль'),
         h('p', { class: 'hint' }, 'Пробел или PageDown (педаль) — «Играть/Стоп»; R или PageUp — «Ещё раз»; Enter — «Дальше»; ← → — темп; L, W, S, M — режимы и метроном; Esc никогда не выходит из урока.'),
         h('button', { class: 'btn btn-teal', onclick: () => hotkeys.toggleHelp() }, '⌨ Показать клавиши'))),
-    versionLine,
   );
+}
+
+const UPD_TEXT = {
+  latest: 'У вас последняя версия ✓',
+  applying: 'Новая версия скачана — перезапускаю…',
+  failed: 'Обновление не скачалось. Нажмите «Обновить начисто».',
+  timeout: 'Обновление скачивается слишком долго. Нажмите «Обновить начисто».',
+  offline: 'Нет связи с сайтом. Проверьте Wi-Fi и нажмите ещё раз.',
+  nosw: 'Обновления работают только в приложении с сайта.',
+};
+
+/** «🔄 Проверить обновление»: не ждать жёлтую плашку на главном. Не вышло — «🧹 Обновить начисто» (кэш заново, прогресс цел). */
+function updateRow(el, versionLine) {
+  const msg = h('span', { class: 'hint upd-msg', role: 'status' }, '');
+  const hard = h('button', {
+    class: 'btn btn-ghost', hidden: true,
+    onclick: () => confirmDialog(el, 'Скачать приложение заново? Нужен Wi-Fi, около 30 МБ. Прогресс и записи Фёдора останутся.', 'Скачать заново', () => {
+      msg.textContent = 'Скачиваю заново…';
+      hardRefresh().catch((e) => { msg.textContent = `Не получилось: ${e?.message ?? e}`; });
+    }),
+  }, '🧹 Обновить начисто');
+  const btn = h('button', {
+    class: 'btn btn-teal',
+    onclick: async () => {
+      btn.disabled = true; hard.hidden = true;
+      msg.textContent = 'Проверяю…';
+      const slow = setTimeout(() => { msg.textContent = 'Скачиваю новую версию… это может занять минуту.'; }, 2500);
+      let r;
+      try { r = await updateNow(); } catch { r = 'failed'; }
+      clearTimeout(slow);
+      msg.textContent = UPD_TEXT[r] ?? UPD_TEXT.failed;
+      btn.disabled = r === 'applying';
+      hard.hidden = !(r === 'failed' || r === 'timeout' || r === 'nosw');
+    },
+  }, '🔄 Проверить обновление');
+  return h('div', { class: 'panel upd-row' }, btn, hard, msg, versionLine);
 }
 
 /** Версия сборки: суффикс имени кеша `akkordiy-*` (его ставит sw.js), иначе «—». */
