@@ -1,7 +1,7 @@
 // Экран «Космический альбом»: список записей, ▶/⏸ (играет только одна), 🗑 с подтверждением в окне приложения, «скачать».
 import { h, registerScreen, showScreen } from './screens.js';
 import { album as sharedAlbum } from '../store/album.js';
-import { dateRu, durationText, lessonLabel } from '../core/album-format.js';
+import { dateRu, durationText, lessonLabel, perfLabel } from '../core/album-format.js';
 import { downloadBlob, extFor } from './download.js';
 import { createPlayback } from './playback.js';
 import { hotkeys } from './hotkeys.js';
@@ -93,7 +93,7 @@ export function albumScreen(el, params, app) {
     const play = h('button', { class: 'btn btn-teal al-play', 'aria-label': `Играть: ${t.title}`, onclick: () => toggle(t) }, '▶');
     const bar = h('div', { class: 'al-bar-fill' });
     rows.set(t.id, { play, bar });
-    const sub = [dateRu(t.dateISO), durationText(t.seconds), lessonLabel(t.lessonId)].filter(Boolean).join(' · ');
+    const sub = [perfLabel(t), dateRu(t.dateISO), durationText(t.seconds), lessonLabel(t.lessonId)].filter(Boolean).join(' · ');
     const act = (icon, cap, label, fn) => h('button', { class: 'btn btn-ghost al-act', 'aria-label': label, onclick: fn }, h('span', { class: 'al-act-ico' }, icon), h('span', { class: 'al-act-cap' }, cap));
     return h('div', { class: 'al-row', 'data-id': String(t.id) }, play,
       h('div', { class: 'al-info' }, h('div', { class: 'al-title' }, t.title), h('div', { class: 'al-sub' }, sub), h('div', { class: 'al-bar' }, bar)),

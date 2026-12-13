@@ -10,6 +10,10 @@ export const isQuotaError = (e) => Boolean(e && (e.quota === true || e.name === 
 
 const wrap = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error ?? new Error('IndexedDB')); });
 
+const EXTRA = ['kind', 'stars', 'level', 'tempo'];
+/** Только известные дополнительные поля и только заданные: у старых записей ключей нет вовсе. */
+const pickExtra = (o) => Object.fromEntries(EXTRA.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+
 /** createAlbum(idb = indexedDB): idb подменяется в тестах. */
 export function createAlbum(idb = globalThis.indexedDB) {
   let dbP = null;
@@ -49,11 +53,12 @@ export function createAlbum(idb = globalThis.indexedDB) {
   }
   const read = async (run) => { const db = await open(); return wrap(run(db.transaction(STORE, 'readonly').objectStore(STORE))); };
   return {
-    add: ({ blob, title, lessonId, dateISO, seconds }) => write((s) => wrap(s.add({ blob, title, lessonId, dateISO, seconds, mime: blob?.type ?? '' }))),
+    /** Выступление (kind 'perf') ещё хранит звёзды, уровень и темп; у обычной записи этих полей нет. */
+    add: ({ blob, title, lessonId, dateISO, seconds, ...extra }) => write((s) => wrap(s.add({ blob, title, lessonId, dateISO, seconds, mime: blob?.type ?? '', ...pickExtra(extra) }))),
     /** Записи без самого звука, новые сверху. */
     async list() {
       const rows = await read((s) => s.getAll());
-      return rows.map(({ id, title, lessonId, dateISO, seconds }) => ({ id, title, lessonId, dateISO, seconds })).sort((a, b) => b.id - a.id);
+      return rows.map(({ id, title, lessonId, dateISO, seconds, ...rest }) => ({ id, title, lessonId, dateISO, seconds, ...pickExtra(rest) })).sort((a, b) => b.id - a.id);
     },
     async get(id) {
       const row = await read((s) => s.get(id));

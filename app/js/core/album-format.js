@@ -27,3 +27,7 @@ export function lessonLabel(id) {
   const m = /^([KZ])(\d+)$/.exec(String(id ?? ''));
   return m ? `урок ${m[1] === 'K' ? 'К' : 'З'}.${m[2]}` : '';
 }
+/** Подпись выступления в альбоме: {kind:'perf', stars:2} → '⭐⭐ выступление'; остальные записи → пусто. */
+export function perfLabel(t) {
+  return t?.kind === 'perf' ? `${'⭐'.repeat(Math.max(0, Math.min(3, Number(t.stars) || 0)))} выступление` : '';
+}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeIndexedDB } from './fixtures/fake-idb.mjs';
 import { createAlbum, isQuotaError } from '../app/js/store/album.js';
-import { dateRu, durationText, durationWords, lessonLabel } from '../app/js/core/album-format.js';
+import { dateRu, durationText, durationWords, lessonLabel, perfLabel } from '../app/js/core/album-format.js';
 import { pickMime, createRecTimer } from '../app/js/steps/record-logic.js';
 
 const blob = (s) => new Blob([s], { type: 'audio/webm' });
@@ -23,6 +23,24 @@ test('album: add/list/get/remove, list без blob, по порядку доба
   await a.remove(id1);
   assert.deepEqual((await a.list()).map((x) => x.id), [id2]);
   await assert.rejects(() => a.get(id1), /нет записи/);
+});
+test('album: выступление хранит kind, stars, level, tempo; у старых записей этих полей нет', async () => {
+  const a = createAlbum(fakeIndexedDB());
+  await a.add({ blob: blob('old'), title: 'Моя музыка', lessonId: 'K3', dateISO: '2026-12-12', seconds: 10 });
+  await a.add({ blob: blob('perf'), title: 'В лесу родилась ёлочка', lessonId: 'Z6', dateISO: '2026-12-13', seconds: 31, kind: 'perf', stars: 2, level: 'green', tempo: 60 });
+  const [perf, old] = await a.list();
+  assert.equal(perf.kind, 'perf');
+  assert.equal(perf.stars, 2);
+  assert.equal(perf.level, 'green');
+  assert.equal(perf.tempo, 60);
+  assert.equal(old.kind, undefined);
+  assert.equal(old.stars, undefined);
+});
+test('perfLabel: «⭐⭐⭐ выступление» для выступления, пусто для остального', () => {
+  assert.equal(perfLabel({ kind: 'perf', stars: 3 }), '⭐⭐⭐ выступление');
+  assert.equal(perfLabel({ kind: 'perf', stars: 2 }), '⭐⭐ выступление');
+  assert.equal(perfLabel({}), '');
+  assert.equal(perfLabel({ title: 'Моя музыка' }), '');
 });
 test('album: база akkordiy, хранилище album, версия поднята до 2 (прогресс в localStorage, чужих сторов нет)', async () => {
   const idb = fakeIndexedDB();
