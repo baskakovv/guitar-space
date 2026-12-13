@@ -6,6 +6,8 @@
 // Жёлтый/красный уровень после трёх неудач подряд: «🟢 Сыграть зелёным» — те же такты на зелёном уровне, своя лесенка.
 import { h } from '../ui/screens.js';
 import { createLane } from '../ui/visuals/lane.js';
+import { createFretHint } from '../ui/visuals/fret-hint.js';
+import { hintFrets } from '../ui/visuals/fret-hint-logic.js';
 import { createFingerLegend } from '../ui/visuals/finger-legend.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { explain } from '../ui/explain.js';
@@ -74,12 +76,16 @@ export async function run(stage, step, app, ui) {
   const modeTag = h('div', { class: 'sg-mode' });
   const legendRow = h('div', { class: 'sg-legend' }, legendHost);
   const laneHost = h('div', { class: 'sg-lane' });
+  // подсказка грифа «куда прижать» — если в песне на этом уровне есть лады; место держится весь шаг, дорожка не прыгает
+  const hintFretN = hintFrets(song, level);
+  const hintHost = hintFretN > 0 ? h('div', { class: 'sg-hint' }) : null;
+  if (hintHost) root.classList.add('has-hint');
   const result = h('div', { class: 'sg-result', hidden: true });
   const laneSlot = h('div', { class: 'sg-lane-slot' });
   laneHost.append(h('div', { class: 'sg-lane-box' }, laneSlot, modeTag, result));
   const loopRow = h('div', { class: 'sg-loop', hidden: true }, h('span', { class: 'sg-loop-cap' }, 'Такты:'));
   const ctl = h('div', { class: 'sg-ctl' });
-  root.append(...(settingsNow().fingerLegend !== false ? [legendRow] : []), laneHost, loopRow, ctl);
+  root.append(...(settingsNow().fingerLegend !== false ? [legendRow] : []), ...(hintHost ? [hintHost] : []), laneHost, loopRow, ctl);
   stage.append(root);
   ui.onCancel(() => { teardown(); root.remove(); });
 
@@ -212,11 +218,18 @@ export async function run(stage, step, app, ui) {
   }
 
   // ---------- дорожка ----------
-  let lane = null, cur = null; // cur — текущий прогон {kind, ...}
+  let lane = null, hint = null, cur = null; // cur — текущий прогон {kind, ...}
   let learnedLatency = null; // задержка, уверенно замеренная по прогону этого шага (пока настоящая неизвестна), только для живых меток
+  // под подсказкой дорожка заполняет оставшуюся высоту: viewBox шире, а не дорожка ниже экрана
+  function laneAspect() {
+    const r = laneHost.getBoundingClientRect?.();
+    const w = (r?.width ?? 0) - 24, hgt = (r?.height ?? 0) - 16; // рамка и поля .lane
+    return w > 0 && hgt > 0 ? w / hgt : undefined;
+  }
   function mountLane(tl, count, bars, countLabels = null) {
-    lane?.destroy();
-    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, countLabels, firstBarNo: firstBarNo(song, bars), fx: true });
+    lane?.destroy(); hint?.destroy(); hint = null;
+    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, countLabels, firstBarNo: firstBarNo(song, bars), fx: true, aspect: hintHost ? laneAspect() : undefined });
+    if (hintHost) { hint = createFretHint(hintHost, { events: tl.events, frets: hintFretN }); hint.update(-0.01); }
     return lane;
   }
   let lastFinger;
@@ -239,7 +252,7 @@ export async function run(stage, step, app, ui) {
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
   let transport = null, raf = 0, waitIv = 0, glideRaf = 0;
-  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
+  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); hint?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
@@ -332,7 +345,7 @@ export async function run(stage, step, app, ui) {
       const frame = () => {
         if (!ui.alive() || stopReq) return end(true);
         const b = (performance.now() - startMs) / msPerBeat;
-        ln.update(b);
+        ln.update(b); hint?.update(b);
         const nxt = tl.events.findIndex((e) => e.beat >= b - 0.3);
         paintFinger(nxt >= 0 ? fing[nxt] : null);
         if (b >= tl.totalBeats + 0.6) return end(false);
@@ -356,7 +369,7 @@ export async function run(stage, step, app, ui) {
     };
     glideRaf = requestAnimationFrame(stepFn);
   }
-  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); }
+  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); if (e) hint?.wait(cur.events.indexOf(e)); }
   function waitFeed(freq) {
     const r = waitLogic.feed(freq);
     if (r.kind !== 'ignored') waitApply(r);

@@ -157,3 +157,10 @@
 .sg-hint .fb { transition: opacity .3s; }
 .sg-hint.fh-off .fb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .sg-hint .fb, .sg-hint .fb-marks, .sg-hint .fb-cells { transition: none; } }
+.sg.has-hint .sg-hint { flex: none; height: clamp(160px, 28vh, 240px); display: flex; align-items: stretch; justify-content: flex-start; min-height: 0; }
+.sg-hint .fb { width: auto; height: 100%; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 24px; background: rgba(10, 16, 48, .78); border: 2px solid rgba(126, 240, 217, .38); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+/* под подсказкой дорожка всегда вписана в своё место: строка «Такты:» или поворот экрана до нового прохода — дорожка уже, а не поверх кнопок */
+.sg.has-hint .sg-lane { align-items: stretch; }
+.sg.has-hint .sg-lane-box, .sg.has-hint .sg-lane-slot { height: 100%; }
+.sg.has-hint .sg-lane .lane { height: 100%; box-sizing: border-box; }
+.sg.has-hint .sg-lane .lane-svg { height: 100%; }
