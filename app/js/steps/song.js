@@ -20,7 +20,7 @@ import { recordSong, recordTraining, grantTrainingCaps, addDay } from '../store/
 import { album as sharedAlbum } from '../store/album.js';
 import { durationText } from '../core/album-format.js';
 import { createPlayback } from '../ui/playback.js';
-import { createPerfRecorder } from './perf-recorder.js';
+import { startPerfTake } from './perf-recorder.js';
 import { getStream } from './record.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, shortenMute, createManual } from './mic-util.js';
 import {
@@ -214,7 +214,7 @@ export async function run(stage, step, app, ui) {
   let learnedLatency = null; // задержка, уверенно замеренная по прогону этого шага (пока настоящая неизвестна), только для живых меток
   function mountLane(tl, count, bars, countLabels = null) {
     lane?.destroy();
-    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, countLabels, firstBarNo: firstBarNo(song, bars) });
+    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, countLabels, firstBarNo: firstBarNo(song, bars), fx: true });
     return lane;
   }
   let lastFinger;
@@ -638,14 +638,11 @@ export async function run(stage, step, app, ui) {
       setPhase('perform', tempo);
       setRunning(true);
       // запись выступления для альбома: с отсчёта до конца прогона; без микрофона рекордер просто ничего не делает
-      const recSrc = canJudge() ? getStream(app) : null;
-      const recorder = createPerfRecorder({ stream: recSrc?.stream ?? null });
-      recorder.start();
+      // уход со шага посреди выступления гасит запись сам (ui.onCancel внутри startPerfTake)
+      const recorder = startPerfTake({ source: canJudge() ? getStream(app) : null, onCancel: ui.onCancel });
       const out = await perfPass('perform', { judged: canJudge() });
       setRunning(false);
-      let take = null;
-      if (out.aborted || !out.verdict) recorder.cancel(); else take = await recorder.stop();
-      recSrc?.release();
+      const take = await recorder.finish(!out.aborted && Boolean(out.verdict));
       if (out.aborted) { next = await afterStop(); continue; }
       if (!out.verdict) { // без микрофона звёзд нет: в уроке порог не пройти (кнопка микрофона, пропуск — у папы)
         say(common.song.noMic);

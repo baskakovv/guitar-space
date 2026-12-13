@@ -9,15 +9,15 @@ let uid = 0;
 
 /**
  * createLane(el, {events, beatsPerBar, countInBeats=0, labels:'fingers'|'fret'|'notes'|'animals'|'string', finger?,
- *                 totalBeats?, fit?, compact?, rows?, tags?, count?, countLabels?, firstBarNo?})
+ *                 totalBeats?, fit?, compact?, rows?, tags?, count?, countLabels?, firstBarNo?, fx?})
  *  → {update(beatNow), mark(idx, 'hit'|'wrong'|'miss'|null), tag(idx, 'early'|'ok'|'late'|null), destroy()}
- * fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
+ * fx — вспышки попаданий и серия «N подряд» (только дорожка песни); fit — статичный кусок (всё помещается); compact — узкая дорожка для пульта упражнения;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6 (неиспользуемые тоньше и тусклее).
  * 'fingers' — как настоящая табулатура: номер лада в кружке, плюс подсказки: правый палец p/i/m/a над нотой, левый 1–4 слева (только с ладом); finger — карта пальцев.
  * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
  * countLabels — цифры счёта по долям (как звучит голосовой отсчёт: в 2/4 «1 2 1 2»); по умолчанию 1, 2, 3…
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, countLabels = null, firstBarNo = 1 }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, countLabels = null, firstBarNo = 1, fx = false }) {
   const id = `ln${++uid}`;
   const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
@@ -185,7 +185,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     beatNow = b;
     if (!fit) setWorld(b);
     applyStates(b);
-    if (!fit) for (const i of missTracker.since(evs, states, b, 1)) { void i; streak.miss(); } // нота уплыла без звука — серия заново
+    if (fx && !fit) for (const i of missTracker.since(evs, states, b, 1)) { void i; streak.miss(); } // нота уплыла без звука — серия заново
     if (!fit) for (const y of sylEls) { // слог у левого края гаснет целиком, а не обрезается до палочки
       const sx = NOW_X + (y.beat - b) * ppb, o = Math.max(0, Math.min(1, (sx - CLIP_X - 14) / 30));
       if (o !== y.o) { y.o = o; y.t.setAttribute('opacity', o); }
@@ -216,7 +216,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
     const prev = states.get(idx) ?? null;
     g.classList.toggle('fx-quiet', quiet);
     if (state) { g.dataset.state = state; states.set(idx, state); } else { delete g.dataset.state; states.delete(idx); }
-    if (quiet || state === prev) return;
+    if (!fx || quiet || state === prev) return; // вспышки и серия — только у дорожки песни (fx: true); упражнения перекрашивают ноты целиком
     if (state === 'hit') hitFx(idx);
     else if (state === 'wrong') streak.wrong();
   }
