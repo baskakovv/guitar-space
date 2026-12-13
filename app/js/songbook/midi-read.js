@@ -2,6 +2,7 @@
 import { fixMojibake } from './gp-read.js';
 
 const round = (x) => Math.round(x * 1e6) / 1e6;
+const MAX_BARS = 4096; // как у playOrder: больше — файл битый или не песня
 const latin1 = (bytes) => String.fromCharCode(...bytes);
 /** Текст мета-события: UTF-8, если он корректен, иначе latin1 с починкой cp1251. */
 function metaText(bytes) {
@@ -50,7 +51,8 @@ export function readMidi(bytes, fileName = '') {
     }
   } catch (e) { throw new Error('Это не MIDI-файл или он повреждён', { cause: e }); }
 
-  let usPerQ = null, num = 4, den = 4, sigSeen = false;
+  let usPerQ = null;
+  const sigs = new Map(); // тик → {num, den}: все смены размера (берётся последняя в тике)
   const groups = new Map(); // ключ «дорожка:канал» → {name, ch, notes}
   const trackNames = [];
   raw.forEach((evs, ti) => {
@@ -59,7 +61,7 @@ export function readMidi(bytes, fileName = '') {
     let tname = '';
     for (const e of evs) {
       if (e.meta === 0x51 && usPerQ == null && e.data.length >= 3) usPerQ = (e.data[0] << 16) | (e.data[1] << 8) | e.data[2];
-      else if (e.meta === 0x58 && !sigSeen && e.data.length >= 2) { num = e.data[0] || 4; den = 2 ** e.data[1] || 4; sigSeen = true; }
+      else if (e.meta === 0x58 && e.data.length >= 2) sigs.set(e.tick, { num: e.data[0] || 4, den: 2 ** e.data[1] || 4 });
       else if (e.meta === 0x03 && !tname) tname = metaText(e.data).trim();
       else if ((e.meta === 0x05 || e.meta === 0x01) && e.data.length) {
         const t = metaText(e.data).replace(/[\r\n/\\]/g, '').trim();
@@ -78,9 +80,24 @@ export function readMidi(bytes, fileName = '') {
     trackNames[ti] = tname;
   });
 
-  const lengthQ = round((num * 4) / den);
+  // такты по сменам размера; смена посреди такта закрывает такт на своём тике
+  let endTick = 1;
+  for (const g of groups.values()) for (const n of g.notes) endTick = Math.max(endTick, n.t1);
+  const sigList = [...sigs.entries()].map(([tick, v]) => ({ tick, ...v })).sort((a, b) => a.tick - b.tick);
+  if (!sigList.length || sigList[0].tick > 0) sigList.unshift({ tick: 0, num: 4, den: 4 });
+  const bars = []; // {start, len, num, den}
+  for (let start = 0, si = 0; start < endTick;) {
+    while (si + 1 < sigList.length && sigList[si + 1].tick <= start) si++;
+    const { num, den } = sigList[si];
+    let len = Math.max(1, Math.round((num * 4 * tpq) / den));
+    const nextSig = sigList[si + 1]?.tick;
+    if (nextSig != null && nextSig < start + len) len = nextSig - start;
+    bars.push({ start, len, num, den });
+    if (bars.length > MAX_BARS) throw new Error('Файл слишком длинный: больше 4096 тактов');
+    start += len;
+  }
+  const barOf = (tick) => { let lo = 0, hi = bars.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bars[mid].start <= tick) lo = mid; else hi = mid - 1; } return lo; };
   const tracks = [];
-  let endQ = 0;
   for (const g of groups.values()) {
     g.notes.sort((a, b) => a.t0 - b.t0 || b.midi - a.midi);
     const multi = [...groups.values()].filter((x) => x.ti === g.ti).length > 1;
@@ -89,14 +106,12 @@ export function readMidi(bytes, fileName = '') {
     tracks.push({
       name, drums: g.ch === 9, program: 0,
       notes: g.notes.map((n) => {
-        const q = n.t0 / tpq, bar = Math.floor(q / lengthQ + 1e-9);
-        endQ = Math.max(endQ, n.t1 / tpq);
-        return { bar, atQ: round(q - bar * lengthQ), durQ: round(Math.max(1, n.t1 - n.t0) / tpq), midi: n.midi, voice: 0, tieDest: false, grace: false, lyric: n.lyric };
+        const bar = barOf(n.t0);
+        return { bar, atQ: round((n.t0 - bars[bar].start) / tpq), durQ: round(Math.max(1, n.t1 - n.t0) / tpq), midi: n.midi, voice: 0, tieDest: false, grace: false, lyric: n.lyric };
       }),
     });
   }
-  const nBars = Math.max(1, Math.ceil(endQ / lengthQ - 1e-9));
-  const masterBars = Array.from({ length: nBars }, () => ({ num, den, lengthQ, repeatStart: false, repeatCount: 0, voltas: 0, section: null, anacrusis: false }));
+  const masterBars = bars.map((b) => ({ num: b.num, den: b.den, lengthQ: round(b.len / tpq), repeatStart: false, repeatCount: 0, voltas: 0, section: null, anacrusis: false }));
   const conductor = format === 1 && trackNames[0] && ![...groups.values()].some((g) => g.ti === 0) ? trackNames[0] : '';
   const title = conductor || String(fileName).replace(/\.[^.]+$/, '') || 'Песня';
   return { title, artist: '', tempo: usPerQ ? round(60e6 / usPerQ) : null, masterBars, tracks };

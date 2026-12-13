@@ -43,3 +43,19 @@ test('слог (мета 0x05) в тик ноты попадает в её lyric
 test('не MIDI — понятная ошибка', () => {
   assert.throws(() => readMidi(new Uint8Array([0, 1, 2]), 'a.mid'), /не MIDI/);
 });
+
+// --- финальная проверка ---
+test('финал: смена размера в MIDI — такт 1/4 (затакт), дальше 3/4', () => {
+  const Q = 480;
+  const bytes = smf({ format: 0, tracks: [[timeSig(0, 1, 4), on(0, 0, 59), off(Q, 0, 59), timeSig(0, 3, 4),
+    on(0, 0, 64), off(Q, 0, 64), on(0, 0, 62), off(Q, 0, 62), on(0, 0, 60), off(Q, 0, 60), on(0, 0, 64), off(Q * 3, 0, 64)]] });
+  const m = readMidi(bytes, 'a.mid');
+  assert.deepEqual(m.masterBars.map((b) => [b.num, b.den, b.lengthQ]), [[1, 4, 1], [3, 4, 3], [3, 4, 3]]);
+  assert.deepEqual(m.tracks[0].notes.map((n) => [n.bar, n.atQ, n.midi]), [[0, 0, 59], [1, 0, 64], [1, 1, 62], [1, 2, 60], [2, 0, 64]]);
+});
+test('финал: битый MIDI с нотой на огромном тике — понятная ошибка, а не зависание', () => {
+  const bytes = smf({ format: 0, division: 1, tracks: [[on(0, 0, 60), off(0x0fffffff, 0, 60)]] });
+  const t0 = Date.now();
+  assert.throws(() => readMidi(bytes, 'a.mid'), /слишком длинн/);
+  assert.ok(Date.now() - t0 < 1000);
+});

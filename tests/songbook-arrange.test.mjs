@@ -157,3 +157,46 @@ test('корпус: мелодия записана высоко (75–90) — �
   const r = chooseShift([75, 77, 79, 80, 82, 84, 86, 87, 89, 90]);
   assert.equal(r.folded, 0);
 });
+
+// --- финальная проверка: затакт и размер ---
+test('финал: затакт записан тактом 1/4 перед 3/4 → размер 3/4, pickup, суммы [1, 3, 3…]', async () => {
+  const bars = [mb(1, 4), ...Array.from({ length: 8 }, () => mb(3, 4))];
+  const notes = [n(0, 0, 1, 59), ...Array.from({ length: 8 }, (_, b) => quarters(b + 1, [64, 62, 60])).flat()];
+  const { song } = await build(model({ bars, tracks: [{ name: 'M', notes }] }), { shift: 0 });
+  assert.deepEqual(song.meter, [3, 4]);
+  assert.equal(song.pickup, true);
+  assert.deepEqual(song.bars.yellow.map(sum).slice(0, 3), [1, 3, 3]);
+  loadSong(song);
+});
+test('финал: флаг затакта у такта полной длины — не затакт, loadSong не падает', async () => {
+  const bars = [mb(4, 4, { anacrusis: true }), mb(), mb()];
+  const { song } = await build(model({ bars, tracks: [{ name: 'M', notes: [...quarters(0, [60, 62, 64, 65]), ...quarters(1, [67, 65, 64, 62]), ...quarters(2, [60, 60, 60, 60])] }] }), { shift: 0 });
+  assert.equal(song.pickup, false);
+  loadSong(song);
+});
+test('финал: первый такт длиннее основного (3/4 перед 2/4) — не затакт, перекладка, loadSong не падает', async () => {
+  const bars = [mb(3, 4), ...Array.from({ length: 6 }, () => mb(2, 4))];
+  const notes = [...quarters(0, [60, 62, 64]), ...Array.from({ length: 6 }, (_, b) => quarters(b + 1, [64, 62])).flat()];
+  const { song } = await build(model({ bars, tracks: [{ name: 'M', notes }] }), { shift: 0 });
+  assert.deepEqual(song.meter, [2, 4]);
+  assert.equal(song.pickup, false);
+  assert.ok(song.bars.yellow.every((b) => Math.abs(sum(b) - 2) < 1e-9));
+  loadSong(song);
+});
+test('финал: buildSong проверяет песню движком (loadSong) и отдаёт понятную ошибку', async () => {
+  const m = model({ tracks: [{ name: 'M', notes: quarters(0, [60, 62, 64, 65]) }] });
+  const { song } = await build(m, { shift: 0 });
+  assert.ok(song.bars.yellow.length > 0); // обычная песня собирается
+  // три сотни случайных синтетических моделей: buildSong либо отдаёт песню, которую принимает loadSong, либо бросает
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const metas = [[1, 4], [2, 4], [3, 4], [4, 4], [3, 8], [6, 8], [2, 2]];
+  for (let k = 0; k < 300; k++) {
+    const nb = 2 + Math.floor(rnd() * 10);
+    const bs = Array.from({ length: nb }, (_, i) => { const [a, d] = metas[Math.floor(rnd() * metas.length)]; return mb(a, d, i === 0 && rnd() < 0.3 ? { anacrusis: true, lengthQ: rnd() < 0.5 ? 1 : (a * 4) / d } : {}); });
+    const ns = [];
+    bs.forEach((b, bi) => { let t = 0; while (t < b.lengthQ - 1e-9) { const d = [0.25, 0.5, 1, 1.5, 2, 1 / 3][Math.floor(rnd() * 6)]; ns.push(n(bi, t, d, 50 + Math.floor(rnd() * 30))); t += d; } });
+    let out = null;
+    try { out = await build(model({ bars: bs, tracks: [{ name: 'M', notes: ns }] })); } catch { continue; }
+    for (const lv of ['green', 'yellow', 'red']) loadSong({ ...out.song, bars: { ...out.song.bars, [lv]: out.song.bars[lv] } });
+  }
+});

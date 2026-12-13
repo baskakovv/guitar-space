@@ -14,8 +14,10 @@ export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = 
   };
   return {
     opened: [],
+    touched: [], // имена сторов, к которым обращались (проверка «список не читает модели»)
     open(name, version = 1) {
       this.opened.push([name, version]);
+      const root = this;
       const r = { onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null, result: null, error: null };
       const blocked = blockNext; blockNext = false;
       if (blocked) later(() => r.onblocked?.({ target: r }));
@@ -27,8 +29,8 @@ export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = 
           objectStoreNames: { contains: (n) => rec.stores.has(n) },
           createObjectStore(n) { rec.stores.set(n, { rows: new Map(), next: 1 }); return {}; },
           closed: 0, close() { db.closed++; }, onversionchange: null, onclose: null,
-          transaction(n) {
-            const st = rec.stores.get(n);
+          transaction(names) {
+            const first = Array.isArray(names) ? names[0] : names;
             const tx = { oncomplete: null, onerror: null, onabort: null, error: null, aborted: false, pending: 0 };
             tx.abort = () => { if (tx.aborted) return; tx.aborted = true; later(() => tx.onabort?.({ target: tx })); };
             const commitSoon = () => later(() => later(() => {
@@ -36,13 +38,13 @@ export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = 
               if (commitFail && tx.wrote) { tx.error = commitFail; tx.aborted = true; tx.onabort?.({ target: tx }); return; }
               tx.oncomplete?.({ target: tx });
             }));
-            tx.objectStore = () => ({
+            tx.objectStore = (n = first) => { const st = rec.stores.get(n); root.touched.push(n); return {
               add: (v) => { const r = req(tx, () => { if (failAdd) throw failAdd; const id = st.next++; st.rows.set(id, { ...v, id }); tx.wrote = true; return id; }); commitSoon(); return r; },
               put: (v) => { const r = req(tx, () => { if (failAdd) throw failAdd; st.rows.set(v.id, { ...v }); tx.wrote = true; return v.id; }); commitSoon(); return r; },
               getAll: () => { const r = req(tx, () => [...st.rows.values()].map((x) => ({ ...x }))); commitSoon(); return r; },
               get: (id) => { const r = req(tx, () => (st.rows.has(id) ? { ...st.rows.get(id) } : undefined)); commitSoon(); return r; },
               delete: (id) => { const r = req(tx, () => { st.rows.delete(id); tx.wrote = true; }); commitSoon(); return r; },
-            });
+            }; };
             return tx;
           },
         };

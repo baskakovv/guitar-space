@@ -41,3 +41,25 @@ export function shelfCards(rows, state) {
     }),
   }));
 }
+
+/**
+ * Что делать с входящими: 'bad' — не похоже на файл песни; 'crashed' — разбор этого файла в прошлый раз не завершился
+ * (вкладка упала), снова сам не разбираем; 'parse' — разобрать. wasTried(key) — была ли незавершённая попытка.
+ */
+export const inboxActions = (items, wasTried) => items.map((it) => ({ ...it, action: !it.ok ? 'bad' : wasTried(it.key) ? 'crashed' : 'parse' }));
+
+/** Название песни для Фёдора: правка папы; иначе название файла (или имя файла), а кусок ровно по части сборника — «Название — часть». */
+export function songTitle({ title, fileName, secs = [], range = null, custom = '' }) {
+  const own = String(custom ?? '').trim();
+  if (own) return own;
+  const base = importTitle({ title, fileName });
+  const sec = range && secs.length > 1 ? secs.find((s) => s.from === range[0] && s.to === range[1]) : null;
+  return sec && sec.name !== base ? `${base} — ${sec.name}` : base;
+}
+
+/** Сдвинуть границу куска which ('from'|'to') на d в пределах [0, n−1], не переходя другую. Без куска — вся песня. */
+export function nudgeRange(range, n, which, d) {
+  const [from, to] = range ?? [0, n - 1];
+  if (which === 'from') return [Math.min(to, Math.max(0, from + d)), to];
+  return [from, Math.max(from, Math.min(n - 1, to + d))];
+}

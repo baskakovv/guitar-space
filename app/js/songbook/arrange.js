@@ -2,6 +2,7 @@
 // Время внутри — в двенадцатых долях движка (целые «клетки»): так длительности квантуются, а суммы тактов точны.
 import { OPEN_STRINGS } from '../core/notes.js';
 import { textHash } from '../core/hash.js';
+import { loadSong } from '../core/song.js';
 import { playOrder, defaultRange } from './form.js';
 
 const G = 12; // клеток в доле
@@ -101,14 +102,16 @@ export async function buildSong(model, opts) {
   const track = opts.track ?? pickMelodyTrack(model);
   const range = opts.range ?? defaultRange(model, order, track);
   const seg = order.slice(range[0], range[1] + 1);
-  const first = model.masterBars[seg[0]];
-  const full = (b) => (b.num * 4) / b.den;
-  const short0 = range[0] === 0 && seg[0] === 0 && (first.anacrusis || first.lengthQ < full(first) - 1e-6) && seg.length > 1;
-  const main = short0 ? model.masterBars[seg[1]] : first;
-  const { num, den } = main;
+  // основной размер куска — самый частый по числу тактов (затакт часто записан отдельным коротким размером, 1/4 перед 3/4)
+  const freq = new Map();
+  for (const bi of seg) { const b = model.masterBars[bi]; const k = `${b.num}/${b.den}`; freq.set(k, (freq.get(k) ?? 0) + 1); }
+  const [num, den] = [...freq.entries()].reduce((a, e) => (e[1] > a[1] ? e : a))[0].split('/').map(Number);
   const beatQ = 4 / den;
   const cells = (q) => Math.round((q / beatQ) * G);
   const B = num * G;
+  // затакт: первый такт песни короче основного такта (флаг файла не нужен и не достаточен)
+  const firstCells = cells(model.masterBars[seg[0]].lengthQ);
+  const short0 = range[0] === 0 && seg[0] === 0 && seg.length > 1 && firstCells > 0 && firstCells < B;
 
   // начало каждого такта куска в клетках; сколько тактов другого размера
   const startC = [];
@@ -227,5 +230,7 @@ export async function buildSong(model, opts) {
     custom: true, source: fileName, dateISO, onShelf: false, isNew: true,
     settings: { track, range: [...range], shift, extras: [...extras] },
   };
+  // песню проверяет сам движок: то, что он не примет, папа не сохранит и Фёдору не попадёт
+  try { loadSong(structuredClone(song)); } catch (e) { throw new Error('Эту часть не получилось собрать в песню — попробуйте другой кусок или дорожку', { cause: e }); }
   return { song, report };
 }

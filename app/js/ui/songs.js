@@ -74,7 +74,7 @@ async function songsScreen(el, params, app) {
   async function openShelf(c) {
     let rec = null;
     try { rec = await songbook().get(c.id); } catch (e) { console.warn('Песенник', e); }
-    if (!rec) return;
+    if (!rec) { showList(); return; } // песня не прочиталась — назад к списку, а не пустой экран
     if (c.isNew) { c.isNew = false; songbook().markSeen(c.id).catch((e) => console.warn('Песенник', e)); } // открыл — уже не «новая»
     const { model, fileHash, addedAt, ...song } = rec; // модель файла нужна только папе для правки
     showShelfCard(c, song);

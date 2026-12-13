@@ -19,7 +19,7 @@ test('songbook: put/get/list — лёгкие строки без модели, 
     { id: 'custom:b', title: 'Песня custom:b', dateISO: '2026-12-13', onShelf: false, isNew: true, source: 'custom:b.gp5' },
     { id: 'custom:a', title: 'Песня custom:a', dateISO: '2026-12-13', onShelf: false, isNew: true, source: 'custom:a.gp5' },
   ]);
-  assert.deepEqual((await sb.get('custom:a')).model, { tracks: [1, 2, 3] });
+  assert.deepEqual(await sb.getModel('custom:a'), { tracks: [1, 2, 3] });
   assert.equal(await sb.get('custom:нет'), null);
 });
 test('songbook: put того же id заменяет запись; setShelf, markSeen, remove', async () => {
@@ -99,4 +99,29 @@ test('handleShare: не форма — редирект на ?share=0', async ()
   const res = await handleShare(new Request('https://x.test/app/share-target', { method: 'POST', body: 'мусор', headers: { 'Content-Type': 'text/plain' } }), fakeCaches(), 1);
   assert.equal(res.status, 303);
   assert.match(res.headers.get('Location'), /\?share=0$/);
+});
+
+// --- финальная проверка: модель файла отдельно ---
+test('финал: модель файла лежит отдельно — list() и get() её не читают; getModel отдаёт; remove убирает оба', async () => {
+  const idb = fakeIndexedDB();
+  const sb = createSongbook(idb);
+  await sb.put(rec('custom:a'));
+  idb.touched.length = 0;
+  await sb.list();
+  const g = await sb.get('custom:a');
+  assert.deepEqual([...new Set(idb.touched)], ['songs']);
+  assert.equal(g.model, undefined);
+  assert.equal(g.fileHash, 'abc');
+  assert.deepEqual(await sb.getModel('custom:a'), { tracks: [1, 2, 3] });
+  await sb.remove('custom:a');
+  assert.equal(await sb.getModel('custom:a'), null);
+});
+test('финал: экспорт несёт модели, импорт раскладывает их обратно; запись без custom: не принимается', async () => {
+  const a = createSongbook(fakeIndexedDB());
+  await a.put(rec('custom:a'));
+  const b = createSongbook(fakeIndexedDB());
+  await b.importAll(await a.exportAll());
+  assert.deepEqual(await b.getModel('custom:a'), { tracks: [1, 2, 3] });
+  assert.equal((await b.get('custom:a')).model, undefined);
+  await assert.rejects(b.importAll(JSON.stringify({ app: 'akkordiy-songbook', v: 1, songs: [{ id: 'elochka', title: 'x' }] })), /не файл песенника/);
 });

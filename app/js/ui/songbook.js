@@ -12,7 +12,7 @@ import { previewSong } from '../songbook/preview.js';
 import { songbook } from '../store/songbook.js';
 import { knownNotes } from '../store/progress.js';
 import { bytesHash } from '../core/hash.js';
-import { filterRows, sortRows, importTitle, rangeLabel, mergeSaved } from './songbook-logic.js';
+import { filterRows, sortRows, importTitle, rangeLabel, mergeSaved, inboxActions, songTitle, nudgeRange } from './songbook-logic.js';
 
 const ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.mid,.midi,.xml,.musicxml,.mxl';
 const SONG_FILE = /\.(gp[345x]?|mid|midi|xml|musicxml|mxl)$/i;
@@ -30,14 +30,20 @@ async function parseBytes(bytes, name) {
   return readGuitarPro(bytes, await loadAlphaTab());
 }
 
+// Входящий файл, разбор которого начался, помечается до конца разбора: если вкладка упала на нём,
+// при следующем открытии он не разбирается сам (иначе песенник падал бы каждый раз), а показывается с «Убрать».
+const TRIED = 'akk-sb-tried:';
+const wasTried = (key) => { try { return localStorage.getItem(TRIED + key) === '1'; } catch { return false; } };
+function markTried(key, on) { try { if (on) localStorage.setItem(TRIED + key, '1'); else localStorage.removeItem(TRIED + key); } catch { /* нет хранилища — без защиты */ } }
+
 // Один звук на экран: новый «▶» глушит прежний.
 let stopSound = null;
 const stopAll = () => { const s = stopSound; stopSound = null; s?.(); };
 
-function stepper(label, get, set, min, max) {
+/** Граница куска «с такта» / «по такт»: get() — номер с нуля, bump(d) — сдвиг. */
+function stepper(label, get, bump) {
   const val = h('div', { class: 'sb-step-val' });
   const paint = () => { val.textContent = String(get() + 1); };
-  const bump = (d) => { const v = Math.min(max(), Math.max(min(), get() + d)); if (v !== get()) set(v); };
   paint();
   return {
     el: h('div', { class: 'sb-step' }, h('span', { class: 'sb-step-label' }, label),
@@ -55,8 +61,13 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
   const sb = songbook();
   const order = playOrder(model.masterBars);
   const secs = sections(model, order);
-  const title = importTitle({ title: model.title, fileName });
-  let cur = { ...opts };
+  const fileTitle = importTitle({ title: model.title, fileName });
+  let customTitle = opts.title ?? ''; // правка папы (для «✏️ поправить» — сохранённое название)
+  const titleNow = () => songTitle({ title: model.title, fileName, secs, range: cur.range, custom: customTitle });
+  const titleIn = h('input', { type: 'text', class: 'sb-name', maxlength: '60', 'aria-label': 'Название для Фёдора' });
+  titleIn.addEventListener('input', () => { customTitle = titleIn.value; if (built) built.song.title = titleNow(); });
+  const { title: _savedTitle, ...optsRest } = opts;
+  let cur = { ...optsRest };
   let built = null;
   let tok = 0;
 
@@ -69,8 +80,10 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
     h('option', { value: '' }, 'Кусок вручную'),
     secs.map((s, k) => h('option', { value: String(k) }, `${s.name} (${rangeLabel([s.from, s.to])})`))) : null;
   secSel?.addEventListener('change', () => { if (secSel.value === '') return; const s = secs[Number(secSel.value)]; cur = { ...cur, range: [s.from, s.to] }; rebuild(); });
-  const fromStep = stepper('с такта', () => cur.range?.[0] ?? 0, (v) => { cur = { ...cur, range: [v, cur.range[1]] }; rebuild(); }, () => 0, () => cur.range?.[1] ?? 0);
-  const toStep = stepper('по такт', () => cur.range?.[1] ?? 0, (v) => { cur = { ...cur, range: [cur.range[0], v] }; rebuild(); }, () => cur.range?.[0] ?? 0, () => order.length - 1);
+  const rangeNow = () => cur.range ?? [0, order.length - 1]; // первая сборка могла не удаться: кусок всё равно правится
+  const moveRange = (which) => (d) => { const r = nudgeRange(cur.range, order.length, which, d); if (r[0] === rangeNow()[0] && r[1] === rangeNow()[1]) return; cur = { ...cur, range: r }; rebuild(); };
+  const fromStep = stepper('с такта', () => rangeNow()[0], moveRange('from'));
+  const toStep = stepper('по такт', () => rangeNow()[1], moveRange('to'));
   const shiftVal = h('div', { class: 'sb-step-val' });
   const bumpShift = (d) => { cur = { ...cur, shift: (cur.shift ?? 0) + d }; rebuild(); };
   const shiftRow = h('div', { class: 'sb-step' }, h('span', { class: 'sb-step-label' }, 'тональность'),
@@ -98,7 +111,8 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
   const shelfBtn = h('button', { class: 'btn btn-gold', onclick: () => save(true) }, '🎈 Сохранить и на полку');
   const skipBtn = h('button', { class: 'btn btn-ghost', onclick: skip }, editingId ? 'Отмена' : 'Пропустить');
   const card = h('div', { class: 'panel sb-card' },
-    h('div', { class: 'sb-title' }, title), h('div', { class: 'hint sb-src' }, fileName),
+    h('div', { class: 'sb-title' }, fileTitle), h('div', { class: 'hint sb-src' }, fileName),
+    h('label', { class: 'sb-field' }, h('span', {}, 'Название'), titleIn),
     h('label', { class: 'sb-field' }, h('span', {}, 'Мелодия'), trackSel),
     secSel ? h('label', { class: 'sb-field' }, h('span', {}, 'Часть'), secSel) : null,
     h('div', { class: 'sb-steps' }, fromStep.el, toStep.el, shiftRow),
@@ -110,6 +124,7 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
   function paint() {
     trackSel.value = String(cur.track);
     fromStep.paint(); toStep.paint();
+    if (document.activeElement !== titleIn) titleIn.value = titleNow();
     shiftVal.textContent = cur.shift > 0 ? `+${cur.shift}` : String(cur.shift ?? 0);
     const others = model.tracks.map((t, i) => ({ t, i })).filter(({ t, i }) => !t.drums && t.notes.length && i !== cur.track);
     extrasBox.replaceChildren(...(others.length ? [h('div', { class: 'sb-step-label' }, 'Подыгрывают:')] : []), ...others.map(({ t, i }) => {
@@ -126,7 +141,7 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
     try {
       const res = await buildSong(model, { fileName, fileHash, known, dateISO: app.today(), ...cur });
       if (my !== tok) return;
-      res.song.title = title;
+      res.song.title = songTitle({ title: model.title, fileName, secs, range: res.song.settings.range, custom: customTitle });
       built = res;
       cur = { ...res.song.settings };
       err.textContent = '';
@@ -143,6 +158,7 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
     if (!built) return;
     stopAll();
     const { song } = built;
+    song.title = titleNow();
     try {
       const old = (await sb.get(song.id)) ?? (editingId ? await sb.get(editingId) : null);
       await sb.put({ ...mergeSaved(song, old, { shelf }), model, fileHash });
@@ -165,10 +181,12 @@ function songCard({ app, model, fileName, fileHash, opts = {}, editingId = null,
 }
 
 /** Непонятный или битый файл: строка и «Убрать». */
-function badCard(name, why, inboxKey, onDone) {
+function badCard(name, why, inboxKey, onDone, retry = null) {
   const card = h('div', { class: 'panel sb-card sb-bad' },
     h('div', { class: 'sb-title' }, name), h('div', { class: 'msg bad' }, why),
-    h('button', { class: 'btn btn-ghost', onclick: async () => { if (inboxKey) await dropInbox(inboxKey).catch(() => {}); card.remove(); onDone(null); } }, 'Убрать'));
+    h('div', { class: 'sb-btns' },
+      h('button', { class: 'btn btn-ghost', onclick: async () => { if (inboxKey) { markTried(inboxKey, false); await dropInbox(inboxKey).catch(() => {}); } card.remove(); onDone(null); } }, 'Убрать'),
+      retry ? h('button', { class: 'btn btn-ghost', onclick: () => { card.remove(); onDone(null); retry(); } }, 'Попробовать ещё раз') : null));
   return { el: card, save: async () => {}, ready: () => false };
 }
 
@@ -205,16 +223,28 @@ function screen(el, params, app) {
   async function loadInbox() {
     let items = [];
     try { items = await listInbox(); } catch (e) { console.warn('inbox', e); }
-    for (const it of items) {
-      if (!it.ok) { await addFile({ name: it.name, bytes: null, inboxKey: it.key }); continue; }
-      try { await addFile({ name: it.name, bytes: await readInbox(it.key), inboxKey: it.key }); } catch (e) { console.warn('inbox', e); }
+    for (const it of inboxActions(items, wasTried)) {
+      if (it.action === 'bad') { await addFile({ name: it.name, bytes: null, inboxKey: it.key }); continue; }
+      if (it.action === 'crashed') { addCrashed(it); continue; }
+      await parseInbox(it);
     }
   }
-  async function edit(id) {
-    const rec = await sb.get(id);
-    if (!rec?.model) { say('У этой песни нет исходного файла для правки', true); return; }
+  async function parseInbox(it) {
+    markTried(it.key, true);
+    try { await addFile({ name: it.name, bytes: await readInbox(it.key), inboxKey: it.key }); } catch (e) { console.warn('inbox', e); } finally { markTried(it.key, false); }
+  }
+  function addCrashed(it) {
     const holder = { card: null };
-    holder.card = songCard({ app, model: rec.model, fileName: rec.source ?? '', fileHash: rec.fileHash ?? '', opts: rec.settings ?? {}, editingId: id, known: await known(), onDone: closed(holder) });
+    holder.card = badCard(it.name, 'В прошлый раз этот файл не открылся: планшет не справился с ним. Уберите его или попробуйте ещё раз.', it.key, closed(holder), () => parseInbox(it));
+    cards.push(holder.card);
+    queue.append(holder.card.el);
+    paintQueue();
+  }
+  async function edit(id) {
+    const [rec, model] = await Promise.all([sb.get(id), sb.getModel(id)]);
+    if (!rec || !model) { say('У этой песни нет исходного файла для правки', true); return; }
+    const holder = { card: null };
+    holder.card = songCard({ app, model, fileName: rec.source ?? '', fileHash: rec.fileHash ?? '', opts: { ...(rec.settings ?? {}), title: rec.title }, editingId: id, known: await known(), onDone: closed(holder) });
     cards.push(holder.card);
     queue.prepend(holder.card.el);
     paintQueue();

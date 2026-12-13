@@ -9,6 +9,7 @@
 .sb-field { display: flex; align-items: center; gap: 12px; font-size: 22px; }
 .sb-field > span { min-width: 110px; opacity: .9; }
 .sb-select { flex: 1; min-width: 0; min-height: 52px; font-size: 20px; border-radius: 12px; padding: 6px 10px; background: #141a44; color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+.sb-name { flex: 1; min-width: 0; min-height: 52px; font-size: 22px; border-radius: 12px; padding: 6px 12px; background: #141a44; color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
 .sb-steps { display: flex; flex-wrap: wrap; gap: 10px 22px; }
 .sb-step { display: flex; align-items: center; gap: 8px; }
 .sb-step-label { font-size: 20px; opacity: .85; }
