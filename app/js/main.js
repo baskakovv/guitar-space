@@ -26,6 +26,7 @@ import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
 import { installMicDebug } from './ui/mic-debug.js';
+import { keepAwake } from './ui/wake-lock.js';
 
 const params = new URLSearchParams(location.search);
 const dev = params.has('dev') && params.get('dev') !== '0';
@@ -120,6 +121,7 @@ async function boot() {
   registerTrainings();
   registerSoundcheck();
   globalThis.app = app; // для отладки и проверок в консоли
+  keepAwake(); // экран не гаснет во время занятия (15 мин без касаний — отпускаем)
   installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)
   // Только для разработки: ?dev=1&lesson=T1[&step=3] открывает урок сразу, без стартового экрана.
   const devLesson = dev ? params.get('lesson') : null;
