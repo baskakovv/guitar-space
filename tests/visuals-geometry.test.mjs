@@ -228,3 +228,18 @@ test('палец аккорда стоит над верхней нотой', ()
   assert.equal(noteChips(ch, 1, 'i').right, 'i');
   assert.equal(noteChips(ch, 0, 'i').right, null);
 });
+
+test('дорожка aspect: viewBox шире по заданному отношению, высота прежняя; без aspect — 1000', async () => {
+  const { fakeDom, findAll } = await import('./fixtures/fake-dom.mjs');
+  const mk = fakeDom();
+  globalThis.document.createElementNS = (_ns, tag) => mk(tag);
+  globalThis.requestAnimationFrame ??= () => 0;
+  const ev = { sf: ['2-1'], beat: 0, durBeats: 1 };
+  const box = (opts) => { const host = mk('div'); createLane(host, { events: [ev], beatsPerBar: 4, ...opts }); const svg = findAll(host, (e) => e.tag === 'svg')[0]; return svg.attrs.viewBox.split(' ').map(Number).slice(2); };
+  const [wA, hA] = box({});
+  const [wB, hB] = box({ aspect: 4 });
+  assert.equal(wA, 1000);
+  assert.equal(hB, hA);
+  assert.equal(wB, Math.round(hA * 4));
+  assert.equal(box({ aspect: 1 })[0], 1000);
+});

@@ -15,11 +15,11 @@ let uid = 0;
  * rows — какие струны рисовать (по возрастанию), по умолчанию все 6 (неиспользуемые тоньше и тусклее).
  * 'fingers' — как настоящая табулатура: номер лада в кружке, плюс подсказки: правый палец p/i/m/a над нотой, левый 1–4 слева (только с ладом); finger — карта пальцев.
  * tags — над дорожкой место для тихих меток «рано / вовремя / поздно» (tag); count:false — не рисовать цифры счёта (ждущий режим).
+ * aspect — отношение ширины к высоте места: viewBox шире (не уже базового), высота та же — дорожка заполняет место по высоте.
  * countLabels — цифры счёта по долям (как звучит голосовой отсчёт: в 2/4 «1 2 1 2»); по умолчанию 1, 2, 3…
  */
-export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, countLabels = null, firstBarNo = 1, fx = false }) {
+export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels = 'fingers', finger, totalBeats, fit = false, compact = false, rows, syllables = true, tags = false, count = true, countLabels = null, firstBarNo = 1, fx = false, aspect }) {
   const id = `ln${++uid}`;
-  const VB_W = compact ? 640 : 1000;
   const NOW_X = compact ? 168 : 250, CLIP_X = compact ? 64 : 70;
   const rowList = (rows ?? [1, 2, 3, 4, 5, 6]).slice().sort((a, b) => a - b);
   const chipsOn = labels === 'fingers' && !compact;
@@ -30,6 +30,8 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   const BOT = TOP + (rowList.length - 1) * rowGap;
   const SYL_Y = BOT + (compact ? 50 : six ? 52 : 66);
   const VB_H = syllables ? SYL_Y + 16 : BOT + (compact ? 26 : 40);
+  // aspect — отношение ширины к высоте места под дорожку: шире viewBox, та же высота (дорожка под подсказкой грифа)
+  const VB_W = Math.max(compact ? 640 : 1000, aspect > 0 ? Math.round(VB_H * aspect) : 0);
   const railY = n => TOP + Math.max(0, rowList.indexOf(n)) * rowGap;
   const sfMidi = (e, k) => e.midis?.[k] ?? sfToMidi(e.sf[k]);
 
@@ -52,9 +54,9 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
   const rails = s('g', { class: 'lane-rails' });
   for (const n of rowList) {
     const col = stringColor(n), w = stringWidth(n);
-    rails.append(
+    rails.append(...[
       s('line', { class: used.has(n) ? 'rail' : 'rail unused', x1: 8, x2: VB_W - 6, y1: railY(n), y2: railY(n), stroke: col, 'stroke-width': used.has(n) ? w : Math.max(1.5, w * .55), 'stroke-linecap': 'round', opacity: used.has(n) ? .62 : .3 }),
-      used.has(n) ? s('line', { x1: 8, x2: VB_W - 6, y1: railY(n) - w * .22, y2: railY(n) - w * .22, stroke: '#fff', 'stroke-opacity': .22, 'stroke-width': Math.max(.8, w * .2) }) : null);
+      used.has(n) ? s('line', { x1: 8, x2: VB_W - 6, y1: railY(n) - w * .22, y2: railY(n) - w * .22, stroke: '#fff', 'stroke-opacity': .22, 'stroke-width': Math.max(.8, w * .2) }) : null].filter(Boolean)); // null в append дал бы текст «null»
   }
   svg.append(rails);
 
