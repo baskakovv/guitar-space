@@ -5,7 +5,7 @@ import { h } from '../ui/screens.js';
 import { s } from '../ui/visuals/svg.js';
 import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { freqToMidi, sfToMidi, parseSF, midiToName } from '../core/notes.js';
-import { createMelt, meltLeftFinger } from './melt-logic.js';
+import { createMelt, meltLeftFinger, meltBoard } from './melt-logic.js';
 import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
 import { kidPlayed } from '../core/match.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
@@ -47,12 +47,15 @@ export async function run(stage, step, app, ui) {
   const floeBox = h('div', { class: 'mt-floe-box' });
   const floeHost = h('div', { class: 'mt-floe' });
   const fbHost = h('div', { class: 'mt-fb', hidden: true });
-  floeBox.append(floeHost, fbHost);
+  floeBox.append(floeHost);
+  // крупный гриф «куда прижать»: если среди целей есть нота с ладом — во всех раундах (у открытой метка у порожка), иначе его нет
+  const board = meltBoard(step.targets);
   const glow = h('div', { class: 'mt-glow' });
   fx.append(glow);
   const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => { const c = melt.current(); if (c) feedMidi(sfToMidi(c)); } });
   const ctl = h('div', { class: 'mt-ctl' }, manual.el);
-  scene.append(fx, count, floeBox, ctl);
+  scene.append(fx, count, floeBox, fbHost, ctl);
+  if (board) scene.classList.add('has-board');
   stage.append(scene);
   let fb = null;
 
@@ -115,12 +118,12 @@ export async function run(stage, step, app, ui) {
     floeHost.className = 'mt-floe appear';
     // нота с ладом: показываем, куда прижать и каким пальцем левой руки
     const finger = meltLeftFinger(sf);
-    fbHost.hidden = !(fret > 0);
-    fb?.destroy(); fb = null;
-    if (fret > 0) {
-      fb = renderFretboard(fbHost, { frets: 4, labels: 'none', compact: true, namePill: false, marks: [{ sf, finger }] });
-      if (!saidFretted && common.melt?.fretted) { saidFretted = true; ui.say(common.melt.fretted); }
+    fbHost.hidden = !board;
+    if (board) {
+      fb ??= renderFretboard(fbHost, { frets: 4, labels: 'none', compact: true, namePill: false, neckOnly: true });
+      fb.setMarks([{ sf, finger }]);
     }
+    if (fret > 0 && !saidFretted && common.melt?.fretted) { saidFretted = true; ui.say(common.melt.fretted); }
   }
   function drops(host, n = 6) {
     for (let i = 0; i < n; i++) {
