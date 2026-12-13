@@ -1,4 +1,4 @@
-// Крошечная подделка IndexedDB для тестов альбома: open/upgrade, один keyPath-автоинкремент стор, add/getAll/get/delete.
+// Крошечная подделка IndexedDB для тестов альбома и песенника: open/upgrade, стор по keyPath 'id', add (автоинкремент)/put/getAll/get/delete.
 // Транзакции фиксируются отдельным шагом: tx.oncomplete после успеха, tx.onabort при ошибке фиксации (как в настоящей IDB).
 // opts.failAdd — запрос add падает сразу; opts.commitFail — запросы успешны, а фиксация транзакции прерывается (QuotaExceededError).
 export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = false } = {}) {
@@ -38,6 +38,7 @@ export function fakeIndexedDB({ failAdd = null, commitFail = null, blockFirst = 
             }));
             tx.objectStore = () => ({
               add: (v) => { const r = req(tx, () => { if (failAdd) throw failAdd; const id = st.next++; st.rows.set(id, { ...v, id }); tx.wrote = true; return id; }); commitSoon(); return r; },
+              put: (v) => { const r = req(tx, () => { if (failAdd) throw failAdd; st.rows.set(v.id, { ...v }); tx.wrote = true; return v.id; }); commitSoon(); return r; },
               getAll: () => { const r = req(tx, () => [...st.rows.values()].map((x) => ({ ...x }))); commitSoon(); return r; },
               get: (id) => { const r = req(tx, () => (st.rows.has(id) ? { ...st.rows.get(id) } : undefined)); commitSoon(); return r; },
               delete: (id) => { const r = req(tx, () => { st.rows.delete(id); tx.wrote = true; }); commitSoon(); return r; },

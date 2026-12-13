@@ -74,5 +74,30 @@
     return { copy, fetchList };
   }
 
-  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall, sha16 };
+  // «Поделиться → Аккордий» (песенник): входящие файлы живут в своём кэше. Он не начинается с PREFIX,
+  // поэтому обновление приложения (activate) его не удаляет.
+  const SHARE_CACHE = 'share-inbox';
+  const isSongFile = (name) => /\.(gp[345x]?|mid|midi|xml|musicxml|mxl)$/i.test(String(name || ''));
+  const shareKey = (now, i, name) => `share-inbox/${now}-${String(i).padStart(3, '0')}-${encodeURIComponent(String(name || 'file')).slice(0, 80)}`;
+
+  // POST share-target: каждый файл формы (поле files) — во входящие, имя в заголовке x-name; затем в приложение.
+  async function handleShare(request, cachesApi, now) {
+    const go = (ok) => Response.redirect(new URL(`./?share=${ok ? 1 : 0}`, request.url).href, 303);
+    try {
+      const form = await request.formData();
+      const files = form.getAll('files').filter((f) => f && typeof f === 'object' && typeof f.arrayBuffer === 'function');
+      const cache = await cachesApi.open(SHARE_CACHE);
+      let i = 0;
+      for (const f of files) {
+        const name = f.name || 'file';
+        const headers = { 'x-name': encodeURIComponent(name), 'Content-Type': f.type || 'application/octet-stream' };
+        await cache.put(new URL(shareKey(now, i++, name), request.url).href, new Response(f, { headers }));
+      }
+      return go(true);
+    } catch {
+      return go(false);
+    }
+  }
+
+  root.SWLIB = { PREFIX, cacheKey, rangeResponse, pool, withRetry, planInstall, sha16, SHARE_CACHE, isSongFile, shareKey, handleShare };
 })(typeof self !== 'undefined' ? self : globalThis);

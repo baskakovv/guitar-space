@@ -106,6 +106,10 @@ async function handle(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/share-target')) { // «Поделиться → Аккордий»
+    event.respondWith(self.SWLIB.handleShare(request, caches, Date.now()));
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
