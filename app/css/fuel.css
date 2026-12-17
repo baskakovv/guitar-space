@@ -6,4 +6,5 @@
 .fuel-tank.full { border-color: #ffe27a; box-shadow: 0 0 46px rgba(255, 190, 60, .75); }
 .fuel-start { min-height: 96px; flex: none; padding: 0 30px; font-size: 30px; white-space: nowrap; }
 .fuel-swap { position: absolute; right: 14px; top: 96px; z-index: 46; animation: pop .3s ease-out; }
+@media (max-width: 1100px) { .fuel-room { gap: 24px; right: 20px; } .fuel-tank { width: 160px; } .fuel-start { padding: 0 22px; font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .fuel-fill { transition: none; } }
