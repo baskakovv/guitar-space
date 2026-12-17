@@ -4,10 +4,11 @@ import { parseSF } from './notes.js';
 import { parseRhythm } from './rhythm.js';
 import { EASY_CHORDS, CHORD_PARTS } from './chords.js';
 import { quizAsks, quizItemError } from './quiz-logic.js';
+import { HEROES } from './heroes.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord', 'story'];
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
@@ -31,6 +32,7 @@ export function voiceLines(obj) {
       if (typeof o.id === 'string' && typeof o.text === 'string') {
         const l = { id: o.id, text: o.text };
         if (o.tts !== undefined) l.tts = o.tts;
+        if (o.who !== undefined) l.who = o.who; // чей голос (шаг story)
         out.push(l);
       }
       Object.values(o).forEach(walk);
@@ -214,6 +216,15 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         line(s.prompt, 'prompt');
         if (!sfList(s.notes) || s.notes.length > 8) err('notes: от 1 до 8 нот, например 1-0');
         if (typeof s.rated !== 'boolean') err('rated должен быть true|false');
+        break;
+      case 'story':
+        if (!Array.isArray(s.frames) || s.frames.length < 1 || s.frames.length > 6) { err('frames: от 1 до 6 кадров'); break; }
+        if (s.bg !== undefined && !isStr(s.bg)) err('bg: путь к картинке');
+        s.frames.forEach((f, k) => {
+          line(f, `кадр ${k + 1}`);
+          if (!(f?.who in HEROES)) err(`кадр ${k + 1}: нет героя «${f?.who}»`);
+          else if (!HEROES[f.who].poses.includes(f.pose)) err(`кадр ${k + 1}: у героя «${f.who}» нет позы «${f.pose}»`);
+        });
         break;
       case 'chord':
         line(s.prompt, 'prompt');

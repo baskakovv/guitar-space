@@ -1,0 +1,12 @@
+/* Шаг «сюжет»: сцена с двумя героями и репликой. */
+.st { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; border-radius: 26px; background: #16204a center 60% / cover no-repeat; box-shadow: inset 0 -140px 120px -40px rgba(6, 9, 34, .8), 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; }
+.st-hero { position: absolute; bottom: -2%; height: 78%; max-width: 44%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); transition: transform .35s, filter .35s; transform-origin: bottom; }
+.st-left { left: 3%; } .st-right { right: 3%; }
+.st-dim { transform: scale(.88); filter: brightness(.62) saturate(.8); }
+.st-bubble { position: absolute; top: 5%; left: 50%; width: min(64%, 780px); transform: translateX(-50%); padding: 14px 26px 18px; border-radius: 26px; background: rgba(255, 255, 255, .96); color: #1b2350; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); animation: fadein .25s ease both; }
+.st-bubble::after { content: ''; position: absolute; bottom: -20px; border: 12px solid transparent; border-top-color: rgba(255, 255, 255, .96); }
+.st[data-side=left] .st-bubble::after { left: 16%; } .st[data-side=right] .st-bubble::after { right: 16%; }
+.st-name { font-weight: 800; font-size: 24px; color: #c2410c; } .st[data-who=hush] .st-name { color: #6d28d9; } .st[data-who=violin] .st-name { color: #1d4ed8; } .st[data-who=bass] .st-name { color: #15803d; } .st[data-who=keys] .st-name { color: #a21caf; }
+.st-text { font-size: clamp(26px, 2.4vw, 32px); line-height: 1.3; font-weight: 600; }
+.st-dots { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+.st-dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, .35); } .st-dots i.on { background: #ffd76a; }

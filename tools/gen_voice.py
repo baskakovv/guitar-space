@@ -20,6 +20,8 @@ def _walk(o, out):
             line = {'id': o['id'], 'text': o['text']}
             if 'tts' in o:
                 line['tts'] = o['tts']
+            if 'who' in o:
+                line['who'] = o['who']
             out.append(line)
         for v in o.values():
             _walk(v, out)
@@ -60,6 +62,15 @@ def collect_lines(content_dir):
 
 def spoken(line):
     return line.get('tts') or line['text']
+
+
+def voice_for(line, voices):
+    """Голос реплики: у героя сюжета (поле who) свой, у остальных — Аккордия."""
+    key = line.get('who', 'akk')
+    key = 'akkordiy' if key == 'akk' else key
+    if key not in voices:
+        sys.exit('Нет голоса «%s» в tools/voices.json (реплика %s)' % (key, line['id']))
+    return voices[key]
 
 
 def plan_jobs(lines, manifest, voice_dir):
@@ -125,10 +136,12 @@ def main():
         sys.exit('Превышен лимит --max-chars %d' % a.max_chars)
     if a.dry_run or not jobs:
         return
-    voice = json.load(open(os.path.join(ROOT, 'tools', 'voices.json'), encoding='utf-8'))['akkordiy']
+    voices = json.load(open(os.path.join(ROOT, 'tools', 'voices.json'), encoding='utf-8'))
+    for l in jobs:
+        voice_for(l, voices)  # все голоса есть — ещё до первой оплаченной реплики
     key = read_key()
     for i, l in enumerate(jobs, 1):
-        audio = synth(spoken(l), voice, key)
+        audio = synth(spoken(l), voice_for(l, voices), key)
         path = os.path.join(VOICE_DIR, l['id'] + '.mp3')
         tmp = path + '.tmp'
         with open(tmp, 'wb') as f:

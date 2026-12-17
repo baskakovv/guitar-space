@@ -21,6 +21,16 @@ class GenVoiceTests(unittest.TestCase):
             self.assertEqual(lines[1]['tts'], 'Смо-три')
             self.assertNotIn('tts', lines[0])
 
+    def test_hero_voice(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'lessons'))
+            lesson = {'id': 'R1', 'steps': [{'type': 'story', 'frames': [{'who': 'drums', 'pose': 'wave', 'id': 'R1-01', 'text': 'Раз'}, {'who': 'akk', 'pose': 'wave', 'id': 'R1-02', 'text': 'Два'}]}, {'type': 'say', 'id': 'R1-03', 'text': 'Три'}]}
+            json.dump(lesson, open(os.path.join(d, 'lessons', 'R1.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            voices = {'akkordiy': {'voice_id': 'A'}, 'drums': {'voice_id': 'D'}}
+            self.assertEqual([g.voice_for(l, voices)['voice_id'] for l in g.collect_lines(d)], ['D', 'A', 'A'])
+            with self.assertRaises(SystemExit):
+                g.voice_for({'id': 'x', 'text': 'y', 'who': 'bass'}, voices)
+
     def test_collect_terms_json(self):
         with tempfile.TemporaryDirectory() as d:
             terms = [{'id': 'grif', 'word': 'гриф', 'explain': 'Гриф — ручка.'},
