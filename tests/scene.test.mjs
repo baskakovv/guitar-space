@@ -165,3 +165,11 @@ test('низкая дорожка: значки длительностей пр�
   const strokes = (h) => { const a = make(); a.size.height = h; a.sc.resize(); a.sc.load(TL); a.sc.update(2); return { glyph: a.main.calls.includes('bezierCurveTo') || a.main.calls.filter((x) => x === 'ellipse').length > 0, syl: a.texts().some((t) => t.startsWith('та')) }; };
   assert.deepEqual(strokes(620), { glyph: true, syl: true }); assert.deepEqual(strokes(190), { glyph: false, syl: true });
 });
+test('большой гриф показывает, как сделать приём: подтяжка сдвигает струну, H и P — дуга между ладами', () => {
+  const X = [{ ...ev(2, '1-3'), tech: 'b', semis: 2 }, ev(3, '2-1', 0.5), { ...ev(3.5, '2-3', 0.5), tech: 'h' }, ev(4, '1-0')], tl = { ...TL, events: X, totalBeats: 6, fingers: X.map(() => null) };
+  const at = (beat, wait) => { const a = make(); a.sc.learn(true, { instant: true }); a.sc.load(tl); a.sc.update(beat); if (wait != null) a.sc.wait(wait); a.tick(64); return a; };
+  const bend = at(2, 0), neckText = (a, s) => a.main.texts.filter((x) => x.t === s).length;
+  assert.equal(neckText(bend, '1 тон'), 2, 'на дорожке и на грифе'); assert.ok(bend.main.calls.includes(`stroke:${SPACE.bent[0]}`), 'струна нарисована сдвинутой');
+  const ham = at(3, 1); assert.equal(neckText(ham, 'H'), 2, 'молоточек виден заранее, пока ждём первую ноту'); assert.equal(ham.main.calls.includes(`stroke:${SPACE.bent[0]}`), false);
+  const song = make(); song.sc.load(tl); song.sc.update(2); song.tick(64); assert.equal(neckText(song, '1 тон'), 1, 'в «Песне» гриф маленький: только дорожка');
+});

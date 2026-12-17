@@ -55,6 +55,14 @@ export function createNotation(T) {
       pen(ctx, Math.max(2.5, r * 0.12), T.tech); ctx.beginPath(); ctx.moveTo(a.x, y); ctx.quadraticCurveTo(mid, y - lift * 2, b.x, y); ctx.stroke();
       text(ctx, tech === 'h' ? 'H' : 'P', mid, y - lift - r * 0.1, Math.max(15, r * 0.62), T.tech, { weight: 900, edge: T.tagEdge });
     },
+    /** Подтяжка на грифе: струна от порожка до края сдвинута пальцем к соседней, стрелка — куда вести, рядом — на сколько. */
+    pushed(ctx, { x0, x1, at, push, r, semis }) {
+      const y = at.y + push, dir = Math.sign(push), tip = y + dir * r * 0.5, size = Math.max(17, r * 0.62);
+      for (const [col, w, dy] of [[T.bent[1], 6, 3], [T.bent[0], 3.5, 0]]) { pen(ctx, w, col); ctx.beginPath(); ctx.moveTo(x0, at.y + dy); ctx.lineTo(at.x, y + dy); ctx.lineTo(x1, at.y + dy); ctx.stroke(); }
+      pen(ctx, Math.max(3, r * 0.14), T.tech); ctx.beginPath(); ctx.moveTo(at.x, at.y + dir * r * 0.9); ctx.lineTo(at.x, tip); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(at.x, tip + dir * r * 0.4); ctx.lineTo(at.x - r * 0.3, tip); ctx.lineTo(at.x + r * 0.3, tip); ctx.fill();
+      text(ctx, semis === 1 ? '½' : '1 тон', at.x + r * 0.7, tip, size, T.tech, { weight: 900, align: 'left', edge: T.tagEdge });
+    },
     /** Подтяжка: стрелка вверх от ноты и насколько тянуть. */
     bend(ctx, p, r, semis, minY = -Infinity) {
       const x = p.x + r * 1.75, top = Math.max(minY + r * 0.35, p.y - r * 1.9), label = semis === 1 ? '½' : '1 тон', size = Math.max(15, r * 0.6);

@@ -113,6 +113,9 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
       painter.mark(ctx, at(e, i), { r: rOf(e) * k, col, text: fret ? String(leftFingerFor(fret, e.leftFinger ?? null)) : '0', open: !fret, maxX: N.x + N.w, ...opts, name: opts.named && single(e) ? midiToName(midiAt(e, i)).solfege : null });
     });
     if (learnOn && waitIdx != null && single(now) && single(next)) painter.hop(ctx, at(now, 0), at(next, 0), N.h * 0.14, smooth(grow));
+    // приём на большом грифе: куда вести струну (к толстым — с тонких, к тонким — с толстых) и между какими ладами молоточек или сдёргивание
+    if (learnOn && now?.tech === 'b') { const p = at(now, 0); score.pushed(ctx, { x0: N.x + 16, x1: N.x + N.w - 16, at: p, push: row * (now.semis === 1 ? 0.55 : 0.8) * (parseSF(now.sf[0]).string <= 3 ? 1 : -1), r: r1, semis: now.semis ?? 2 }); }
+    for (const i of learnOn ? [target.now, target.next] : []) { const e = tl.events[i], prev = tl.events[i - 1]; if (prev && (e?.tech === 'h' || e?.tech === 'p')) score.slur(ctx, at(prev, 0), at(e, 0), r1, e.tech); }
     if (next) marks(next, 0.8, { alpha: next.sf.length > 1 ? 0.26 : 0.45 });
     if (now) marks(now, 1, { named: true, shine: lite ? 0 : now.sf.length > 1 ? 0.22 : 0.55 });
     if (!learnOn || !flash) return; // в «Песне» гриф показывает только следующую ноту
