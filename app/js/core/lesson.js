@@ -6,7 +6,7 @@ import { quizAsks, quizItemError } from './quiz-logic.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing'];
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
@@ -208,6 +208,11 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!(s.fallSec >= 6 && s.fallSec <= 15)) err('fallSec: от 6 до 15');
         if (!['note', 'color', 'staff', 'string'].includes(s.label)) err('label должен быть note|color|staff|string');
         break;
+      case 'sing':
+        line(s.prompt, 'prompt');
+        if (!sfList(s.notes) || s.notes.length > 8) err('notes: от 1 до 8 нот, например 1-0');
+        if (typeof s.rated !== 'boolean') err('rated должен быть true|false');
+        break;
       case 'quiz': {
         line(s, 'quiz');
         if (s.hand !== undefined && !['right', 'left'].includes(s.hand)) err('hand должен быть right|left');
@@ -314,6 +319,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
         break;
       }
       case 'melt': t += s.rounds * 6; break;
+      case 'sing': t += s.notes.length * 5; break;
       case 'meteors': t += s.rounds * s.fallSec * 0.6; break;
       case 'checklist': t += s.items.length * 5; break;
       case 'mistake': t += 15; break;

@@ -204,6 +204,9 @@
   "fell": { "id": "C-meteor-fell", "text": "Ничего! Он вернётся и полетит медленнее." },
   "done": { "id": "C-meteor-done", "text": "Небо чистое! Ты сберёг корабль!" }
  },
+ "singLines": {
+  "good": { "id": "C-sing-good", "text": "Все звёзды зажглись от твоего голоса!" }
+ },
  "pulseLines": {
   "steady": { "id": "C-pulseLines-steady", "text": "Ровно, как настоящее сердце корабля!" },
   "again": { "id": "C-pulseLines-again", "text": "Давай ещё разок. Слушай сердце и не торопись." }
