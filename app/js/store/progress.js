@@ -1,5 +1,6 @@
 // Прогресс Аккордия. Чистые функции; только load/save трогают хранилище.
 import { starsForAccuracy } from '../core/judge.js';
+import { cleanSkills, recordSkill } from '../core/skills.js';
 const KEY = 'akkordiy:progress';
 const clampStars = (n) => Math.min(3, Math.max(1, Math.round(Number(n) || 1)));
 
@@ -15,6 +16,7 @@ export function emptyState() {
     current: null,
     songs: {},
     trainings: {},
+    skills: {}, // что выходит, а что нет: core/skills.js
     stringsCheckedDay: null,
     dayPick: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
@@ -68,6 +70,9 @@ export function recordTraining(s, id, { stars, accuracy, tempo, dateISO }) {
   // рекорд — только когда есть с чем сравнить: первая игра тренировки рекордом не считается
   return { state, newRecord: (prev?.plays ?? 0) > 0 && (acc > prevBest || tempoUp) };
 }
+
+/** Попытка сыграть знакомое (нота, ритм, кусочек, аккорд): id — из skillId. */
+export const practice = (s, id, ok, dateISO) => ({ ...s, skills: recordSkill(s.skills ?? {}, id, ok, dateISO) });
 
 /** День в копилку (уникально, не убывает). */
 export function addDay(s, dateISO) {
@@ -244,6 +249,7 @@ function normalize(o) {
     current: c,
     songs: cleanSongs(o.songs),
     trainings: cleanTrainings(o.trainings),
+    skills: cleanSkills(o.skills),
     dayPick: isObj(o.dayPick) && typeof o.dayPick.date === 'string' && DAY.test(o.dayPick.date) && Array.isArray(o.dayPick.ids)
       ? { date: o.dayPick.date, ids: o.dayPick.ids.filter((x) => typeof x === 'string').slice(0, 3) } : null,
     stringsCheckedDay: typeof o.stringsCheckedDay === 'string' && DAY.test(o.stringsCheckedDay) ? o.stringsCheckedDay : null,

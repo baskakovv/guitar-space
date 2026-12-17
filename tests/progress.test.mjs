@@ -284,3 +284,14 @@ test('knownNotes: открытые струны плюс ноты пройден
   assert.equal(k.size, 7);
   assert.ok(k.has('2-1') && !k.has('2-3'));
 });
+
+test('навыки в прогрессе: старый файл цел, мусор отброшен, запись переживает сохранение', async () => {
+  const P = await import('../app/js/store/progress.js');
+  const old = P.parse(JSON.stringify({ schemaVersion: 1, done: { K1: { stars: 3 } } }));
+  assert.equal(old.done.K1.stars, 3); assert.deepEqual(old.skills, {});
+  const bad = P.parse(JSON.stringify({ schemaVersion: 1, skills: { x: 1, 'n:1-0': { ok: 'x', hint: 99, last: 5 }, 'n:2-1': null } }));
+  assert.deepEqual(bad.skills, { 'n:1-0': { ok: 0, miss: 0, run: 0, hint: 3, last: '' } });
+  assert.deepEqual(P.parse('{"schemaVersion":1,"skills":[1,2]}').skills, {});
+  const s = P.practice(P.emptyState(), 'n:2-1', true, '2026-12-17');
+  assert.deepEqual(P.parse(P.serialize(s)).skills, { 'n:2-1': { ok: 1, miss: 0, run: 1, hint: 0, last: '2026-12-17' } });
+});
