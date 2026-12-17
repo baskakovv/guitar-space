@@ -94,7 +94,10 @@ export function createMic(ctx, deps = {}) {
   let node = null; // AudioWorkletNode «aec»
   let lastSaveAt = -Infinity;
 
+  let lastFrame = null;
   const mic = {
+    /** Копия последнего кадра без эха приложения — {buf, rate} (аккорды: core/chroma.js) или null. */
+    frame: () => (lastFrame && !mic.muted ? { buf: lastFrame.slice(), rate: ctx.sampleRate } : null),
     state: 'off',
     muted: false,
     stream: null,
@@ -318,6 +321,7 @@ export function createMic(ctx, deps = {}) {
       ana.raw.getFloatTimeDomainData(ana.buf);
       buf = ana.buf;
     }
+    lastFrame = buf;
     const r = calcRms(buf);
     bus.emit('level', { rms: r });
     // детектор обновляем всегда, чтобы база не «залипала» во время приглушения. С AEC атаку ищем по свежей части

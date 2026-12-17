@@ -16,7 +16,7 @@ test('плохой урок: все ошибки названы', () => {
 });
 test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
 test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
-test('константы схемы', () => { assert.equal(STEP_TYPES.length, 18); assert.equal(BLOCKS[5], 'final'); });
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 19); assert.equal(BLOCKS[5], 'final'); });
 test('ссылки на песни и спрайты проверяются по ctx', () => {
   const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
   assert.match(e, /спрайт «crew\/boy_wave» не найден/);
@@ -114,4 +114,10 @@ test('validateLesson: пение', () => {
   const good = { type: 'sing', block: 'song', prompt: { id: 'R1-04', text: 'Поём' }, notes: ['1-0', '2-1'], rated: false };
   const errs = (o) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ ...good, ...o }, { type: 'finish', block: 'final' }] }).filter((e) => e.includes('sing'));
   assert.deepEqual(errs({}), []); assert.match(errs({ notes: [] })[0], /notes/); assert.match(errs({ rated: undefined })[0], /rated/); assert.ok(estimateSeconds({ steps: [good] }) > 5);
+});
+test('validateLesson: аккорд', () => {
+  const good = { type: 'chord', block: 'new', prompt: { id: 'R1-05', text: 'Аккорд' }, chords: ['Em', 'C'], parts: ['shape', 'strings', 'strum', 'change'], changes: 8 };
+  const errs = (o) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ ...good, ...o }, { type: 'finish', block: 'final' }] }).filter((e) => e.includes('chord'));
+  assert.deepEqual(errs({}), []); assert.match(errs({ chords: ['H9'] })[0], /H9/); assert.match(errs({ parts: ['x'] })[0], /parts/); assert.match(errs({ chords: ['Em'] })[0], /change/); assert.match(errs({ changes: 1 })[0], /changes/);
+  assert.ok(estimateSeconds({ steps: [good] }) > 30);
 });

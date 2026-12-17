@@ -515,3 +515,9 @@ test('вход: по кабелю подавитель эха выключен, 
   assert.ok(s.node.port.sent.some((m) => m.type === 'enable' && m.on === false));
   assert.equal(s.mic.aec.active, false);
 });
+
+test('frame: копия последнего кадра; до старта и пока микрофон глух — null', async () => {
+  const s = setup(); assert.equal(s.mic.frame(), null); await s.mic.start(); s.step(sine(330));
+  const f = s.mic.frame(); assert.equal(f.rate, SR); assert.equal(f.buf.length, N); assert.ok(Math.max(...f.buf) > 0.4); f.buf.fill(0); assert.ok(Math.max(...s.mic.frame().buf) > 0.4);
+  s.mic.mute(); assert.equal(s.mic.frame(), null);
+});

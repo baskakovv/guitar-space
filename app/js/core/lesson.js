@@ -2,11 +2,12 @@
 import { timeline } from './song.js';
 import { parseSF } from './notes.js';
 import { parseRhythm } from './rhythm.js';
+import { EASY_CHORDS, CHORD_PARTS } from './chords.js';
 import { quizAsks, quizItemError } from './quiz-logic.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord'];
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
@@ -213,6 +214,16 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!sfList(s.notes) || s.notes.length > 8) err('notes: от 1 до 8 нот, например 1-0');
         if (typeof s.rated !== 'boolean') err('rated должен быть true|false');
         break;
+      case 'chord':
+        line(s.prompt, 'prompt');
+        if (!Array.isArray(s.chords) || !s.chords.length) err('chords: список аккордов');
+        else for (const c of s.chords) if (!(c in EASY_CHORDS)) err(`chords: нет лёгкого аккорда «${c}» (${Object.keys(EASY_CHORDS).join(' ')})`);
+        if (!Array.isArray(s.parts) || !s.parts.length || !s.parts.every(p => CHORD_PARTS.includes(p))) err(`parts: ${CHORD_PARTS.join(' ')}`);
+        else if (s.parts.includes('change')) {
+          if (new Set(s.chords).size < 2) err('для change нужно хотя бы два разных аккорда');
+          if (!(isInt(s.changes) && s.changes >= 2 && s.changes <= 24)) err('changes: целое 2..24');
+        }
+        break;
       case 'quiz': {
         line(s, 'quiz');
         if (s.hand !== undefined && !['right', 'left'].includes(s.hand)) err('hand должен быть right|left');
@@ -319,6 +330,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
         break;
       }
       case 'melt': t += s.rounds * 6; break;
+      case 'chord': t += s.chords.length * ((s.parts.includes('shape') ? 10 : 0) + (s.parts.includes('strings') ? 12 : 0) + (s.parts.includes('strum') ? 8 : 0)) + (s.parts.includes('change') ? s.changes * 3.5 : 0); break;
       case 'sing': t += s.notes.length * 5; break;
       case 'meteors': t += s.rounds * s.fallSec * 0.6; break;
       case 'checklist': t += s.items.length * 5; break;

@@ -1,0 +1,72 @@
+// Лёгкие аккорды на трёх тонких струнах: состав, проверка удара и порядок тренировки. Чистые функции; шаг — steps/chord.js.
+import { sfToMidi } from './notes.js';
+import { kidPlayed } from './match.js';
+import { noteLevel } from './chroma.js';
+
+/** sf — от третьей струны к первой; fingers — каким пальцем левой руки прижать. */
+export const EASY_CHORDS = {
+  Em: { sf: ['3-0', '2-0', '1-0'], fingers: {}, name: 'ми минор' },
+  C: { sf: ['3-0', '2-1', '1-0'], fingers: { '2-1': 1 }, name: 'до мажор' },
+  G7: { sf: ['3-0', '2-0', '1-1'], fingers: { '1-1': 1 }, name: 'соль септ' },
+  Am: { sf: ['3-2', '2-1', '1-0'], fingers: { '3-2': 2, '2-1': 1 }, name: 'ля минор' },
+  G: { sf: ['3-0', '2-0', '1-3'], fingers: { '1-3': 3 }, name: 'соль мажор' },
+};
+export const OPEN_SHAPE = ['3-0', '2-0', '1-0'];
+export const CHORD_PARTS = ['shape', 'strings', 'strum', 'change'];
+export const MAX_WRONG = 6;  // столько неверных на одном месте — и идём дальше, без оценки за это место
+const STRUMS = 4;            // ударов подряд на один аккорд
+const SURE = 1.35;           // во столько раз своя нота громче чужой — уверены
+
+const shape = (name) => (name === 'open' ? OPEN_SHAPE : EASY_CHORDS[name].sf);
+export const chordMidis = (name) => shape(name).map(sfToMidi);
+
+/**
+ * Прозвучал ли аккорд chord, а не other (прошлый аккорд или 'open' — пальцы не прижали). frame — кадр микрофона {buf, rate}
+ * через ~200 мс после удара; нет кадра — судим по ноте freq. → 'yes' | 'no' | 'unsure'.
+ */
+export function judgeStrum({ frame = null, freq = null, chord, other }) {
+  const mine = chordMidis(chord), his = chordMidis(other), shared = mine.filter((m, i) => his[i] === m);
+  if (shared.length === mine.length) return 'yes';
+  if (frame) {
+    let yes = 0, no = 0;
+    mine.forEach((m, i) => {
+      if (his[i] === m) return;
+      const a = noteLevel(frame, m, shared), b = noteLevel(frame, his[i], shared);
+      if (a > b * SURE) yes++; else if (b > a * SURE) no++;
+    });
+    return yes > no ? 'yes' : no > yes ? 'no' : 'unsure';
+  }
+  if (!(freq > 0)) return 'unsure';
+  const only = (a, b) => a.filter((m, i) => b[i] !== m);
+  return kidPlayed(freq, only(mine, his)) ? 'yes' : kidPlayed(freq, only(his, mine)) ? 'no' : 'unsure';
+}
+
+/**
+ * createChordDrill({chords, parts, changes}) → {phase(), next(), feed(freq), strum(verdict), skip(), result()}.
+ * phase() → {part, chord, sf?, idx, count, other?} | null. Сначала каждый аккорд: форма, струны, удар; потом смена по кругу.
+ */
+export function createChordDrill({ chords, parts = CHORD_PARTS, changes = 8 }) {
+  const plan = [];
+  for (const chord of chords) {
+    if (parts.includes('shape')) plan.push({ part: 'shape', chord, idx: 0, count: 1 });
+    if (parts.includes('strings')) EASY_CHORDS[chord].sf.forEach((sf, idx) => plan.push({ part: 'strings', chord, sf, idx, count: 3 }));
+    if (parts.includes('strum')) for (let idx = 0; idx < STRUMS; idx++) plan.push({ part: 'strum', chord, other: 'open', idx, count: STRUMS });
+  }
+  if (parts.includes('change')) for (let idx = 0; idx < changes; idx++) plan.push({ part: 'change', chord: chords[idx % chords.length], other: chords[(idx + chords.length - 1) % chords.length], idx, count: changes });
+  let at = 0, wrong = 0, graded = 0, clean = 0;
+  const go = (ok) => { if (plan[at].part !== 'shape') { graded++; if (ok) clean++; } at++; wrong = 0; };
+  const answer = (ok) => {
+    if (ok) { go(wrong === 0); return { ok: true, moved: true, wrong: 0 }; }
+    wrong++; const w = wrong; if (wrong >= MAX_WRONG) { go(false); return { ok: false, moved: true, wrong: w }; }
+    return { ok: false, moved: false, wrong: w };
+  };
+  return {
+    phase: () => plan[at] ?? null,
+    next() { if (plan[at]?.part === 'shape') go(true); },
+    feed: (freq) => answer(kidPlayed(freq, [sfToMidi(plan[at].sf)])),
+    strum: (verdict) => answer(verdict !== 'no'),
+    /** Закрыть всю текущую часть без оценки (микрофона нет). */
+    skip() { const p = plan[at]; while (plan[at] && plan[at].part === p.part && (p.part === 'change' || plan[at].chord === p.chord)) at++; wrong = 0; },
+    result: () => (graded ? clean / graded : null),
+  };
+}
