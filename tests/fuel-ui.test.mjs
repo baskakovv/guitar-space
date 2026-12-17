@@ -25,7 +25,7 @@ function makeApp({ micState = 'ok' } = {}) {
 function runWith(app, { sec = 100, score = 1, left = null } = {}) {
   let t = 0; const games = [], went = [];
   const el = document.createElement('section');
-  const play = async (id, o) => { games.push(o.inline.steps[0]); t += sec * 1000; return { left: games.length === left, scores: [score] }; };
+  const play = async (id, o) => { games.push(o.inline.steps[0]); t += sec * 1000; return games.length === left ? { left: true } : { left: true, finished: true, scores: [score] }; }; // как настоящий плеер
   const p = fuelRun(el, { then: 'Z5' }, app, { play, clock: () => t, go: (...a) => went.push(a), pause: 0 });
   return { el, games, went, p, start: async () => { await until(() => byLabel(el, 'Заправить')); byLabel(el, 'Заправить').click(); await p; } };
 }
@@ -62,3 +62,17 @@ test('без микрофона засчитывается время игры',
   assert.equal(r.games.length, 2);
 });
 test('регистрация экрана', () => { registerFuel(); assert.ok(textOf(document.createElement('div')) === ''); });
+test('настоящий плеер: доигранная игра и «Назад» отличаются признаком finished — на него и смотрит заправка', async () => {
+  const { playLesson } = await import('../app/js/ui/lesson-player.js');
+  const steps = [{ type: 'pulse', prompt: { id: 'x', text: 'x' } }];
+  const run = (body) => { const app = makeApp(), el = document.createElement('section'); return { el, p: playLesson('FUEL', { el, inline: { id: 'FUEL', steps }, loadStep: async () => ({ run: body }), backLabel: '◀ Домой' }, app) }; };
+  const done = await run(async () => ({ score: 0.9 })).p; assert.equal(done.finished, true); assert.deepEqual(done.scores, [0.9]);
+  const t = run(() => new Promise(() => {})); await until(() => byLabel(t.el, 'Домой')); await tick(20); byLabel(t.el, 'Домой').click(); const gone = await t.p; assert.ok(!gone.finished);
+});
+test('игра внутри другого экрана выглядит как урок, после неё экран и фон — прежние; ушли на другой экран — его не трогаем', async () => {
+  const { playLesson } = await import('../app/js/ui/lesson-player.js');
+  const play = (body, signal) => { const el = document.createElement('section'); el.style.backgroundImage = 'url(ship)'; document.body.dataset.screen = 'fuel'; return { el, p: playLesson('FUEL', { el, inline: { id: 'FUEL', steps: [{ type: 'pulse', prompt: { id: 'x', text: 'x' } }] }, bgFrom: 'Z1', signal, loadStep: async () => ({ run: body }) }, makeApp()) }; };
+  let during = null; const a = play(async () => { during = [document.body.dataset.screen, a.el.classList.has('screen-lesson'), a.el.style.backgroundImage]; return { score: 1 }; }); await a.p;
+  assert.equal(during[0], 'lesson'); assert.equal(during[1], true); assert.notEqual(during[2], 'url(ship)'); assert.deepEqual([document.body.dataset.screen, a.el.classList.has('screen-lesson'), a.el.style.backgroundImage], ['fuel', false, 'url(ship)']);
+  const ac = new AbortController(), b = play(() => new Promise(() => {}), ac.signal); await tick(20); document.body.dataset.screen = 'home'; ac.abort(); await b.p; assert.equal(document.body.dataset.screen, 'home');
+});

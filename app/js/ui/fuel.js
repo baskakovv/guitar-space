@@ -52,7 +52,7 @@ export async function fuelRun(el, { then }, app, { play = playLesson, clock = ()
     const t0 = clock();
     const res = await play('FUEL', { el, inline: { id: 'FUEL', steps: [step] }, bgFrom: step.type === 'melt' ? 'Z1' : then, signal, backLabel: '◀ Домой' }, app);
     if (gone()) return;
-    if (res.left) return go('home', {});
+    if (!res.finished) return go('home', {}); // у одноразового урока left всегда true, доигран он или нет, говорит finished
     const sec = creditSec({ score: res.scores?.[0] ?? null, elapsedSec: (clock() - t0) / 1000, micOk: app.mic.state === 'ok' });
     room();
     if (sec > 0) { app.progress.update((s) => addFuel(s, sec)); gauge.set(have(), need); app.audio.synth.chime('success'); }

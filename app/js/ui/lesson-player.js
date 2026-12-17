@@ -77,19 +77,30 @@ function makeCtl() {
 
 const LEFT = { stars: null, left: true, planetId: null, level: null };
 
+/** Вид урока (размер Аккордия, отступы, фон) на время игры внутри другого экрана: заправка, Репетиционная. → вернуть как было. */
+function borrowLook(el) {
+  const body = document.body?.dataset, screen = body?.screen, bg = el.style?.backgroundImage;
+  if (!body || !screen || screen === 'lesson') return () => {};
+  body.screen = 'lesson'; el.classList?.add('screen-lesson');
+  return () => { body.screen = screen; el.classList?.remove('screen-lesson'); if (el.style) el.style.backgroundImage = bg ?? ''; };
+}
+
 /**
  * playLesson(lessonId, {fromStep, el, file?, signal?, dev?}, app) → Promise<{stars, left, planetId, level}>.
  * `el` — контейнер экрана. `left:true` — ушли раньше конца (completeLesson не вызывался) либо во время награды.
+ * `inline` — одноразовый «урок» из шагов: доигран — в ответе finished:true и scores. `guest:true` — играет папа: умения ребёнка не меняются.
  * `loadStep(type)` — подмена загрузчика шагов (для тестов).
  * `dev:true` — тестовая фикстура: после выхода из прогресса убираются done/current/xp/days этого урока.
  */
 export async function playLesson(lessonId, opts, app) {
   const hooks = {};
   const snap = opts.dev ? app.progress.get() : null;
+  const giveBack = opts.inline ? borrowLook(opts.el) : () => {};
   try {
     return await run(lessonId, opts, app, hooks);
   } finally {
     hooks.stop?.(); // слушатели верха снимаем при любом выходе, и при ошибке тоже
+    if (!opts.signal?.aborted) giveBack(); // ушли на другой экран — у него уже свой вид
     if (document.body?.dataset) delete document.body.dataset.layout;
     document.body?.style?.removeProperty('--lp-nav-w'); document.body?.style?.removeProperty('--lp-nav-bottom');
     if (snap) {
@@ -245,7 +256,7 @@ async function run(lessonId, opts, app, hooks) {
       /** Шаг сообщает, как встать на паузу на время объяснения и как продолжить: {pause(), resume()}. Микрофон и засчитывание общие. */
       onExplain(hooks) { app.explainHooks = hooks; c.onCancel(() => { if (app.explainHooks === hooks) app.explainHooks = null; }); },
       pose(p) { if (alive()) akk.pose(p); },
-      /** Знак «что делать» (action-cue.js): clap | tap | sing | guitar | null; шаг зовёт сам, если способ меняется по ходу. */
+      /** Знак «что делать» (action-cue.js): listen | clap | tap | sing | guitar | null; шаг зовёт сам, если способ меняется по ходу. */
       cue(kind, o) { if (alive()) cue?.show(kind, o); },
       /** Плавно меняет фон экрана на другую картинку (оттаявшая планета). Резолвится true, если картинка загрузилась. */
       /** keep — фон остаётся до конца этого урока (следующие шаги не возвращают зимний). Резолвится, когда смена закончилась. */
@@ -341,7 +352,7 @@ async function run(lessonId, opts, app, hooks) {
       else if (out.kind === 'error') { console.error(`Шаг ${i + 1} (${step.type}) упал`, out.e); crashed = true; }
       else {
         scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
-        if (scores[i] !== null) for (const id of stepSkills(step)) practiced(app, id, scores[i] >= 0.7);
+        if (scores[i] !== null && !opts.guest) for (const id of stepSkills(step)) practiced(app, id, scores[i] >= 0.7);
       }
     } catch (e) {
       console.error('Плеер: шаг не запустился', e);
