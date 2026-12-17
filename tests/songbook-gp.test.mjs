@@ -45,3 +45,16 @@ test('scoreToModel: ноты — высота, начало и длительн�
 test('readGuitarPro: мусор вместо файла — понятная ошибка', () => {
   assert.throws(() => readGuitarPro(new Uint8Array([1, 2, 3]), at), /Не получилось прочитать/);
 });
+test('приёмы из файла: молоточек, сдёргивание и подтяжка доходят до песни', async () => {
+  const { buildSong } = await import('../app/js/songbook/arrange.js');
+  const m = scoreToModel(fromTex('\\track "Melody"\n\\ts 4 4 1.2{h}.4 3.2{h}.4 1.2.4 3.1{b (0 4)}.4 | 3.1{b (0 2)}.4 0.1.4 1.2.2'));
+  assert.deepEqual(m.tracks[0].notes.map((n) => [n.tech ?? null, n.semis ?? null]), [[null, null], ['h', null], ['p', null], ['b', 2], ['b', 1], [null, null], [null, null]]);
+  const { song } = await buildSong(m, { fileName: 'x', fileHash: 'h', shift: 0 }), { loadSong } = await import('../app/js/core/song.js'); loadSong(song);
+  assert.deepEqual(song.bars.yellow[0].map((n) => [n.sf, n.tech ?? null]), [['2-1', null], ['2-3', 'h'], ['2-1', 'p'], ['1-3', 'b']]);
+  assert.ok(song.bars.green.flat().every((n) => !n.tech), 'на зелёном только открытые струны');
+});
+test('приём, который после переноса тональности сыграть нельзя, убирается, а песня остаётся', async () => {
+  const { buildSong } = await import('../app/js/songbook/arrange.js'), { loadSong } = await import('../app/js/core/song.js');
+  const m = scoreToModel(fromTex('\\track "Melody"\n\\ts 4 4 3.2{h}.4 5.2.4 3.2.4 0.1.4')); // ре → ми: у нас это вторая и первая струны
+  const { song } = await buildSong(m, { fileName: 'x', fileHash: 'h', shift: 0 }); loadSong(song); assert.ok(song.bars.yellow.flat().every((n) => !n.tech));
+});

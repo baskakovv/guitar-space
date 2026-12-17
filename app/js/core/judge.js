@@ -47,8 +47,9 @@ export function judgeSong(events, onsets, opts) {
   const match = align(events, onsets, { target, windowMs, isHit });
   const errors = events.map((ev, k) => (match[k] < 0 ? null : onsets[match[k]].tMs - target(ev))); // минус — рано, плюс — поздно
   // атака без высоты (freq null) — не попадание
-  const results = events.map((ev, k) => (match[k] < 0 ? 'miss' : isHit(onsets[match[k]], ev) ? 'hit' : 'wrong'));
-  const n = results.length;
+  // нота с приёмом (молоточек, сдёргивание, подтяжка): услышали — верно, нет — вне оценки (null)
+  const results = events.map((ev, k) => { const r = match[k] < 0 ? 'miss' : isHit(onsets[match[k]], ev) ? 'hit' : 'wrong'; return ev.tech && r !== 'hit' ? null : r; });
+  const n = results.filter(r => r !== null).length;
   const hits = results.filter(r => r === 'hit').length;
   const wrong = results.filter(r => r === 'wrong').length;
   if (!strict) {

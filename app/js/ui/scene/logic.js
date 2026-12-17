@@ -35,7 +35,7 @@ export const MISS_SLACK_MS = 250;
 export function missedNow({ events, marked, beatNow, msPerBeat, windowMs, latencyMs, fromBeat = 0 }) {
   const out = [];
   events.forEach((e, i) => {
-    if (e.beat < fromBeat || marked.has(i)) return;
+    if (e.beat < fromBeat || marked.has(i) || e.tech) return;
     if ((beatNow - e.beat) * msPerBeat > windowMs + latencyMs + MISS_SLACK_MS) out.push(i);
   });
   return out;

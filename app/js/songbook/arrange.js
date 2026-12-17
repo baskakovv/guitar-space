@@ -151,7 +151,7 @@ export async function buildSong(model, opts) {
   for (const x of line) {
     const last = mel[mel.length - 1];
     if (x.tieDest && last && last.midi === x.midi && Math.abs(last.E - x.S) <= 1) { last.E = Math.max(last.E, x.E); report.tied++; continue; }
-    mel.push({ S: x.S, E: Math.max(x.E, x.S + 1), midi: x.midi, syl: x.lyric || null });
+    mel.push({ S: x.S, E: Math.max(x.E, x.S + 1), midi: x.midi, syl: x.lyric || null, tech: x.tech ?? null, semis: x.semis ?? null });
   }
   for (let i = 0; i < mel.length; i++) { const nx = mel[i + 1]; if (nx && mel[i].E > nx.S) mel[i].E = nx.S; if (mel[i].E > total) mel[i].E = total; }
   const melody = mel.filter((x) => x.E > x.S && x.S < total);
@@ -164,6 +164,13 @@ export async function buildSong(model, opts) {
     if (!fingerOf(m)) { report.folded++; while (m > 69) m -= 12; while (m < 40) m += 12; if (!fingerOf(m)) m = m > 69 ? m - 12 : m; }
     x.m = m; x.sf = fingerOf(m);
   }
+  // приём оставляем, только если на нашем грифе он выходит: та же струна, верное направление; подтянуть открытую струну нельзя
+  melody.forEach((x, i) => {
+    if (!x.tech) return;
+    const [s, f] = x.sf.split('-').map(Number), prev = melody[i - 1], [ps, pf] = prev ? prev.sf.split('-').map(Number) : [0, 0];
+    const ok = x.tech === 'b' ? f > 0 : prev && prev.E >= x.S && s === ps && (x.tech === 'h' ? f > pf : f < pf);
+    if (!ok) x.tech = null;
+  });
   const distinct = [...new Set(melody.map((x) => x.m))].sort((a, b) => a - b);
   const greenSf = (m) => ['3-0', '2-0', '1-0'][Math.floor((distinct.indexOf(m) * 3) / distinct.length)];
 
@@ -171,7 +178,7 @@ export async function buildSong(model, opts) {
   const bounds = [];
   if (P > 0) bounds.push([0, P]);
   for (let a = P; a < total; a += B) bounds.push([a, a + B]);
-  const mkBars = (sfOf) => bounds.map(([a, b]) => {
+  const mkBars = (sfOf, techs) => bounds.map(([a, b]) => {
     const bar = [];
     let cur = a;
     for (const x of melody) {
@@ -180,6 +187,7 @@ export async function buildSong(model, opts) {
       const e = Math.min(x.E, b);
       const note = { sf: sfOf(x), d: (e - x.S) / G }; // без округления: сумма долей такта должна сойтись точно
       if (x.syl) note.syl = x.syl;
+      if (techs && x.tech) { note.tech = x.tech; if (x.tech === 'b') note.semis = x.semis ?? 2; }
       bar.push(note);
       cur = e;
     }
@@ -187,7 +195,7 @@ export async function buildSong(model, opts) {
     return bar;
   });
   report.cut = melody.filter((x) => bounds.some(([, b]) => x.S < b && x.E > b)).length;
-  const yellow = mkBars((x) => x.sf);
+  const yellow = mkBars((x) => x.sf, true);
   const green = mkBars((x) => greenSf(x.m));
 
   // ---- темп: считаем в четвертях, пишем в долях движка ----

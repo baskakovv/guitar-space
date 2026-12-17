@@ -63,7 +63,7 @@ export async function run(stage, step, app, ui) {
   let fullSong = isFullSong(song, level, step.bars);
   const full = timeline(song, level, { bars: step.bars });
   let fingerSpec = step.finger ?? defaultFinger(full.events);
-  const used = [...new Set(songFingers(full.events, fingerSpec))];
+  const used = [...new Set(songFingers(full.events, fingerSpec))].filter(Boolean);
   const canJudge = () => micOk(app) && !listenOnly;
   let together = !listenOnly && defaultTogether({ record: app.progress.get().songs?.[song.id]?.[level], double: step.double });
 
@@ -243,7 +243,7 @@ export async function run(stage, step, app, ui) {
   let cur = null; // cur — текущий прогон {kind, ...}
   let learnedLatency = null; // задержка, уверенно замеренная по прогону этого шага (пока настоящая неизвестна), только для живых меток
   function loadScene(tl, count, bars, countLabels = null) {
-    scene.load({ events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, totalBeats: tl.totalBeats, firstBarNo: firstBarNo(song, bars), fingers: songFingers(tl.events, fingerSpec), count, countLabels });
+    scene.load({ events: tl.events, rests: tl.rests, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, totalBeats: tl.totalBeats, firstBarNo: firstBarNo(song, bars), fingers: songFingers(tl.events, fingerSpec), count, countLabels });
   }
   /** Услышанная нота для «Не та: слышу…»: микрофон не дал высоты — null. */
   const heardMidi = (freq) => (freq > 0 ? Math.round(freqToMidi(freq)) : null);
@@ -284,6 +284,7 @@ export async function run(stage, step, app, ui) {
     if (!m) return;
     cur.used.add(m.idx); cur.marked.add(m.idx); // used — для сопоставления, marked — для пропусков: опоздавшую ноту «пропуск» не съедает
     const ok = pitchOk(o.freq, cur.events[m.idx]);
+    if (!ok && cur.events[m.idx].tech) return; // приём не расслышали — это не ошибка
     scene.mark(m.idx, ok ? 'hit' : 'wrong', { heard: ok ? null : heardMidi(o.freq) });
     if (ok) scene.tag(m.idx, classifyTiming(m.errMs, cur.windowMs));
   });

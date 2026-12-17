@@ -18,6 +18,14 @@ export function fixMojibake(s) {
   } catch { return str; }
 }
 
+/** Приём ноты alphaTab: молоточек и сдёргивание — у второй ноты пары, подтяжка — с высотой (в четвертях тона, 4 = тон). */
+function techOf(n) {
+  const from = n.hammerPullOrigin;
+  if (from) return n.realValue > from.realValue ? { tech: 'h' } : n.realValue < from.realValue ? { tech: 'p' } : {};
+  const top = n.hasBend ? Math.max(0, ...(n.bendPoints ?? []).map((p) => p.value)) : 0;
+  return top > 0 ? { tech: 'b', semis: top >= 3 ? 2 : 1 } : {};
+}
+
 const round = (x) => Math.round(x * 1e6) / 1e6;
 
 /** Score alphaTab → ParsedScore. */
@@ -44,7 +52,7 @@ export function scoreToModel(score) {
             notes.push({
               bar: bi, atQ: round(beat.playbackStart / TICKS), durQ: round(beat.playbackDuration / TICKS),
               midi: n.realValue, voice: vi, tieDest: Boolean(n.isTieDestination), grace: beat.graceType !== 0,
-              lyric: lyric ? fixMojibake(lyric) : null,
+              lyric: lyric ? fixMojibake(lyric) : null, ...techOf(n),
             });
           }
         }

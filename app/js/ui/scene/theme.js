@@ -14,6 +14,6 @@ export const SPACE = {
   fret: ['#8f94a3', '#f4f6ff', '#777c8c'], fretShadow: 'rgba(0, 0, 0, .35)', dot: 'rgba(240, 232, 214, .5)',
   nut: ['#cfc4ab', '#fffaf0', '#b8ad93'], stringDark: '#20160c',
   openFill: 'rgba(8, 10, 34, .75)', pill: 'rgba(8, 10, 34, .86)', plate: 'rgba(10, 14, 48, .92)', plateNo: '#ff6b74',
-  chordBox: 'rgba(200, 220, 255, .2)', up: '#ffd98a', hop: 'rgba(255, 255, 255, .75)',
+  chordBox: 'rgba(200, 220, 255, .2)', up: '#ffd98a', hop: 'rgba(255, 255, 255, .75)', tech: '#ffe27a',
   tags: { early: ['рано', '#ffc266'], ok: ['вовремя', '#7ef0d9'], late: ['поздно', '#ff9bd2'] }, tagEdge: 'rgba(8, 12, 44, .85)',
 };

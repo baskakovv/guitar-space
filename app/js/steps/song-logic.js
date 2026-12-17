@@ -33,7 +33,9 @@ export const pitchOk = (freq, ev) => freq != null && kidPlayed(freq, ev.midis, 6
 // ---------- ждущий режим ----------
 /** Ждёт нужную струну на каждой ноте; тайминга и оценки нет. */
 export function createWaitLogic(events) {
-  let i = 0, hits = 0, wrong = 0;
+  let i = 0, hits = 0, wrong = 0, ringing = [];
+  // молоточек и сдёргивание щипка не дают: после верной ноты проходим их сами, а их звук за ошибку не считаем
+  const step = () => { const idx = i++; ringing = []; while (events[i]?.tech === 'h' || events[i]?.tech === 'p') ringing.push(events[i++]); return idx; };
   return {
     index: () => i,
     expected: () => events[i] ?? null,
@@ -41,7 +43,8 @@ export function createWaitLogic(events) {
     feed(freq) {
       const ev = events[i];
       if (!ev || !(freq > 0)) return { kind: 'ignored', idx: i };
-      if (pitchOk(freq, ev)) { const idx = i++; hits++; return { kind: 'hit', idx }; }
+      if (pitchOk(freq, ev)) { hits++; return { kind: 'hit', idx: step() }; }
+      if (ringing.some((r) => pitchOk(freq, r))) return { kind: 'ignored', idx: i };
       wrong++;
       return { kind: 'wrong', idx: i };
     },
@@ -49,7 +52,7 @@ export function createWaitLogic(events) {
     confirm() {
       if (i >= events.length) return { kind: 'ignored', idx: i };
       hits++;
-      return { kind: 'hit', idx: i++ };
+      return { kind: 'hit', idx: step() };
     },
     isHit: (k) => k < i,
     isDone: () => i >= events.length,
@@ -97,7 +100,12 @@ const stringOf = (e) => parseSF(e.sf[0]).string;
 /** Карта пальцев по струнам. Только открытые «в/н» (1-я и 3-я) → {3:'p', 1:'im'}; иначе по струне, как в R3. */
 export const defaultFinger = defaultFingerMap; // одна карта пальцев для песни и для дорожки (geometry.js)
 /** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */
-export function songFingers(events, spec) { return fingerFor(spec, events.map(stringOf), 1); }
+export function songFingers(events, spec) {
+  const plucked = (e) => e.tech !== 'h' && e.tech !== 'p'; // у молоточка и сдёргивания щипка нет
+  const f = fingerFor(spec, events.filter(plucked).map(stringOf), 1);
+  let k = 0;
+  return events.map((e) => (plucked(e) ? f[k++] : null));
+}
 // ---------- расписание звуков ----------
 const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1, extra: 0.1 };
 /**
@@ -298,9 +306,10 @@ export function trustLatency(est) { return Boolean(est?.ok) && est.n >= 8 && est
 export function loopTimeline(tl, loops) {
   if (!(loops > 1)) return tl;
   const body = tl.totalBeats - tl.countInBeats;
-  const events = [...tl.events];
+  const events = [...tl.events], rests = [...(tl.rests ?? [])];
   for (let k = 1; k < loops; k++) for (const e of tl.events) if (e.beat >= tl.countInBeats) events.push({ ...e, beat: e.beat + k * body });
-  return { ...tl, events, totalBeats: tl.countInBeats + body * loops };
+  for (let k = 1; k < loops; k++) for (const r of tl.rests ?? []) if (r.beat >= tl.countInBeats) rests.push({ ...r, beat: r.beat + k * body });
+  return { ...tl, events, rests, totalBeats: tl.countInBeats + body * loops };
 }
 
 /** Звуки выступления: метроном на каждую долю от счёта до конца (сильная доля — с акцентом), оркестра нет. demo («Смотри») — ещё щипок каждой ноты. */

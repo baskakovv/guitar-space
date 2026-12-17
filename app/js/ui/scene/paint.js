@@ -24,7 +24,7 @@ function domCanvas(w, h) {
   return { canvas, ctx };
 }
 
-function text(ctx, t, x, y, size, col, { weight = 800, align = 'center', edge = null } = {}) {
+export function text(ctx, t, x, y, size, col, { weight = 800, align = 'center', edge = null } = {}) {
   ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
   if (edge) { ctx.lineWidth = size * 0.22; ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.strokeText(t, x, y + size * 0.04); }
   ctx.fillStyle = col; ctx.fillText(t, x, y + size * 0.04);

@@ -7,6 +7,7 @@ import { sceneTargets, targetsAt, heardSpot, heardText, heatOf, barStates } from
 import { sceneLayout } from './layout.js';
 import { noteView } from './note-view.js';
 import { createPainter } from './paint.js';
+import { createNotation, glyphOf, beams } from './notation.js';
 import { createFpsGuard } from './fps-guard.js';
 import { SPACE } from './theme.js';
 
@@ -31,6 +32,7 @@ function browserEnv() {
 export function createSongScene(host, { neck = true, frets = 5, showFingers = true, onHeat, onStreak, onLayout, env: given } = {}) {
   const env = { ...browserEnv(), ...given };
   const painter = createPainter({ theme: SPACE, ...(env.makeCanvas ? { makeCanvas: env.makeCanvas } : {}) });
+  const score = createNotation(SPACE);
   const { canvas, ctx } = env.canvas();
   canvas.className = 'sc-canvas'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Гриф и дорожка нот');
 
@@ -42,7 +44,7 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
   if (fpsEl) el.append(fpsEl);
   host.append(el);
 
-  let tl = { events: [], beatsPerBar: 4, countInBeats: 0, totalBeats: 0, firstBarNo: 1, fingers: [], count: true, countLabels: null };
+  let tl = { events: [], rests: [], pairs: [], beatsPerBar: 4, countInBeats: 0, totalBeats: 0, firstBarNo: 1, fingers: [], count: true, countLabels: null };
   let w = 0, h = 0, L = null, minGap = 0.5, beat = -0.01, waitIdx = null, target = { now: -1, next: -1 };
   let learnOn = false, grow = 0, growFrom = 0, growAt = -Infinity;
   let states = new Map(), since = new Map(), tags = new Map(), flash = null, streak = createStreak({ every: 5 });
@@ -133,6 +135,14 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
     painter.nowLine(ctx, nowX, lane, { tone: lit > 0 ? flash.tone : null, k: lit, glowing: !lite });
 
     const size = Math.min(21, lane.h * 0.085), wordY = lane.y + lane.h * 0.93;
+    const signs = size >= 16, gh = size * 1.35, gy = wordY + size * 0.32; // места мало — первыми уходят значки, слоги остаются
+    const word = (e) => e.syl ?? rhythmSyllable(e.durBeats), glyphX = (e) => xOf(e.beat) - word(e).length * size * 0.28 - size * 0.62;
+    const beamed = new Set(tl.pairs.flat());
+    for (const q of tl.rests) {
+      const x = xOf(q.beat); if (x > w + 40 || x < 40) continue;
+      ctx.save(); ctx.globalAlpha = clamp((x - 62) / 30); score.rest(ctx, glyphOf(q.durBeats), x, yOf(3.5), rowGap * 1.5); ctx.restore();
+      painter.syllable(ctx, x, wordY, 'ш', size, clamp((x - 62) / 30) * 0.75);
+    }
     tl.events.forEach((e, i) => {
       const x = xOf(e.beat), end = xOf(e.beat + e.durBeats);
       if (x > w + 60 || end < -40) return;
@@ -144,9 +154,17 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
       const top = strings.indexOf(Math.min(...strings)); // палец правой руки у аккорда — у верхней ноты
       e.sf.forEach((sf, k) => painter.note(ctx, { x, y: ys[k], r: q, col: colorOf(midiAt(e, k)), text: String(parseSF(sf).fret), view: many ? { ...view, ring: null, badge: null } : view, finger: showFingers && k === top ? tl.fingers?.[i] ?? null : null, current: i === target.now && !many && !state }));
       ctx.restore();
-      if (!many && !state) painter.syllable(ctx, x, wordY, e.syl ?? rhythmSyllable(e.durBeats), size, clamp((x - 62) / 30));
+      if (!many && !state) {
+        const seen = clamp((x - 62) / 30); painter.syllable(ctx, x, wordY, word(e), size, seen);
+        if (signs && seen > 0) { ctx.save(); ctx.globalAlpha = seen; score.glyph(ctx, glyphOf(e.durBeats), glyphX(e), gy, gh, { beamed: beamed.has(i) }); ctx.restore(); }
+      }
+      if (e.tech && x > 62) {
+        const prev = tl.events[i - 1], here = { x, y: ys[0] };
+        if (e.tech === 'b') score.bend(ctx, here, q, e.semis ?? 2, lane.y); else if (prev) score.slur(ctx, { x: Math.max(62, xOf(prev.beat)), y: ys[0] }, here, q, e.tech);
+      }
       const tag = tags.get(i); if (tag) painter.tag(ctx, Math.max(100, x), ys[top] - q - 14, tag.kind, clamp((1 - (t - tag.t) / TAG_MS) / 0.35));
     });
+    if (signs) for (const [a, b] of tl.pairs) { const A = tl.events[a], B = tl.events[b]; if (!states.get(a) && !states.get(b) && A.sf.length === 1 && B.sf.length === 1 && xOf(A.beat) > 80 && xOf(A.beat) < w + 40) score.beam(ctx, glyphX(A), glyphX(B), gy, gh); }
     painter.stringBadges(ctx, yOf, clamp(rowGap * 0.4, 11, 20));
     if (flash?.tone === 'ok' && !lite && !env.calm && tl.events[flash.idx].sf.length === 1) painter.ring(ctx, nowX, yOf(parseSF(tl.events[flash.idx].sf[0]).string), r, clamp((t - flash.t) / FLASH_MS));
     if (learnOn && flash?.tone === 'no') {
@@ -174,13 +192,13 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
     const n = { hit: 0, wrong: 0, miss: 0 }; for (const s of states.values()) n[s]++;
     setData('hits', n.hit); setData('wrongs', n.wrong); setData('misses', n.miss); setData('streak', streak.count);
     runNum.textContent = String(streak.count); run.hidden = streak.count < 2;
-    paintBars(); onHeat?.(heatOf(states, tl.events.length));
+    paintBars(); onHeat?.(heatOf(states, tl.events.filter((e) => !e.tech).length));
   }
 
   // ---------- вызовы ----------
   function load(next) {
     if (dead) return;
-    tl = { count: true, countLabels: null, fingers: [], firstBarNo: 1, ...next };
+    tl = { count: true, countLabels: null, fingers: [], firstBarNo: 1, rests: [], ...next }; tl.pairs = beams(tl.events);
     const gaps = tl.events.slice(1).map((e, i) => e.beat - tl.events[i].beat).filter((g) => g > 0);
     minGap = Math.max(0.25, Math.min(1, ...gaps));
     states = new Map(); since = new Map(); tags = new Map(); flash = null; waitIdx = null; streak = createStreak({ every: 5 }); beat = -0.01; updatedAt = -Infinity; shownCount = ''; countEl.textContent = '';

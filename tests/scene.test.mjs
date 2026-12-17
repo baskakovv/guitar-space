@@ -154,3 +154,14 @@ test('destroy: элемент убран, кадры остановлены, в�
   const a = make(); a.sc.load(TL); a.sc.update(2); a.sc.mark(0, 'hit'); a.sc.destroy();
   assert.equal(a.host.children.length, 0); assert.equal(a.pending(), 0); a.sc.update(3); a.sc.mark(1, 'hit'); a.sc.learn(true); assert.equal(a.pending(), 0);
 });
+
+test('дорожка: у восьмых общая перекладина, приёмы подписаны, пауза нарисована; без них — ни одной новой надписи', () => {
+  const a = make(); a.sc.load(TL); a.sc.update(2); const plain = a.texts(); assert.equal(plain.some((t) => ['H', 'P', '½', '1 тон'].includes(t)), false);
+  const X = [ev(2, '2-1', 0.5), { ...ev(2.5, '2-3', 0.5), tech: 'h' }, { ...ev(3, '2-1', 1), tech: 'p' }, { ...ev(5, '1-3', 1), tech: 'b', semis: 1 }];
+  const b = make(); b.sc.load({ ...TL, events: X, rests: [{ beat: 4, durBeats: 1 }], fingers: X.map(() => 'i'), totalBeats: 6 }); b.sc.update(2);
+  for (const t of ['H', 'P', '½', 'ш']) assert.ok(b.texts().includes(t), t);
+});
+test('низкая дорожка: значки длительностей пропадают раньше слогов', () => {
+  const strokes = (h) => { const a = make(); a.size.height = h; a.sc.resize(); a.sc.load(TL); a.sc.update(2); return { glyph: a.main.calls.includes('bezierCurveTo') || a.main.calls.filter((x) => x === 'ellipse').length > 0, syl: a.texts().some((t) => t.startsWith('та')) }; };
+  assert.deepEqual(strokes(620), { glyph: true, syl: true }); assert.deepEqual(strokes(190), { glyph: false, syl: true });
+});

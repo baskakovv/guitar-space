@@ -2,9 +2,24 @@
 import { sfToMidi } from './notes.js';
 
 export const LEVELS = ['green', 'yellow', 'red'];
+/** Приёмы левой руки у ноты: h — молоточек, p — сдёргивание, b — подтяжка (semis — на сколько полутонов). */
+export const TECHS = ['h', 'p', 'b'];
+/** Ноты, за которые судим: приёмы микрофон слышит не всегда, поэтому они не ошибка и не в знаменателе. */
+export const scoredEvents = (events) => events.filter((e) => !e.tech);
 const EPS = 1e-9;
 
 const noteMidis = n => (Array.isArray(n.sf) ? n.sf : [n.sf]).map(sfToMidi);
+function checkTech(bar, i, where) {
+  const n = bar[i], prev = bar[i - 1];
+  if (n.tech === undefined) return;
+  if (!TECHS.includes(n.tech) || Array.isArray(n.sf)) throw new Error(`${where}: неизвестный приём «${n.tech}»`);
+  if (n.tech === 'b') { if (n.semis !== 1 && n.semis !== 2) throw new Error(`${where}: подтяжка бывает на 1 или 2 полутона`); return; }
+  if (!prev || prev.rest || Array.isArray(prev.sf)) return; // прошлая нота — в прошлом такте
+  const [s, f] = n.sf.split('-').map(Number), [ps, pf] = prev.sf.split('-').map(Number);
+  if (s !== ps) throw new Error(`${where}: приём ${n.tech} — на той же струне, что и прошлая нота`);
+  if (n.tech === 'h' && f <= pf) throw new Error(`${where}: молоточек идёт на лад выше прошлого`);
+  if (n.tech === 'p' && f >= pf) throw new Error(`${where}: сдёргивание идёт на лад ниже прошлого`);
+}
 const barBeats = bar => bar.reduce((s, n) => s + n.d, 0);
 
 export function loadSong(json) {
@@ -29,6 +44,7 @@ export function loadSong(json) {
         if (n.rest) continue;
         try { noteMidis(n); } catch (e) { throw new Error(`${where}: ${e.message}`); }
       }
+      bar.forEach((_, k) => checkTech(bar, k, where));
       const sum = barBeats(bar);
       const isPickup = song.pickup && i === 0;
       if (!isPickup && Math.abs(sum - need) > EPS) throw new Error(`${where}: сумма долей ${sum}, нужно ${need}`);
@@ -73,19 +89,20 @@ function layout(song, level, opts = {}) {
 
 export function timeline(song, level, opts = {}) {
   const { placed, countInBeats, beatsPerBar, totalBeats } = layout(song, level, opts);
-  const events = [];
+  const events = [], rests = [];
   for (const p of placed) {
     let beat = p.start;
     for (const n of song.bars[level][p.bar]) {
       if (!n.rest) {
         const ev = { beat, durBeats: n.d, midis: noteMidis(n), sf: Array.isArray(n.sf) ? n.sf : [n.sf], bar: p.bar, formIdx: p.formIdx };
         if (n.syl) ev.syl = n.syl; // слог из песенника
+        if (n.tech) { ev.tech = n.tech; if (n.semis) ev.semis = n.semis; }
         events.push(ev);
-      }
+      } else rests.push({ beat, durBeats: n.d });
       beat += n.d;
     }
   }
-  return { events, totalBeats, beatsPerBar, countInBeats };
+  return { events, rests, totalBeats, beatsPerBar, countInBeats };
 }
 
 export function kidRange(song, level) {
