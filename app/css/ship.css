@@ -1,7 +1,8 @@
 /* Корабль: пять комнат экрана home (ui/rooms.js). */
 body[data-screen=home] { --akk-h: 52vh; }
 body[data-screen=home] #akk { bottom: 104px; left: 2vw; }
-body[data-screen=home] .bubble { bottom: calc(100% + 18px); max-width: 38vw; }
+body[data-screen=home] .bubble { bottom: calc(100% + 16px); max-width: 43vw; font-size: 27px; padding: 14px 22px; }
+body[data-room=stage] .bubble { left: calc(100% + 10px); bottom: 4px; max-width: 27vw; font-size: 22px; padding: 12px 18px; } body[data-room=stage] .bubble::after { left: -22px; bottom: 24px; border: 12px solid transparent; border-right-color: #fffdf4; border-left: 0; }
 body[data-room=cabin] { --akk-h: 46vh; } body[data-room=stage] { --akk-h: 30vh; }
 body[data-room=engine] .screen-home { background-image: url(../assets/rooms/engine.webp); }
 body[data-room=practice] .screen-home { background-image: url(../assets/rooms/practice.webp); }
