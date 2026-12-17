@@ -44,7 +44,9 @@ h1 { margin: 0; font-size: 40px; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 /* Аккордий */
 #akk { position: fixed; z-index: 20; left: 1vw; bottom: 0; height: var(--akk-h, 56vh); pointer-events: none; transition: height .3s; }
 #akk .akk-img { height: 100%; width: auto; display: block; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; }
-#akk.talking .akk-img { animation: bob .55s ease-in-out infinite alternate; }
+#akk .akk-body { position: relative; height: 100%; width: max-content; transform-origin: 50% 100%; }
+.akk-cap { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+#akk.talking .akk-body { animation: bob .55s ease-in-out infinite alternate; }
 @keyframes bob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-8px) rotate(1deg); } }
 .bubble {
   position: absolute; left: 6%; bottom: calc(100% - 28px); width: max-content; max-width: min(44vw, 540px); pointer-events: none; /* кнопки под репликой нажимаются */

@@ -119,6 +119,7 @@ async function boot() {
     termsOn: () => store.get().settings.explainTaps !== false,
   });
 
+  app.akkordiy.wear(store.get().look?.cap ?? null);
   initScreens(document.getElementById('app'), app);
   registerHome();
   registerMap();

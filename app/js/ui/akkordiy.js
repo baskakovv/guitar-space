@@ -4,6 +4,12 @@ import { splitTerms } from '../core/terms.js';
 
 export const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'oops', 'think'];
 
+/** Где голова на рисунке позы: центр кепки (доли ширины и высоты), ширина кепки (доля ширины рисунка), наклон в градусах. Подобрано по рисункам. */
+export const CAP_AT = {
+  wave: [0.565, 0.062, 0.5, 10], explain: [0.535, 0.058, 0.53, 10], guitar: [0.455, 0.075, 0.45, 8],
+  celebrate: [0.585, 0.052, 0.53, 14], oops: [0.385, 0.068, 0.58, 8], think: [0.545, 0.045, 0.6, 14],
+};
+
 /**
  * Сколько реплика висит после голоса (мс). Голос её уже прочитал, а в упражнениях (широкая раскладка) тот же текст есть
  * в карточке шага — облачко не должно подолгу закрывать кнопки. С подчёркнутыми словами — чуть дольше, чтобы успеть нажать.
@@ -21,7 +27,18 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
   const img = h('img', { class: 'akk-img', alt: 'Кот Аккордий', draggable: 'false', src: `${base}wave.webp` });
   const text = h('div', { class: 'bubble-text' });
   const bubble = h('div', { class: 'bubble', hidden: true }, text);
-  el.append(img, bubble);
+  const cap = h('img', { class: 'akk-cap', alt: '', draggable: 'false' });
+  cap.hidden = true;
+  cap.addEventListener('error', () => { cap.hidden = true; });
+  const body = h('div', { class: 'akk-body' }, img, cap); // кепка привязана к рисунку кота, а не к углу экрана
+  el.append(body, bubble);
+  let worn = null;
+  function placeCap(name) {
+    const [x, y0, w, rot] = CAP_AT[name] ?? CAP_AT.wave, y = y0 - (worn === 'cap-snow' ? 0.02 : 0); // у снежной кепки меховой козырёк ниже
+    cap.style.left = `${x * 100}%`; cap.style.top = `${y * 100}%`; cap.style.width = `${w * 100}%`;
+    cap.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+  }
+  placeCap('wave');
   // Облачко нажатия не перехватывает (pointer-events: none, кроме подчёркнутых слов), а любое касание экрана его прячет:
   // ребёнок жмёт кнопку под репликой — реплика уходит. Касание подчёркнутого слова открывает объяснение, облачко остаётся.
   globalThis.document?.addEventListener?.('pointerdown', (e) => {
@@ -48,6 +65,13 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
     if (img.dataset.pose === name) return;
     img.dataset.pose = name;
     img.src = `${base}${name}.webp`;
+    placeCap(name);
+  }
+  /** Кепка из гардероба (id из assets/caps) или null. */
+  function wear(id) {
+    worn = id; placeCap(img.dataset.pose ?? 'wave');
+    cap.hidden = !id;
+    if (id) cap.src = `assets/caps/${id}.webp`;
   }
 
   function clear() {
@@ -81,6 +105,7 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
 
   return {
     pose,
+    wear,
     say,
     clear,
     hide() { clear(); el.hidden = true; },

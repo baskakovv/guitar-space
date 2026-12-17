@@ -27,5 +27,5 @@
 body[data-scene=song][data-screen=lesson][data-layout=wide] { --lp-row: 0px; }
 body[data-scene=song][data-screen=lesson][data-layout=wide] #akk { left: var(--akk-x); top: var(--akk-y); bottom: auto; height: var(--akk-h); transition: left .4s, top .4s, height .4s; }
 /* кот стоит справа вверху — ровно там, где открываются «Для папы» и замок: пока они на экране, его не видно (реплики остаются) */
-body[data-scene=song]:has(.lp-dad:not([hidden]), .modal-back) #akk .akk-img { visibility: hidden; }
+body[data-scene=song]:has(.lp-dad:not([hidden]), .modal-back) #akk .akk-body { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .sc-thaw, .sc-spark, body[data-scene=song] #akk { transition: none !important; } }
