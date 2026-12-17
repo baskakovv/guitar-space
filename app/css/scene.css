@@ -1,0 +1,17 @@
+/* ---------- сцена песни: гриф сверху, дорожка во всю ширину (js/ui/scene) ---------- */
+.sc { position: absolute; inset: 0; overflow: hidden; }
+.sc-canvas { position: absolute; left: 0; top: 0; display: block; }
+.sc-head { position: absolute; left: 16px; right: 16px; top: 0; height: 34px; display: flex; align-items: center; gap: 18px; pointer-events: none; }
+.sc-bars { flex: 1 1 auto; max-width: 52%; display: flex; gap: 4px; }
+.sc-bar { flex: 1 1 0; min-width: 3px; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(8, 12, 44, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+.sc-bar-fill { width: 0; height: 100%; background: #2fd47a; }
+.sc-bar[data-bad] .sc-bar-fill { background: #ffb02e; }
+.sc-phase { color: #ffe27a; font-size: 21px; font-weight: 900; white-space: nowrap; text-shadow: 0 2px 6px rgba(5, 8, 30, .9); }
+.sc-run { margin-left: auto; display: flex; align-items: baseline; gap: 6px; color: #fff; text-shadow: 0 2px 6px rgba(5, 8, 30, .9); white-space: nowrap; }
+.sc-run[hidden] { display: none; }
+.sc-run-num { font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.sc-run-cap { font-size: 17px; font-weight: 700; color: #cfe0ff; }
+.sc-count { position: absolute; left: 60px; transform: translateY(-50%); text-align: center; font-size: 112px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 24px #4cc9f0, 0 4px 0 rgba(0, 0, 0, .4); pointer-events: none; }
+.sc-legend { position: absolute; display: flex; align-items: flex-end; }
+.sc-legend[hidden] { display: none; }
+.sc-fps { position: absolute; left: 16px; bottom: 8px; padding: 4px 12px; border-radius: 12px; background: rgba(8, 10, 34, .86); color: #fff; font-size: 18px; font-weight: 700; pointer-events: none; }
