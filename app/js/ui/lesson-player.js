@@ -36,6 +36,8 @@ import { afterTrainingRun } from './trainings-logic.js';
 import { needsFuel, stepSkills } from '../core/fuel.js';
 import { practiced } from '../steps/practice.js';
 import { cueOf, createCue } from './action-cue.js';
+import { news } from '../core/ship.js';
+import { HEROES, heroSrc, playPhrase } from '../core/heroes.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
@@ -394,7 +396,9 @@ async function run(lessonId, opts, app, hooks) {
   const levelAfter = akkordiyLevel(after.xp).level;
   const planetJustDone = Boolean(planet) && !wasDone && planetDone(after, planet);
 
-  if (levelAfter > levelBefore || planetJustDone) {
+  const fresh = app.content.ship ? news(before, after, { planets: app.content.planets, ship: app.content.ship }) : null; // что изменилось на корабле
+
+  if (levelAfter > levelBefore || planetJustDone || fresh) {
     const c = ctl = makeCtl();
     const stage = h('div', { class: 'lp-step' });
     stageBox.replaceChildren(stage);
@@ -405,11 +409,17 @@ async function run(lessonId, opts, app, hooks) {
       stage.append(h('div', { class: 'panel lp-level' }, h('div', { class: 'lp-level-big' }, '⬆️'), h('div', { class: 'lp-level-text' }, `Уровень ${levelAfter}!`)));
       lines.push(pick(common.levelUp));
     }
+    if (fresh) {
+      stage.append(newsCard(fresh));
+      lines.push(fresh.kind === 'musician' ? common.news.musician[fresh.who] : common.news[fresh.kind]);
+      c.onCancel(() => app.audio?.synth?.cancel?.());
+    }
     if (planetJustDone) lines.push(pick(common.planetDone));
     renderStrip(n - 1);
     ui.pose('celebrate');
     const celebrate = (async () => {
       for (const l of lines) await ui.say(l, 'celebrate');
+      if (fresh?.kind === 'musician') playPhrase(fresh.who, app.audio, { alive: ui.alive }); // музыкант здоровается музыкой
       await ui.setNext('Дальше ▶');
     })();
     const out = await Promise.race([celebrate.then(() => ({ ev: 'done' })), c.interrupt.then((x) => ({ ev: x.ev }))]);
@@ -421,6 +431,14 @@ async function run(lessonId, opts, app, hooks) {
   }
   stopNavWatch();
   return { stars, left: false, planetId: planetJustDone ? planet.id : null, level: levelAfter };
+}
+
+/** Карточка новости: музыкант вернулся, деталь починена или новая вещь в каюте. */
+function newsCard(f) {
+  const [src, title, sub] = f.kind === 'musician' ? [heroSrc(f.who, 'celebrate'), HEROES[f.who].name, 'снова в оркестре!']
+    : f.kind === 'part' ? [null, f.part.title, `Починили! Уже ${f.done} из ${f.total}`] : [`assets/items/${f.item.id}.webp`, f.item.title, 'Новая вещь в каюте!'];
+  return h('div', { class: `panel lp-news lp-news-${f.kind}` }, src ? h('img', { class: 'lp-news-pic', src, alt: '' }) : h('div', { class: 'lp-news-pic' }, '🔧'),
+    h('div', {}, h('div', { class: 'lp-news-title' }, title), h('div', { class: 'lp-news-sub' }, sub)));
 }
 
 // ---------- экран «lesson» ----------

@@ -311,3 +311,6 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
 @keyframes cue-pop { from { transform: translate(-50%, -50%) scale(.5); opacity: 0; } }
 @media (max-height: 640px) { .cue-ico { font-size: 110px; } .cue-word { font-size: 42px; } }
 @media (prefers-reduced-motion: reduce) { .cue-big { animation: none; } }
+/* новость корабля после урока */
+.lp-news { display: flex; align-items: center; gap: 26px; } .lp-news-pic { height: 210px; font-size: 130px; line-height: 210px; object-fit: contain; } .lp-news-title { font-size: 52px; font-weight: 900; color: #ffe27a; } .lp-news-sub { font-size: 30px; font-weight: 700; }
+@media (max-height: 680px) { .lp-news-pic { height: 130px; font-size: 84px; line-height: 130px; } .lp-news-title { font-size: 38px; } .lp-news-sub { font-size: 24px; } }

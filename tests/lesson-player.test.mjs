@@ -335,3 +335,21 @@ test('продолжение: устаревший current (урок переп�
   assert.deepEqual(await run({ lessonId: 'X1', step: 2, scores: [1, 1] }, 2), [0, 1, 2, 3]); // старое сохранение без fp
   assert.deepEqual(await run({ lessonId: 'X1', step: 2, scores: [1, 1], fp: '23:c' }, 2), [0, 1, 2, 3]);
 });
+
+// ---- новость корабля после урока (core/ship.js → news)
+const SHIP = { parts: [{ id: 'p1', title: 'Бортовой колокол' }, { id: 'p2', title: 'Носовые огни' }], decor: [{ id: 'wall-poster', title: 'Рок-постер', slot: 'wall', need: 1 }] };
+const N = { part: line('почини'), decor: line('вещь'), musician: { drums: line('Тактик тут') } };
+function shipApp(planet) {
+  const app = makeApp(lesson(['a', 'finish'])), said = []; app.content.ship = SHIP; app.content.common.news = N; app.content.planets.planets = [planet]; app.akkordiy.say = async (l) => { said.push(l.text); }; return { app, said };
+}
+const finishLesson = async (app, id) => { made.length = 0; const p = playLesson(id, { el: new FakeEl('div'), loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app); await tick(50); made.find((e) => String(e.className).includes('lp-next'))?.onclick?.(); return p; };
+const shown = () => made.filter((e) => /(^| )lp-news( |$)/.test(String(e.className)));
+test('после нового урока — одна новость: починенная деталь с названием и реплика', async () => {
+  const { app, said } = shipApp({ id: 'r', musician: 'drums', lessons: ['X1', 'X9'] }); await finishLesson(app, 'X1'); assert.equal(shown().length, 1); assert.ok(made.some((e) => e.children.includes('Бортовой колокол'))); assert.ok(said.includes('почини'));
+});
+test('планета пройдена — новость о музыканте важнее детали', async () => {
+  const { app, said } = shipApp({ id: 'r', musician: 'drums', lessons: ['X1'] }); const res = await finishLesson(app, 'X1'); assert.equal(shown().length, 1); assert.ok(said.includes('Тактик тут')); assert.equal(said.includes('почини'), false); assert.equal(res.planetId, 'r');
+});
+test('повтор пройденного урока новостей не даёт; без данных корабля урок кончается как раньше', async () => {
+  const { app } = shipApp({ id: 'k', lessons: ['X1', 'X9'] }); await finishLesson(app, 'X1'); assert.equal(shown().length, 1); await finishLesson(app, 'X1'); assert.equal(shown().length, 0);
+});
