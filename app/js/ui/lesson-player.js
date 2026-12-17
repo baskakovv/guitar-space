@@ -39,10 +39,11 @@ import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
 // «вжух» — фильтр эха учится), перед следующими — только если фильтр не сошёлся; не больше TUNE_MAX раз за урок
-const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song']);
+const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song', 'rhythm']);
+const hearsChild = (s) => EAR_STEPS.has(s.type) && !s.listenOnly && !(s.type === 'rhythm' && !s.ways.some((w) => w === 'clap' || w === 'string'));
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */
-export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings'];
+export const BUILT_STEPS = ['say', 'checklist', 'mistake', 'video', 'finish', 'play', 'tune', 'ear', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'rhythm'];
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -315,7 +316,7 @@ async function run(lessonId, opts, app, hooks) {
       // «Аккордий настраивает уши»: перед первым шагом с микрофоном — всегда, дальше — пока фильтр не сошёлся.
       // Сам пропускает наушники и выключенный микрофон; «Назад» и выход прерывают его сразу.
       let out = null;
-      if (EAR_STEPS.has(step.type) && !step.listenOnly && tuneTries < TUNE_MAX && (tuneTries === 0 || needsTuning(app.mic))) {
+      if (hearsChild(step) && tuneTries < TUNE_MAX && (tuneTries === 0 || needsTuning(app.mic))) {
         const tuned = tuneEars(app, { say: (l) => ui.say(l), force: tuneTries === 0, alive: ui.alive, until: c.interrupt })
           .then((r) => ({ kind: 'tuned', r }), () => ({ kind: 'tuned', r: 'skip' }));
         const r = await Promise.race([tuned, c.interrupt]);

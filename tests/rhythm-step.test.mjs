@@ -1,0 +1,113 @@
+// Шаг «Ритм-поезд»: услышал, хлопнул, простучал, сыграл (app/js/steps/rhythm.js, app/js/ui/rhythm-train.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fakeDom, findAll, byLabel, textOf } from './fixtures/fake-dom.mjs';
+import { emptyState } from '../app/js/store/progress.js';
+import { parseRhythm } from '../app/js/core/rhythm.js';
+
+const common = JSON.parse(readFileSync('app/content/common.json', 'utf8'));
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms = 4000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw new Error(`не дождались: ${f}`); await tick(2); } };
+const cls = (root, c) => findAll(root, (e) => String(e.className).split(' ').includes(c));
+
+function setup(step = {}, { mic = 'ok' } = {}) {
+  fakeDom();
+  const subs = [], cancels = [], said = [], sounds = []; let alive = true, explain = null, next = null, timers = 0;
+  let s = emptyState();
+  const synth = { click: (t, a) => sounds.push(['click', t, a]), clap: (t) => sounds.push(['clap', t]), pluck: (m, t) => sounds.push(['pluck', t, m]), chime() {}, cancel: () => sounds.push(['cancel']) };
+  const app = { dev: false, silent: true, today: () => '2026-12-17', content: { common }, progress: { get: () => s, update: (f) => { s = f(s); } },
+    audio: { ctx: { get currentTime() { return performance.now() / 1000; } }, synth }, akkordiy: { talking: false },
+    mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => { const i = subs.findIndex((x) => x[1] === f); if (i >= 0) subs.splice(i, 1); }; }, mute() {}, unmute() {}, listening() {} } };
+  const ui = { alive: () => alive, hotkeys: { bind: () => () => {} }, layout() {}, pose() {}, showDadTip() {}, idleHint() {}, info: {}, lesson: null,
+    onCancel: (f) => cancels.push(f), later: (ms, f) => { timers++; return setTimeout(() => { timers--; if (alive) f(); }, ms); }, onExplain: (x) => { explain = x; },
+    say: async (l) => { said.push(l.id); }, setNext: () => new Promise((r) => { next = r; }) };
+  const stage = document.createElement('div');
+  const t = { stage, app, ui, said, sounds, subs, host: () => cls(stage, 'rt-host')[0], explain: () => explain, waiting: () => Boolean(next), finish: () => next(),
+    step: { type: 'rhythm', prompt: { id: 'x', text: 'x' }, pattern: 'ta ta ta-a', meter: 4, tempo: 600, ways: ['tap'], ...step },
+    onset: (tMs, freq = null) => subs.filter(([k]) => k === 'onset').forEach(([, f]) => f({ freq, tMs, rms: 0.2 })),
+    cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
+  return t;
+}
+const start = async (step, opts) => { const t = setup(step, opts); const { run } = await import('../app/js/steps/rhythm.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; }); await tick(1); return t; };
+const d = (t) => t.host()?.dataset ?? {};
+/** Дождаться круга нужным способом и вернуть время нулевой доли. */
+const playing = async (t, way, prev) => { await until(() => { if (t.error) throw t.error; return d(t).way === way && d(t).phase === 'play' && d(t).t0 !== prev; }); return Number(d(t).t0); };
+const press = (t) => cls(t.stage, 'rt-pad')[0].listeners.pointerdown.forEach((f) => f({ preventDefault() {} }));
+const at = async (ms) => { while (performance.now() < ms) await tick(0); };
+
+test('поезд: вагон на каждую долю, долгая нота тянется через два вагона, счёт под вагонами', async () => {
+  fakeDom(); const { createTrain } = await import('../app/js/ui/rhythm-train.js');
+  const t = createTrain(parseRhythm('ta ti-ti ta-a'));
+  assert.equal(cls(t.el, 'rt-wagon').length, 4); assert.equal(cls(t.el, 'tail').length, 1); assert.equal(cls(t.el, 'rt-loco').length, 1);
+  assert.deepEqual(cls(t.el, 'rt-num').map(textOf), ['1', '2', '3', '4']); assert.equal(cls(t.el, 'rt-part').length, 5);
+  t.at(1.5); assert.deepEqual(cls(t.el, 'rt-part').map((p) => p.classList.has('on')), [false, false, true, false, false]);
+  t.mark(1, 'early'); assert.equal(cls(t.el, 'rt-part')[1].dataset.state, 'early'); t.reset(); assert.equal(cls(t.el, 'rt-part')[1].dataset.state, '');
+  t.mark(99, 'hit'); t.at(99); t.destroy();
+});
+test('длинный рисунок едет в два ряда, по два такта в ряду', async () => {
+  fakeDom(); const { createTrain } = await import('../app/js/ui/rhythm-train.js');
+  const t = createTrain(parseRhythm('ta ta ta ta ta ta ta ta ta ta ta ta')); assert.equal(cls(t.el, 'rt-row').length, 2); assert.deepEqual(cls(t.el, 'rt-row').map((r) => cls(r, 'rt-bar').length), [2, 1]);
+});
+test('способы идут по порядку, и каждый объявлен голосом', async () => {
+  const t = await start({ ways: ['listen', 'clap', 'tap', 'string'], string: 1 });
+  try {
+    await playing(t, 'listen'); assert.ok(t.sounds.some(([k]) => k === 'pluck' || k === 'clap'));
+    let t0 = await playing(t, 'clap'); for (const b of [0, 1, 2]) t.onset(t0 + b * 100);
+    t0 = await playing(t, 'tap'); for (const b of [0, 1, 2]) { await at(t0 + b * 100); press(t); }
+    t0 = await playing(t, 'string'); for (const b of [0, 1, 2]) t.onset(t0 + b * 100, 329.63);
+    await until(() => t.waiting()); t.finish(); assert.equal((await t.done).score, 1);
+    assert.deepEqual(t.said.filter((x) => /rhythm-(listen|clap|tap|string)$/.test(x)), ['C-rhythm-listen', 'C-rhythm-clap', 'C-rhythm-tap', 'C-rhythm-string']);
+  } finally { t.cancel(); }
+});
+test('в «стучи» звук микрофона не считается, в «хлопай» не считается касание', async () => {
+  const t = await start({ ways: ['tap'] });
+  try { const t0 = await playing(t, 'tap'); for (const b of [0, 1, 2]) t.onset(t0 + b * 100); await tick(120); assert.ok(cls(t.stage, 'rt-part').every((p) => !p.dataset.state)); } finally { t.cancel(); }
+});
+test('на струне другая струна не считается', async () => {
+  const t = await start({ ways: ['string'], string: 1 });
+  try { const t0 = await playing(t, 'string'); t.onset(t0, 196); await tick(5); assert.ok(cls(t.stage, 'rt-part').every((p) => !p.dataset.state)); t.onset(t0 + 2, 329.63); assert.equal(cls(t.stage, 'rt-part')[0].dataset.state, 'hit'); } finally { t.cancel(); }
+});
+test('в «хлопай» и «играй» щелчки звучат только на вступлении, в «стучи» — всё время', async () => {
+  for (const [ways, n] of [[['clap'], 4], [['string'], 4], [['tap'], 8]]) {
+    const t = await start({ ways, string: 1 });
+    try { await playing(t, ways[0]); assert.equal( // все щелчки круга назначены заранее
+      t.sounds.filter(([k]) => k === 'click').length, n, ways[0]); } finally { t.cancel(); }
+  }
+});
+test('не вышло — ещё одна попытка, берётся лучшая; молотить по кнопке не помогает', async () => {
+  const t = await start({ ways: ['clap'] });
+  try {
+    let t0 = await playing(t, 'clap'); t.onset(t0); await until(() => t.said.includes('C-rhythm-again'));
+    const prev = String(t0); t0 = await playing(t, 'clap', prev); for (const b of [0, 1, 2]) t.onset(t0 + b * 100);
+    await until(() => t.waiting()); t.finish(); assert.equal((await t.done).score, 1);
+  } finally { t.cancel(); }
+  const m = await start({ ways: ['clap'] });
+  try {
+    let prev; for (let k = 0; k < 2; k++) { const t0 = await playing(m, 'clap', prev); prev = String(t0); for (let x = 0; x < 440; x += 41) m.onset(t0 + x); await until(() => d(m).phase !== 'play'); }
+    await until(() => m.waiting()); m.finish(); assert.ok((await m.done).score <= 0.5);
+  } finally { m.cancel(); }
+});
+test('ничего не услышали — оценки нет, а не ноль', async () => {
+  const t = await start({ ways: ['clap'] }); try { await until(() => t.waiting(), 6000); t.finish(); assert.equal((await t.done).score, null); } finally { t.cancel(); }
+});
+test('объяснение останавливает поезд, после него круг идёт заново, попытка не потрачена', async () => {
+  const t = await start({ ways: ['clap'] });
+  try {
+    const t0 = await playing(t, 'clap'); t.onset(t0); t.explain().pause(); assert.ok(t.sounds.some(([k]) => k === 'cancel'));
+    await tick(250); assert.notEqual(d(t).phase, 'play'); t.explain().resume();
+    const t1 = await playing(t, 'clap', String(t0)); for (const b of [0, 1, 2]) t.onset(t1 + b * 100);
+    await until(() => t.waiting()); t.finish(); assert.equal((await t.done).score, 1); assert.ok(!t.said.includes('C-rhythm-again'));
+  } finally { t.cancel(); }
+});
+test('без микрофона «хлопай» и «играй» ждут кнопку «Получилось», оценки нет', async () => {
+  const t = await start({ ways: ['clap', 'string'], string: 2 }, { mic: 'denied' });
+  try {
+    for (const way of ['clap', 'string']) { await playing(t, way); await until(() => { const b = byLabel(t.stage, 'Получилось'); return b && !b.hidden; }); byLabel(t.stage, 'Получилось').onclick?.(); byLabel(t.stage, 'Получилось').click(); }
+    await until(() => t.waiting()); t.finish(); assert.equal((await t.done).score, null);
+  } finally { t.cancel(); }
+});
+test('уход посреди круга снимает слушателей и обрывает звук', async () => {
+  const t = await start({ ways: ['clap'] }); await playing(t, 'clap'); t.cancel(); assert.equal(t.subs.length, 0);
+  const n = t.sounds.length; await tick(200); assert.equal(t.sounds.filter(([k]) => k !== 'cancel').length, t.sounds.slice(0, n).filter(([k]) => k !== 'cancel').length);
+});

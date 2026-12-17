@@ -192,6 +192,14 @@
   "yes": { "id": "C-echoLines-yes", "text": "Эхо получилось! Один в один." },
   "again": { "id": "C-echoLines-again", "text": "Почти эхо. Послушай ещё разок." }
  },
+ "rhythmLines": {
+  "listen": { "id": "C-rhythm-listen", "text": "Сначала слушай и смотри, какой вагон светится." },
+  "clap": { "id": "C-rhythm-clap", "text": "Теперь хлопай в ладоши вместе с поездом. Гитару не трогай!" },
+  "tap": { "id": "C-rhythm-tap", "text": "Теперь стучи пальцем по большой кнопке." },
+  "string": { "id": "C-rhythm-string", "text": "А теперь сыграй этот ритм на струне." },
+  "again": { "id": "C-rhythm-again", "text": "Ещё разок! Следи за вагоном, который светится." },
+  "good": { "id": "C-rhythm-good", "text": "Поезд приехал точно вовремя! Ровно едешь, машинист!" }
+ },
  "pulseLines": {
   "steady": { "id": "C-pulseLines-steady", "text": "Ровно, как настоящее сердце корабля!" },
   "again": { "id": "C-pulseLines-again", "text": "Давай ещё разок. Слушай сердце и не торопись." }

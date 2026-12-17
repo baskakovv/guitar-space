@@ -16,7 +16,7 @@ test('плохой урок: все ошибки названы', () => {
 });
 test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
 test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
-test('константы схемы', () => { assert.equal(STEP_TYPES.length, 15); assert.equal(BLOCKS[5], 'final'); });
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 16); assert.equal(BLOCKS[5], 'final'); });
 test('ссылки на песни и спрайты проверяются по ctx', () => {
   const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
   assert.match(e, /спрайт «crew\/boy_wave» не найден/);
@@ -91,4 +91,16 @@ test('fixture T13 (все виды quiz): валиден, а реплики ес
     assert.ok(quizLine(common, s.kind, s.ask, it), `${s.id} ${it}`);
     assert.ok(quizIs(common, s.kind, it));
   }
+});
+
+test('validateLesson: ритм-поезд', async () => {
+  const { estimateSeconds: est } = await import('../app/js/core/lesson.js');
+  const good = { type: 'rhythm', block: 'new', prompt: { id: 'R1-02', text: 'Поезд' }, pattern: 'ta ti-ti ta-a', meter: 4, tempo: 60, ways: ['listen', 'clap', 'tap', 'string'], string: 1 };
+  const errs = (o) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ ...good, ...o }, { type: 'finish', block: 'final' }] }).filter((e) => e.includes('rhythm'));
+  assert.deepEqual(errs({}), []);
+  assert.match(errs({ pattern: 'ta ta ta' })[0], /такт/); assert.match(errs({ pattern: 'ta ta ta ta '.repeat(5) })[0], /4 такт/);
+  assert.match(errs({ ways: ['listen', 'прыгай'] })[0], /ways/); assert.match(errs({ ways: [] })[0], /ways/);
+  assert.match(errs({ string: undefined })[0], /string/); assert.deepEqual(errs({ string: undefined, ways: ['tap'] }), []);
+  assert.match(errs({ meter: 5 })[0], /meter/); assert.match(errs({ tempo: 0 })[0], /tempo/); assert.match(errs({ rounds: 0 })[0], /rounds/);
+  assert.ok(est({ steps: [good] }) > 30);
 });

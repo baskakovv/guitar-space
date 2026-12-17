@@ -28,6 +28,7 @@ export function creditSec({ score, elapsedSec, micOk }) {
 export function stepSkills(step) {
   if (step.type === 'song' && step.song) return [skillId.piece(step.song, step.level, step.bars ?? [0, 99])];
   if (step.type === 'echo') return (step.patterns ?? []).map(skillId.rhythm);
+  if (step.type === 'rhythm') return [skillId.rhythm(step.pattern)];
   return [];
 }
 

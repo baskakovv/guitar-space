@@ -72,5 +72,6 @@ test('нечего повторять — пустой набор, без пад
 test('какие навыки показывает шаг', () => {
   assert.deepEqual(stepSkills({ type: 'song', song: 'elochka', level: 'yellow', bars: [3, 4] }), ['s:elochka:yellow:3-4']);
   assert.deepEqual(stepSkills({ type: 'echo', patterns: ['ta ta', 'ti-ti ta'] }), ['r:ta ta', 'r:ti-ti ta']);
+  assert.deepEqual(stepSkills({ type: 'rhythm', pattern: 'ta ta ta-a' }), ['r:ta ta ta-a']);
   assert.deepEqual(stepSkills({ type: 'say' }), []);
 });

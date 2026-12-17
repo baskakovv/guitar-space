@@ -1,11 +1,13 @@
 // Схема урока: проверка, реплики для озвучки, оценка длительности.
 import { timeline } from './song.js';
 import { parseSF } from './notes.js';
+import { parseRhythm } from './rhythm.js';
 import { quizAsks, quizItemError } from './quiz-logic.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm'];
+export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
 const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
@@ -188,6 +190,15 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!(s.tempo > 0)) err('tempo должно быть > 0');
         if (!['step', 'clap', 'tap'].includes(s.action)) err('action должен быть step|clap|tap');
         break;
+      case 'rhythm':
+        line(s.prompt, 'prompt');
+        if (![3, 4].includes(s.meter)) err('meter должен быть 3|4');
+        else try { if (parseRhythm(s.pattern, { meter: s.meter }).bars > 4) err('pattern: не больше 4 тактов'); } catch (e) { err(e.message); }
+        if (!(s.tempo > 0)) err('tempo должно быть > 0');
+        if (!Array.isArray(s.ways) || !s.ways.length || !s.ways.every(w => RHYTHM_WAYS.includes(w))) err(`ways: ${RHYTHM_WAYS.join(' ')}`);
+        else if (s.ways.includes('string') && !isStringNo(s.string)) err('для ways=string нужен string 1–6');
+        if (s.rounds !== undefined && !(isInt(s.rounds) && s.rounds >= 1 && s.rounds <= 4)) err('rounds: целое 1..4');
+        break;
       case 'quiz': {
         line(s, 'quiz');
         if (s.hand !== undefined && !['right', 'left'].includes(s.hand)) err('hand должен быть right|left');
@@ -276,6 +287,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
       case 'echo': t += s.patterns.length * 10; break;
       case 'quiz': t += s.items.length * 8 + 6; break;
       case 'pulse': t += s.beats * 60 / s.tempo + 5; break;
+      case 'rhythm': t += s.ways.length * ((s.meter + parseRhythm(s.pattern, { meter: s.meter }).totalBeats * (s.rounds ?? 1)) * 60 / s.tempo + 5); break;
       case 'song': {
         const song = songs.get(s.song);
         if (song) {
