@@ -16,7 +16,7 @@ test('плохой урок: все ошибки названы', () => {
 });
 test('реплики собираются из вложенных полей', () => assert.deepEqual(voiceLines(ok).map(l => l.id), ['T1-01', 'T1-02', 'T1-03', 'T1-04']));
 test('хеш совпадает с Python', async () => assert.equal(await textHash('Привет, Фёдор!'), '73e7885b7a'));
-test('константы схемы', () => { assert.equal(STEP_TYPES.length, 16); assert.equal(BLOCKS[5], 'final'); });
+test('константы схемы', () => { assert.equal(STEP_TYPES.length, 17); assert.equal(BLOCKS[5], 'final'); });
 test('ссылки на песни и спрайты проверяются по ctx', () => {
   const e = validateLesson(ok, { sprites: new Set(), songs: new Set() }).join('\n');
   assert.match(e, /спрайт «crew\/boy_wave» не найден/);
@@ -103,4 +103,10 @@ test('validateLesson: ритм-поезд', async () => {
   assert.match(errs({ string: undefined })[0], /string/); assert.deepEqual(errs({ string: undefined, ways: ['tap'] }), []);
   assert.match(errs({ meter: 5 })[0], /meter/); assert.match(errs({ tempo: 0 })[0], /tempo/); assert.match(errs({ rounds: 0 })[0], /rounds/);
   assert.ok(est({ steps: [good] }) > 30);
+});
+test('validateLesson: метеориты', () => {
+  const good = { type: 'meteors', block: 'game', prompt: { id: 'R1-03', text: 'Метеориты' }, targets: ['1-0', '2-1'], rounds: 8, fallSec: 9, label: 'staff' };
+  const errs = (o) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ ...good, ...o }, { type: 'finish', block: 'final' }] }).filter((e) => e.includes('meteors'));
+  assert.deepEqual(errs({}), []); assert.match(errs({ targets: ['7-1'] })[0], /targets/); assert.match(errs({ fallSec: 3 })[0], /fallSec/); assert.match(errs({ label: 'x' })[0], /label/); assert.match(errs({ rounds: 0 })[0], /rounds/);
+  assert.ok(estimateSeconds({ steps: [good] }) > 20);
 });

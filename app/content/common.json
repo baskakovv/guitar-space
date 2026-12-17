@@ -200,6 +200,10 @@
   "again": { "id": "C-rhythm-again", "text": "Ещё разок! Следи за вагоном, который светится." },
   "good": { "id": "C-rhythm-good", "text": "Поезд приехал точно вовремя! Ровно едешь, машинист!" }
  },
+ "meteorLines": {
+  "fell": { "id": "C-meteor-fell", "text": "Ничего! Он вернётся и полетит медленнее." },
+  "done": { "id": "C-meteor-done", "text": "Небо чистое! Ты сберёг корабль!" }
+ },
  "pulseLines": {
   "steady": { "id": "C-pulseLines-steady", "text": "Ровно, как настоящее сердце корабля!" },
   "again": { "id": "C-pulseLines-again", "text": "Давай ещё разок. Слушай сердце и не торопись." }

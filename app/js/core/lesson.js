@@ -6,7 +6,7 @@ import { quizAsks, quizItemError } from './quiz-logic.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors'];
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
@@ -17,6 +17,8 @@ const DEFAULT_TEMPO = { green: 60, yellow: 70, red: 80 };
 const isInt = v => Number.isInteger(v);
 const isStr = v => typeof v === 'string' && v.length > 0;
 const isStringNo = v => isInt(v) && v >= 1 && v <= 6;
+const isSF = v => { try { parseSF(v); return true; } catch { return false; } };
+const sfList = v => Array.isArray(v) && v.length > 0 && v.every(isSF);
 const stringList = v => Array.isArray(v) && v.length > 0 && v.every(isStringNo);
 
 /** Все объекты с `id` и `text` (реплики), рекурсивно, в порядке обхода. */
@@ -199,6 +201,13 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         else if (s.ways.includes('string') && !isStringNo(s.string)) err('для ways=string нужен string 1–6');
         if (s.rounds !== undefined && !(isInt(s.rounds) && s.rounds >= 1 && s.rounds <= 4)) err('rounds: целое 1..4');
         break;
+      case 'meteors':
+        line(s.prompt, 'prompt');
+        if (!sfList(s.targets)) err('targets: список sf, например 2-1');
+        if (!(isInt(s.rounds) && s.rounds >= 1 && s.rounds <= 20)) err('rounds: целое 1..20');
+        if (!(s.fallSec >= 6 && s.fallSec <= 15)) err('fallSec: от 6 до 15');
+        if (!['note', 'color', 'staff', 'string'].includes(s.label)) err('label должен быть note|color|staff|string');
+        break;
       case 'quiz': {
         line(s, 'quiz');
         if (s.hand !== undefined && !['right', 'left'].includes(s.hand)) err('hand должен быть right|left');
@@ -305,6 +314,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
         break;
       }
       case 'melt': t += s.rounds * 6; break;
+      case 'meteors': t += s.rounds * s.fallSec * 0.6; break;
       case 'checklist': t += s.items.length * 5; break;
       case 'mistake': t += 15; break;
       case 'video': t += s.seconds; break;
