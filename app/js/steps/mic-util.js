@@ -1,5 +1,6 @@
 // Общие помощники шагов с микрофоном.
 import { matchOpenString } from '../core/match.js';
+import { OPEN_STRINGS } from '../core/notes.js';
 import { h } from '../ui/screens.js';
 
 /** Номер открытой струны по событию onset ({freq|null}) или null. */
@@ -12,6 +13,12 @@ export function stringFromOnset(ev) {
   return matchOpenString(ev.freq / 2)?.string ?? matchOpenString(ev.freq * 2)?.string ?? null;
 }
 
+/** Номера открытых струн → midi для подсказки уху (пустые пропускаем; нечего ждать — null). */
+export function openMidis(strings) {
+  const out = strings.map((n) => OPEN_STRINGS[n - 1]?.midi).filter((m) => m > 0);
+  return out.length ? out : null;
+}
+
 /** В dev фальшивый микрофон «включается» сам; настоящий стартует только по жесту ребёнка на первом экране. */
 export function ensureMic(app) {
   if (app.dev && app.mic.state === 'off') Promise.resolve(app.mic.start?.()).catch(() => {});
@@ -21,12 +28,13 @@ export const micOk = (app) => app.mic.state === 'ok' || (app.dev && app.mic.stat
 /**
  * Подписка на события микрофона с автоотпиской при отмене шага. Пока шаг слушает, фильтр эха не учится
  * (mic.listening): ребёнок играет на долю вместе со звуком приложения — на гитаре фильтр учиться не должен.
+ * expect() → [midi] | null — какие ноты шаг ждёт сейчас: уху легче узнать тихую или задетую вместе с соседней струну.
  */
-export function listen(app, ui, type, fn) {
+export function listen(app, ui, type, fn, expect = null) {
   const offSub = app.mic.on(type, (ev) => { if (ui.alive() && !app.explainPaused) fn(ev); }); // пока открыто объяснение, ничего не засчитываем
-  const release = holdListening(app);
+  const release = holdListening(app), unexpect = expect ? app.mic.expect?.(expect) : null;
   let done = false;
-  const off = () => { if (done) return; done = true; offSub(); release(); };
+  const off = () => { if (done) return; done = true; offSub(); unexpect?.(); release(); };
   ui.onCancel(off);
   return off;
 }

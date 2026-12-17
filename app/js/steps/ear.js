@@ -4,7 +4,7 @@ import { chordMidis } from '../core/chords.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS } from '../ui/visuals/geometry.js';
 import { makeEarRounds, earMode, createThrottle, EAR_IDLE_MS } from './ear-logic.js';
-import { stringFromOnset, listen, muteFor, voiceTalking, micOk } from './mic-util.js';
+import { stringFromOnset, openMidis, listen, muteFor, voiceTalking, micOk } from './mic-util.js';
 
 const OPT = {
   high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
@@ -83,7 +83,7 @@ export async function run(stage, step, app, ui) {
     const st = stringFromOnset(ev);
     if (st != null && cur.options.includes(String(st))) { armIdle(); answer(String(st)); }
     else if (playMode) notHeard(); // не считаем ошибкой
-  });
+  }, () => (playMode && cur && !locked ? openMidis(cur.options.map(Number)) : null));
   replay.addEventListener('click', () => { if (cur) playRound(cur); });
 
   await ui.say(step.prompt);

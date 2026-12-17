@@ -8,7 +8,7 @@ import { midiToFreq } from '../app/js/core/notes.js';
 import { emptyState, parse, recordSong } from '../app/js/store/progress.js';
 import {
   classifyTiming, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice, bestRecord,
-  songFingers, defaultFinger, scheduleItems, matchOnset,
+  songFingers, defaultFinger, scheduleItems, matchOnset, expectedNow,
   dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from '../app/js/steps/song-logic.js';
 import { bandParts, RING } from '../app/js/core/band.js';
@@ -44,6 +44,22 @@ test('matchOnset: ближайшая свободная нота в окне, о
   used.add(1);
   assert.equal(matchOnset({ ...o, tMs: 5900 }), null);                 // 0-я далеко (900 мс), 1-я занята
   assert.deepEqual(matchOnset({ ...o, tMs: 5120 }), { idx: 0, errMs: 120 });
+});
+
+test('matchOnset с высотой: верная нота берёт своё место, даже если ближе по времени соседняя', () => {
+  const events = [60, 64, 67].map((m, beat) => ({ beat, durBeats: 1, midis: [m] })), f = (m) => 440 * 2 ** ((m - 69) / 12);
+  const o = { events, used: new Set(), msPerBeat: 1000, startMs: 5000, latencyMs: 0, windowMs: 700 };
+  assert.deepEqual(matchOnset({ ...o, tMs: 5600, freq: f(60) }), { idx: 0, errMs: 600 }, 'опоздал: ближе вторая нота, но сыграна первая');
+  assert.deepEqual(matchOnset({ ...o, windowMs: 1000, tMs: 6020, freq: f(67) }), { idx: 1, errMs: 20 }, 'третья нота вместо второй — это «не та», а не «рано»');
+  assert.deepEqual(matchOnset({ ...o, tMs: 5600, freq: f(62) }), { idx: 1, errMs: -400 }, 'чужая высота — ближайшая нота');
+});
+test('expectedNow: ноты рядом с тем моментом, когда прозвучал щипок (его слышно позже), без уже сыгранных', () => {
+  const events = [60, 64, 67, 72].map((m, beat) => ({ beat, durBeats: 1, midis: [m] }));
+  const o = { events, used: new Set(), startMs: 5000, msPerBeat: 1000, latencyMs: 100, windowMs: 450 };
+  assert.deepEqual(expectedNow({ ...o, nowMs: 6250 }), [64], 'щипок был ~130 мс назад, ещё 100 мс — задержка: это доля 1');
+  assert.deepEqual(expectedNow({ ...o, nowMs: 6250, used: new Set([1]) }), []);
+  assert.deepEqual(expectedNow({ ...o, nowMs: 6730 }), [64, 67], 'посередине — обе');
+  assert.deepEqual(expectedNow({ ...o, nowMs: 4000 }), []);
 });
 
 // ---------- ждущий режим ----------

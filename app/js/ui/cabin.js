@@ -61,7 +61,7 @@ export async function cabinGame(el, { mode, notes }, app, { signal, go = showScr
     if (wrong < HINT_AFTER) practiced(app, skillId.note(want), true);
     got++; jar.dataset.got = String(got); jar.append(h('span', { class: 'cab-thing' }, THINGS[mode]));
     app.akkordiy.pose('celebrate'); jump(midi); want = null; next?.();
-  });
+  }, () => (want ? [sfToMidi(want)] : null));
   app.akkordiy.pose('wave');
   await say(C[mode].ask);
   while (alive() && got < GOAL) {

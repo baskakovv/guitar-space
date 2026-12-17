@@ -10,13 +10,14 @@ export function installMicDebug(app) {
   box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:rgba(0,0,0,.82);color:#fff;'
     + 'font:600 15px/1.35 system-ui,sans-serif;padding:10px 12px;border-radius:12px;max-width:460px;pointer-events:auto';
   document.body.append(box);
-  let rms = 0, peak = 0, note = null, notes = 0, onsets = 0, probe = '';
+  let rms = 0, peak = 0, quiet = null, note = null, notes = 0, onsets = 0, probe = '';
+  const last = []; // последние щипки: нота (или «·» — без высоты)
   const subs = [];
   const sub = () => {
     if (subs.length || !app.mic?.on) return;
-    subs.push(app.mic.on('level', (e) => { rms = e.rms; peak = Math.max(peak * 0.97, e.rms); }));
+    subs.push(app.mic.on('level', (e) => { rms = e.rms; peak = Math.max(peak * 0.97, e.rms); if (e.rms > 0) quiet = quiet === null ? e.rms : Math.min(e.rms, quiet * 1.002); }));
     subs.push(app.mic.on('note', (e) => { note = e; notes++; }));
-    subs.push(app.mic.on('onset', () => { onsets++; }));
+    subs.push(app.mic.on('onset', (e) => { onsets++; last.push(e.freq ? noteName(Math.round(69 + 12 * Math.log2(e.freq / 440))) : '·'); if (last.length > 10) last.shift(); }));
   };
   const btn = document.createElement('button');
   btn.textContent = 'Проверить доступ к микрофону';
@@ -33,10 +34,14 @@ export function installMicDebug(app) {
   };
   const text = document.createElement('div');
   box.append(text, btn);
+  const noteName = (midi) => `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+  const num = (v, unit) => (Number.isFinite(v) ? `${Math.round(v)} ${unit}` : '—');
+  const echoLine = (a) => (!a?.active ? 'выкл (наушники, кабель или нет поддержки)'
+    : `${a.converged ? 'настроился' : 'настраивается'}${a.fallback ? ', слушаю напрямую' : ''} · задержка ${num(a.delayMs, 'мс')} · подавлено ${num(a.erleDb, 'дБ')}`);
   const fmtNote = (e) => {
     if (!e) return '—';
     const midi = Number.isFinite(e.midi) ? e.midi : null;
-    const name = midi != null ? `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}` : (e.name ?? '?');
+    const name = midi != null ? noteName(midi) : (e.name ?? '?');
     return `${name} ${e.freq ? Math.round(e.freq) + ' Гц' : ''} ясность ${e.clarity?.toFixed?.(2) ?? '?'}`;
   };
   setInterval(() => {
@@ -45,10 +50,12 @@ export function installMicDebug(app) {
     const bars = Math.min(30, Math.round(Math.sqrt(peak) * 60));
     text.innerHTML = '';
     const lines = [
-      `Микрофон: ${m.state ?? '?'}${m.muted ? ' (заглушён)' : ''} · эхо: ${m.aec?.active ? 'вкл' : 'выкл'}`,
+      `Микрофон: ${m.state ?? '?'}${m.muted ? ' (заглушён)' : ''} · ${m.input ?? '?'}`,
+      `Эхо: ${echoLine(m.aec)}`,
       `Звук: ${ctx?.state ?? '?'} · ${ctx?.sampleRate ?? '?'} Гц`,
-      `Громкость: ${'█'.repeat(bars)}${'·'.repeat(30 - bars)} ${rms.toFixed(3)}`,
-      `Нота: ${fmtNote(note)} · нот ${notes} · атак ${onsets}`,
+      `Громкость: ${'█'.repeat(bars)}${'·'.repeat(30 - bars)} ${rms.toFixed(4)} · тишина ${quiet === null ? '?' : quiet.toFixed(4)}`,
+      `Щипки: ${last.join(' ') || '—'}`,
+      `Тянется: ${fmtNote(note)} · нот ${notes} · щипков ${onsets}`,
       probe ? `Проверка: ${probe}` : '',
     ];
     for (const l of lines) if (l) { const d = document.createElement('div'); d.textContent = l; text.append(d); }

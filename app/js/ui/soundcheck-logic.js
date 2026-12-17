@@ -5,7 +5,7 @@ export const BAD_ERLE_DB = 10;
 export const LISTEN_SEC = 8;
 export const PLAY_SEC = 14;
 const MEDIAN_WINDOW_SEC = 2; // ERLE в итог — медиана последних 2 с фазы «слушаю», а не один замер
-const E4 = 329.63;
+const E4 = 329.63, E4_MIDI = 64;
 const near = (f, ref, c = 50) => f > 0 && Math.abs(1200 * Math.log2(f / ref)) <= c;
 
 /**
@@ -28,7 +28,7 @@ export function verdictOf({ erleDb, heard, falseEvents }) {
       advice: 'Включите переключатель «Играем в наушниках» ниже. Или сделайте звук тише и поверните планшет динамиком от гитары.',
     };
   }
-  if (heard >= TARGET_NOTES && (erleDb < GOOD_ERLE_DB || falseEvents > 0)) { // «эхо ещё слышно» — только при 5 из 5; меньше нот — «ещё раз»
+  if (heard >= TARGET_NOTES && (erleDb < GOOD_ERLE_DB || falseEvents > 1)) { // «эхо ещё слышно» — только при 5 из 5; меньше нот — «ещё раз»; одна лишняя — случайность
     return {
       kind: 'partly', ok: false, line: 'partly',
       headline: 'Эхо ещё слышно.',
@@ -101,7 +101,8 @@ export async function runSoundcheck({ mic, say, whoosh, playOrchestra, playAccom
   let done = false;
   tracker.onDone = () => { done = true; };
   const off = mic.on('onset', (e) => { tracker.onset(e); ui.paint(tracker); });
-  const out = (aborted) => { off?.(); mic.tuning?.(false); mic.listening?.(false); return { stat: tracker.stat, aborted }; };
+  const unexpect = mic.expect?.(() => (tracker.phase === 'play' ? [E4_MIDI] : null));
+  const out = (aborted) => { off?.(); unexpect?.(); mic.tuning?.(false); mic.listening?.(false); return { stat: tracker.stat, aborted }; };
   try {
     ui.status('Слушаю эхо… Не трогайте струны');
     if (!silent) await say('listen');

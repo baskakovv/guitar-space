@@ -17,8 +17,17 @@ export function classifyTiming(errMs, windowMs = WINDOW_MS) {
   return errMs < 0 ? 'early' : 'late';
 }
 
-/** Ближайшая ещё не занятая нота в окне вокруг атаки → {idx, errMs} или null (как жадный разбор judgeSong). */
-export function matchOnset({ events, used, tMs, startMs, msPerBeat, latencyMs = 0, windowMs = WINDOW_MS }) {
+/** Ближайшая ещё не занятая нота в окне вокруг атаки → {idx, errMs} или null. freq — высота щипка: сначала ищем ноту этой
+ *  высоты (ребёнок опоздал — соседняя ближе, но сыграна эта), но не дальше SAME_PITCH_SHARE доли: при неизвестной задержке
+ *  окно бывает в целую долю, и нота, сыгранная вместо соседней, не должна сойти за верную. Нет такой — просто ближайшую. */
+const SAME_PITCH_SHARE = 0.7;
+export function matchOnset({ events, used, tMs, startMs, msPerBeat, latencyMs = 0, windowMs = WINDOW_MS, freq = null }) {
+  if (freq > 0) {
+    const same = new Set(used);
+    events.forEach((ev, i) => { if (!pitchOk(freq, ev)) same.add(i); });
+    const m = matchOnset({ events, used: same, tMs, startMs, msPerBeat, latencyMs, windowMs: Math.min(windowMs, SAME_PITCH_SHARE * msPerBeat) });
+    if (m) return m;
+  }
   let best = null;
   events.forEach((ev, i) => {
     if (used.has(i)) return;
@@ -26,6 +35,14 @@ export function matchOnset({ events, used, tMs, startMs, msPerBeat, latencyMs = 
     if (Math.abs(err) <= windowMs && (!best || Math.abs(err) < Math.abs(best.errMs))) best = { idx: i, errMs: err };
   });
   return best;
+}
+
+/** Щипок ухо называет через столько после удара (core/ear.js). */
+const HEARD_AFTER_MS = 130, EXPECT_SLACK_MS = 60;
+/** Какие ноты мог играть ребёнок в щипке, который ухо разбирает сейчас (подсказка для mic.expect) → [midi]. Сыгранные не ждём. */
+export function expectedNow({ events, used, nowMs, startMs, msPerBeat, latencyMs = 0, windowMs = WINDOW_MS }) {
+  const t = nowMs - HEARD_AFTER_MS - startMs - latencyMs;
+  return events.flatMap((ev, i) => (!used.has(i) && Math.abs(t - ev.beat * msPerBeat) <= windowMs + EXPECT_SLACK_MS ? ev.midis : []));
 }
 
 /** Верна ли высота атаки для ноты (как в judgeSong: ±60 центов, без октавы). */

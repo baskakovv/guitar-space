@@ -30,7 +30,7 @@ import { startPerfTake } from './perf-recorder.js';
 import { getStream } from './record.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, shortenMute, createManual } from './mic-util.js';
 import {
-  classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
+  classifyTiming, matchOnset, expectedNow, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
   songFingers, defaultFinger, scheduleItems, formLength,
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
   songGate, judgeTiming, rhythmBonus, perfTakeAction, saveTake, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
@@ -292,13 +292,20 @@ export async function run(stage, step, app, ui) {
     const o = { tMs: ev.tMs ?? performance.now(), freq: ev.freq };
     if (!notLeak(cur, o)) return; // это оркестр или колокольчик, а не гитара ребёнка
     cur.onsets.push(o);
-    const m = matchOnset({ events: cur.events, used: cur.used, tMs: o.tMs, startMs: cur.startMs, msPerBeat: cur.msPerBeat, latencyMs: cur.latencyMs, windowMs: cur.windowMs });
+    const m = matchOnset({ events: cur.events, used: cur.used, tMs: o.tMs, startMs: cur.startMs, msPerBeat: cur.msPerBeat, latencyMs: cur.latencyMs, windowMs: cur.windowMs, freq: o.freq });
     if (!m) return;
-    cur.used.add(m.idx); cur.marked.add(m.idx); // used — для сопоставления, marked — для пропусков: опоздавшую ноту «пропуск» не съедает
     const ok = pitchOk(o.freq, cur.events[m.idx]);
+    // used — место занято только верной нотой: посторонний звук (голос, задетая струна) раньше неё её не отнимает;
+    // marked — для пропусков: опоздавшую ноту «пропуск» не съедает
+    if (ok) cur.used.add(m.idx);
+    cur.marked.add(m.idx);
     if (!ok && cur.events[m.idx].tech) return; // приём не расслышали — это не ошибка
     scene.mark(m.idx, ok ? 'hit' : 'wrong', { heard: ok ? null : heardMidi(o.freq) });
     if (ok) scene.tag(m.idx, classifyTiming(m.errMs, cur.windowMs));
+  }, () => {
+    if (!cur) return null;
+    if (cur.kind === 'wait') return waitLogic?.expected()?.midis ?? null;
+    return cur.judged ? expectedNow({ ...cur, nowMs: performance.now() }) : null;
   });
 
   // удар по трём струнам: даём им зазвенеть и смотрим, какой аккорд слышно (core/chords.js hearStrum)

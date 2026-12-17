@@ -177,7 +177,7 @@ export async function run(stage, step, app, ui) {
   listen(app, ui, 'onset', (ev) => {
     if (!(ev.freq > 0) || voiceTalking(app)) return;
     feedFreq(ev.freq);
-  });
+  }, () => { const sf = melt.current(); return sf ? [sfToMidi(sf)] : null; });
 
   paintCount(); setIce();
   await ui.say(step.prompt, 'explain');

@@ -74,7 +74,7 @@ export async function run(stage, step, app, ui) {
     const r = game.feed(ev.freq, performance.now());
     if (r.hit) boom(r.hit);
     else if (r.wrong) { const n = (wrongs.get(r.wrong.id) ?? 0) + 1; wrongs.set(r.wrong.id, n); if (n === 1) remember(r.wrong, false); const el = rocks.get(r.wrong.id); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } armIdle(); }
-  });
+  }, () => game.view().active.map((m) => sfToMidi(m.sf)));
 
   paintCount();
   await ui.say(step.prompt, 'explain');

@@ -4,7 +4,7 @@ import { OPEN_STRINGS } from '../core/notes.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { patternToBeats, judgeEcho, rhythmTolerances } from './echo-logic.js';
 import { startTempo } from '../core/tempo.js';
-import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
+import { stringFromOnset, openMidis, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -68,7 +68,7 @@ export async function run(stage, step, app, ui) {
     if (isString && stringFromOnset(ev) !== step.string) return;
     micUsed = true;
     pending?.push(micTime(app, ev));
-  });
+  }, isString ? () => openMidis([step.string]) : null);
 
   async function playSample(pattern, cs, nodes, total) {
     phase = 'sample';

@@ -4,6 +4,7 @@ import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { EASY_CHORDS, createChordDrill, judgeStrum, chordMidis, ringsLikeStrings } from '../core/chords.js';
 import { skillId } from '../core/skills.js';
 import { practiced } from './practice.js';
+import { sfToMidi } from '../core/notes.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, createManual } from './mic-util.js';
 
 const RING_MS = 200;   // через столько после удара струны звенят ровно и их можно сравнить
@@ -69,7 +70,7 @@ export async function run(stage, step, app, ui) {
       if (frame && !ringsLikeStrings(frame, chordMidis(p.chord))) return; // хлопок, стук или голос, а не струны
       react(p, drill.strum(judgeStrum({ frame, freq: ev.freq, chord: p.chord, other: p.other })));
     });
-  });
+  }, () => { const p = drill.phase(); return !p || p.part === 'shape' ? null : p.part === 'strings' ? [sfToMidi(p.sf)] : chordMidis(p.chord); });
   ui.onCancel(() => { fb.destroy(); app.audio.synth.cancel?.(); });
   let held = false;
   ui.onExplain({ pause() { held = open; setOpen(false); checking = false; }, resume() { if (held) setOpen(true); } });

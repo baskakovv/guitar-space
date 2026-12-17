@@ -9,7 +9,7 @@ import { demoSequence, fingersUsed } from '../ui/visuals/geometry.js';
 import { isFirstPlay } from '../core/lesson.js';
 import { startTempo } from '../core/tempo.js';
 import { createPlayLogic } from './play-logic.js';
-import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, createManual } from './mic-util.js';
+import { stringFromOnset, openMidis, ensureMic, micOk, listen, voiceTalking, muteFor, createManual } from './mic-util.js';
 
 const ICON_GROUP = (finger) => (finger === 'p' ? 'p' : 'fingers');
 const TIPS = {
@@ -164,7 +164,7 @@ export async function run(stage, step, app, ui) {
       const now = performance.now();
       if (now - lastWrongSay > 5000) { lastWrongSay = now; ui.say(common.wrongString[string - 1], 'oops'); }
     }
-  });
+  }, () => openMidis([phase === 'together' ? togetherCur : phase === 'solo' ? logic.expected() : null]));
   const iv = setInterval(() => {
     if (!ui.alive() || phase !== 'solo' || demoing || app.explainPaused) return;
     if (logic.tick(performance.now()) === 'idle') { if (!micOk(app)) manual.show(); ui.idleHint(); } // при работающем микрофоне — только подсказка: дальше играем

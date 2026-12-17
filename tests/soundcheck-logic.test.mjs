@@ -19,8 +19,11 @@ test('итог: сильное эхо — наушники (озвучка bad)'
     assert.equal(showPhones(v), true);
   }
 });
-test('итог: «эхо ещё слышно» при 10–15 дБ или 1–2 ложных, даже при 5 из 5', () => {
-  for (const r of [{ erleDb: 12, heard: 5, falseEvents: 0 }, { erleDb: 25, heard: 5, falseEvents: 1 }, { erleDb: 25, heard: 5, falseEvents: 2 }]) {
+test('итог: одна лишняя нота за всю проверку — случайность, а не «эхо слышно»', () => {
+  assert.equal(verdictOf({ erleDb: 25, heard: 5, falseEvents: 1 }).kind, 'great');
+});
+test('итог: «эхо ещё слышно» при 10–15 дБ или 2 ложных, даже при 5 из 5', () => {
+  for (const r of [{ erleDb: 12, heard: 5, falseEvents: 0 }, { erleDb: 25, heard: 5, falseEvents: 2 }]) {
     const v = verdictOf(r);
     assert.equal(v.kind, 'partly', JSON.stringify(r));
     assert.equal(v.ok, false);
@@ -99,10 +102,11 @@ test('счётчик: пять нот завершают фазу, шестая 
 // ---- ход проверки с поддельными say/mic/synth и виртуальным временем ----
 function harness({ notesAt = [], speechOnsetsAt = [], speechWindows = [], withApi = true, silent = false } = {}) {
   const log = [];
-  let clock = 0, speaking = false;
+  let clock = 0, speaking = false, hint = null;
   const mic = createFakeMic();
   if (withApi) {
     mic.listening = (v) => log.push(`listening:${v}`);
+    mic.expect = (fn) => { hint = fn; return () => { hint = null; log.push('expect:off'); }; };
     mic.aecState = () => ({ converged: true, erleDb: 22, delayMs: 140 });
   } else {
     mic.aec = { converged: true, erleDb: 18, delayMs: 130 };
@@ -125,7 +129,7 @@ function harness({ notesAt = [], speechOnsetsAt = [], speechWindows = [], withAp
     whoosh: () => log.push('whoosh'), playOrchestra: () => log.push('orchestra'), playAccompaniment: () => log.push('accompaniment'),
     ui: { status() {}, progress() {}, paint() {} },
   });
-  return { run, log, now: () => clock };
+  return { run, log, now: () => clock, hint: () => hint?.() ?? null };
 }
 
 test('ход: say дорассказал до «вжух»; listening(false) в фазе слушаю, listening(true) в фазе игры', async () => {
@@ -141,6 +145,12 @@ test('ход: say дорассказал до «вжух»; listening(false) в 
   assert.equal(stat.heard, 5);
   assert.equal(stat.erleDb, 22);
   assert.equal(L.at(-1), 'listening:false', 'в конце никто не слушает: фильтр снова учится (listening(true) замораживает его)');
+});
+test('ход: ухо знает, что ждём первую струну, — только пока она нужна; после проверки подсказка снята', async () => {
+  const h = harness({ notesAt: [16, 17, 18, 19, 20] }), seen = new Set();
+  const iv = h.log.push.bind(h.log); h.log.push = (x) => { seen.add(`${/^onset/.test(x) ? 'игра' : x}:${h.hint()}`); return iv(x); };
+  await h.run();
+  assert.ok(seen.has('orchestra:null'), [...seen].join(' ')); assert.ok(seen.has('игра:64')); assert.ok(h.log.includes('expect:off'));
 });
 test('ход: онсеты во время речи Аккордия не считаются ни в одной фазе', async () => {
   // say(listen): 0–3 с; слушаю 3–11; say(play) 11–14; играет 14+

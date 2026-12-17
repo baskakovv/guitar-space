@@ -3,17 +3,38 @@ import assert from 'node:assert/strict';
 import { createMic } from '../app/js/audio/mic.js';
 
 const SR = 44100, N = 4096;
-const silence = () => new Float32Array(N);
-const sine = (f, a = 0.5) => Float32Array.from({ length: N }, (_, i) => a * Math.sin((2 * Math.PI * f * i) / SR));
-const flat = () => new Float32Array(N).fill(0.5); // громко, но без высоты тона
+// Сигнал — функция абсолютного отсчёта: микрофон слышит непрерывный звук, а не застывшие кадры
+const silence = () => () => 0;
+/** Щипок струны в тот отсчёт, когда сигнал впервые спросили: основной тон и обертоны, нарастает за 3 мс, медленно гаснет. */
+function string(f, a = 0.5) {
+  let from = null;
+  return (i) => {
+    from ??= i; const t = (i - from) / SR; let v = 0;
+    for (let h = 1; h <= 6; h++) v += (Math.sin(2 * Math.PI * f * h * t + h) / h) * Math.exp(-t * (0.5 + 0.4 * h));
+    return 0.5 * a * v * Math.min(1, t / 0.003);
+  };
+}
+/** Услышанные ноты → midi (хлопок — null). */
+const midis = (onsets) => onsets.map((o) => o.freq && Math.round(69 + 12 * Math.log2(o.freq / 440)));
+const mix = (...xs) => (i) => xs.reduce((v, x) => v + x(i), 0);
+const hiss = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return 2 * (x - Math.floor(x)) - 1; };
+const quiet = () => (i) => 0.0004 * hiss(i); // тихая комната
+/** Хлопок: шумный удар без высоты, спадает за ~40 мс от отсчёта from. */
+const clap = (from, a = 0.6) => (i) => quiet()(i) + (i >= from ? a * Math.exp(-(i - from) / (0.012 * SR)) * hiss(i + 7) : 0);
+/** Последние 32768 отсчётов непрерывного сигнала, как у анализатора. */
+function tape() {
+  const buf = new Float32Array(32768);
+  return { buf, add(sig, from, n) { buf.copyWithin(0, n); for (let i = 0; i < n; i++) buf[buf.length - n + i] = sig(from + i); }, read: (b) => b.set(buf.subarray(buf.length - b.length)) };
+}
+const near = (got, want, tol) => assert.ok(Math.abs(got - want) <= tol, `${got} вместо ${want} ±${tol}`);
 
 function setup({ gum, state = 'running', analyserThrows = false } = {}) {
-  let frame = silence();
-  let t = 0;
+  const line = tape();
+  let t = 0, pos = 0;
   let tickFn = null;
   const tracks = [{ stopped: false, stop() { this.stopped = true; } }];
   const stream = { getTracks: () => tracks };
-  const analyser = { fftSize: 0, getFloatTimeDomainData: (b) => b.set(frame.subarray(0, b.length)) };
+  const analyser = { fftSize: 0, getFloatTimeDomainData: line.read };
   const ctx = {
     state, sampleRate: SR,
     resume: async () => { ctx.state = 'running'; },
@@ -26,9 +47,10 @@ function setup({ gum, state = 'running', analyserThrows = false } = {}) {
   const mic = createMic(ctx, { now: () => t, setInterval: (f) => { tickFn = f; return 1; } });
   const ev = { note: [], onset: [], level: [] };
   for (const k of Object.keys(ev)) mic.on(k, (e) => ev[k].push(e));
-  // один кадр анализа: время t, затем буфер
-  const step = (buf, dt = 30) => { t += dt; frame = buf; tickFn(); };
-  return { mic, ctx, ev, step, tracks, md, get calls() { return calls; }, setT: (v) => { t = v; } };
+  // один тик: прошло dt мс, всё это время звучал sig
+  const step = (sig, dt = 30) => { t += dt; const to = Math.round((t * SR) / 1000); line.add(sig, pos, to - pos); pos = to; tickFn(); };
+  const run = (sig, ms) => { for (let x = 0; x < ms; x += 30) step(sig); };
+  return { mic, ctx, ev, step, run, at: () => pos, tracks, md, get calls() { return calls; }, setT: (v) => { t = v; } };
 }
 const err = (name) => Object.assign(new Error(name), { name });
 
@@ -68,79 +90,109 @@ test('graph setup failure stops tracks and reports unavailable', async () => {
   assert.ok(s.tracks.every((t) => t.stopped));
 });
 
-test('attack + two stable frames -> exactly one onset at attack time', async () => {
+test('щипок: ровно один онсет, во время удара, с высотой; пока струна тянется — события note', async () => {
   const s = setup(); await s.mic.start();
-  s.step(silence()); s.step(silence());
-  s.step(sine(110)); const attackT = 90;
-  s.step(sine(110.5)); s.step(sine(110)); s.step(silence()); s.step(silence()); s.step(silence());
+  s.run(quiet(), 300); s.run(string(110), 400);
   assert.equal(s.ev.onset.length, 1);
-  assert.equal(s.ev.onset[0].tMs, attackT);
-  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
-  assert.ok(s.ev.note.length >= 2);
-  assert.ok(s.ev.level.length >= 8);
+  near(s.ev.onset[0].tMs, 300, 20); near(s.ev.onset[0].freq, 110, 1);
+  assert.ok(s.ev.note.length >= 2); assert.ok(s.ev.level.length >= 20);
 });
 
-test('attack without pitch -> onset freq null at >= 150 ms', async () => {
+test('новая струна поверх громко звенящей прошлой: громкость почти не выросла, а щипок слышен', async () => {
   const s = setup(); await s.mic.start();
-  s.step(silence()); s.step(flat());           // атака t=60
-  for (let i = 0; i < 4; i++) s.step(silence()); // t=90..180 (120 мс после атаки)
-  assert.equal(s.ev.onset.length, 0);
-  s.step(silence());                           // t=210: ровно 150 мс
-  assert.equal(s.ev.onset.length, 1);
-  assert.equal(s.ev.onset[0].freq, null);
-  assert.equal(s.ev.onset[0].tMs, 60);
+  const low = string(146.83, 0.5), high = string(329.63, 0.2);
+  s.run(quiet(), 300); s.run(low, 500); s.run(mix(low, high), 400);
+  assert.deepEqual(midis(s.ev.onset), [50, 64]);
+  near(s.ev.onset[1].tMs, 810, 25);
+});
+
+test('тихий микрофон планшета: струна в 25 раз тише прежнего порога громкости всё равно слышна', async () => {
+  const s = setup(); await s.mic.start();
+  const room = (i) => 0.00004 * hiss(i), soft = string(196, 0.002);
+  s.run(room, 300); s.run(mix(room, soft), 400);
+  assert.equal(s.ev.onset.length, 1); near(s.ev.onset[0].freq, 196, 1.5);
+});
+
+test('хлопок — онсет без высоты, во время удара', async () => {
+  const s = setup(); await s.mic.start();
+  s.run(quiet(), 300); s.run(clap(s.at()), 400);
+  assert.equal(s.ev.onset.length, 1); assert.equal(s.ev.onset[0].freq, null); near(s.ev.onset[0].tMs, 300, 25);
+});
+
+test('тихий микрофон планшета: хлопок тоже слышен, а шорох тихой комнаты — нет', async () => {
+  const s = setup(); await s.mic.start();
+  const room = (i) => 0.00004 * hiss(i), from = Math.round(0.9 * SR);
+  s.run(room, 900); assert.equal(s.ev.onset.length, 0);
+  s.run((i) => room(i) + clap(from, 0.02)(i) - quiet()(i), 400);
+  assert.equal(s.ev.onset.length, 1); assert.equal(s.ev.onset[0].freq, null);
+});
+
+test('удар по трём струнам, которые ждёт шаг: один онсет, и поверх ещё звенящего аккорда тоже', async () => {
+  const s = setup(); await s.mic.start(); s.mic.expect(() => [55, 60, 64]);
+  const chord = (a) => mix(...[55, 60, 64].map((m) => string(440 * 2 ** ((m - 69) / 12), a)));
+  const one = chord(0.02), two = chord(0.02);
+  s.run(quiet(), 300); s.run(one, 600); s.run(mix(one, two), 400);
+  assert.equal(s.ev.onset.length, 2); near(s.ev.onset[1].tMs, 900, 30);
 });
 
 test('mute before attack -> no note/onset, level continues', async () => {
   const s = setup(); await s.mic.start();
-  s.step(silence()); s.mic.mute();
-  s.step(sine(110)); s.step(sine(110)); for (let i = 0; i < 6; i++) s.step(silence());
+  s.run(quiet(), 300); s.mic.mute(); s.run(string(110), 400);
   assert.equal(s.ev.onset.length + s.ev.note.length, 0);
-  assert.ok(s.ev.level.length >= 9);
+  assert.ok(s.ev.level.length >= 20);
 });
 
-test('mute while onset pending -> no onset, even after unmute', async () => {
+test('щипок был, пока микрофон заглушен, — не выдаётся и после unmute; следующий слышен', async () => {
   const s = setup(); await s.mic.start();
-  s.step(silence()); s.step(flat());
-  s.mic.mute();
-  for (let i = 0; i < 8; i++) s.step(silence());
-  s.mic.unmute();
-  for (let i = 0; i < 8; i++) s.step(silence());
+  s.run(quiet(), 300); const x = string(110); s.step(x); s.mic.mute(); s.step(x); s.mic.unmute(); s.run(x, 400);
   assert.equal(s.ev.onset.length, 0);
+  s.run(mix(x, string(247)), 300);
+  assert.deepEqual(midis(s.ev.onset), [59]);
 });
 
-test('new attack while one is pending flushes the pending onset first', async () => {
+test('два хлопка и две струны через 150 мс: оба события, каждое в своё время', async () => {
   const s = setup(); await s.mic.start();
-  s.step(silence()); s.step(flat());           // атака t=60
-  s.step(silence()); s.step(silence()); s.step(silence()); // 90, 120, 150
-  assert.equal(s.ev.onset.length, 0);
-  s.step(flat());                              // t=180: 120 мс после атаки, таймаут (150) ещё не вышел
-  // onset мог появиться только из-за новой атаки
-  assert.equal(s.ev.onset.length, 1);
-  assert.equal(s.ev.onset[0].tMs, 60);
-  assert.equal(s.ev.onset[0].freq, null);
+  s.run(quiet(), 300); s.run(clap(s.at()), 150); s.run(clap(s.at()), 400);
+  assert.deepEqual(s.ev.onset.map((o) => o.freq), [null, null]); near(s.ev.onset[0].tMs, 300, 25); near(s.ev.onset[1].tMs, 450, 25);
+  const n = setup(); await n.mic.start(); n.run(quiet(), 300); n.run(string(196), 150); n.run(string(247), 400);
+  assert.deepEqual(midis(n.ev.onset), [55, 59]);
+});
+
+test('экран был занят: тик опоздал на 400 мс — щипок не потерян и время верное', async () => {
+  const s = setup(); await s.mic.start();
+  s.run(quiet(), 300); const x = string(196); s.step(x, 400); s.run(x, 120);
+  assert.equal(s.ev.onset.length, 1); near(s.ev.onset[0].tMs, 300, 25); near(s.ev.onset[0].freq, 196, 1.5);
+});
+
+test('expect: шаг ждёт ноту — из двух струн сразу выбрана она; снятая подсказка не действует; ошибка шага не роняет микрофон', async () => {
+  const both = () => mix(string(246.94, 0.5), string(329.63, 0.3));
+  const hear = async (fn) => { const s = setup(); await s.mic.start(); const off = fn && s.mic.expect(fn); s.run(quiet(), 300); s.run(both(), 400); off?.(); return midis(s.ev.onset); };
+  assert.deepEqual(await hear(() => [64]), [64]); assert.deepEqual(await hear(() => [59]), [59]);
+  assert.equal((await hear(() => { throw new Error('шаг закрыт'); })).length, 1);
+  const s = setup(); await s.mic.start(); const a = s.mic.expect(() => [64]), b = s.mic.expect(() => [59]); a(); // старый шаг снимает только своё
+  s.run(quiet(), 300); s.run(both(), 400); assert.deepEqual(midis(s.ev.onset), [59]); b();
 });
 
 test('ticks are skipped while ctx is not running', async () => {
   const s = setup(); await s.mic.start();
   s.ctx.state = 'suspended';
-  s.step(flat());
+  s.step(string(110));
   assert.equal(s.ev.level.length, 0);
 });
 
 // ---------- Task 7b: путь через AEC-ворклет ----------
 import { AEC_BLOCK } from '../app/js/core/aec.js';
 function setupAec({ headphones = false, worklet = true, playlog = null, sr = SR, deps = {} } = {}) {
-  const frames = { raw: silence(), res: silence(), echo: new Float32Array(2048) };
-  let t = 0, tickFn = null, ctxTime = 0;
+  const frames = { raw: tape(), res: tape(), echo: tape() };
+  let t = 0, tickFn = null, pos = 0;
   const node = (kind) => ({ kind, edges: [], connect(dest, out = 0, inp = 0) { this.edges.push({ dest, out, inp }); if (dest?.isAnalyser) dest.from = { node: this, out }; return dest; } });
   const pick = (from) => (from?.node.kind === 'src' ? frames.raw : from?.out === 0 ? frames.res : frames.echo);
   const ctx = {
-    state: 'running', sampleRate: sr, get currentTime() { return ctxTime; },
+    state: 'running', sampleRate: sr, get currentTime() { return pos / sr; },
     resume: async () => {},
     audioWorklet: worklet ? { addModule: async (u) => { ctx.loaded = u; } } : undefined,
     createMediaStreamSource: () => node('src'),
-    createAnalyser: () => { const a = { isAnalyser: true, fftSize: 2048, from: null, getFloatTimeDomainData: (b) => { const f = pick(a.from); b.set(f.subarray(f.length - b.length)); } }; return a; },
+    createAnalyser: () => { const a = { isAnalyser: true, fftSize: 2048, from: null, getFloatTimeDomainData: (b) => pick(a.from).read(b) }; return a; },
   };
   let wn = null;
   class FakeWorklet {
@@ -157,17 +209,15 @@ function setupAec({ headphones = false, worklet = true, playlog = null, sr = SR,
   });
   const ev = { note: [], onset: [], level: [] };
   const offs = Object.keys(ev).map((k) => mic.on(k, (e) => ev[k].push(e)));
-  // кадр: остаток res, оценка эха echo (громкость в дБ относительно остатка), сырой микрофон raw
-  const step = ({ res = silence(), echoDb = null, raw = res } = {}, dt = 30) => {
-    t += dt; ctxTime += dt / 1000;
-    frames.res = res; frames.raw = raw;
-    const r = Math.sqrt(res.reduce((s, x) => s + x * x, 0) / res.length);
-    frames.echo = new Float32Array(2048).fill(echoDb == null ? 0 : r * Math.pow(10, echoDb / 20));
-    tickFn();
+  // один тик: остаток res, оценка эха (echo — свой сигнал или echoDb — громкость относительно остатка), сырой микрофон raw
+  const step = ({ res = silence(), echoDb = null, echo = null, raw = res } = {}, dt = 30) => {
+    t += dt; const to = Math.round((t * sr) / 1000), n = to - pos, g = echoDb == null ? 0 : Math.pow(10, echoDb / 20);
+    frames.res.add(res, pos, n); frames.raw.add(raw, pos, n); frames.echo.add(echo ?? ((i) => g * res(i)), pos, n);
+    pos = to; tickFn();
   };
-  return { mic, ctx, ev, step, master, get node() { return wn; }, setHeadphones: (v) => { hp = v; }, offAll: () => offs.forEach((f) => f()) };
+  const run = (x, ms) => { for (let k = 0; k < ms; k += 30) step(x); };
+  return { mic, ctx, ev, step, run, at: () => pos, master, get node() { return wn; }, setHeadphones: (v) => { hp = v; }, offAll: () => offs.forEach((f) => f()) };
 }
-const quiet = () => new Float32Array(N).fill(0.0004);
 
 test('aec: граф — микрофон во вход 0, мастер во вход 1, анализаторы на выходах 0 и 1', async () => {
   const s = setupAec();
@@ -183,66 +233,42 @@ test('aec: граф — микрофон во вход 0, мастер во вх
   assert.equal(s.mic.aec.active, true);
 });
 
-test('aec: атака проходит, только если остаток выше оценки эха на 12 дБ', async () => {
+test('aec: звук, который целиком объясняет оценка эха, — не щипок; note — с запасом 12 дБ', async () => {
   const s = setupAec(); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  s.step({ res: sine(110), echoDb: -9 }); s.step({ res: sine(110), echoDb: -9 }); s.step({ res: sine(110), echoDb: -9 });
-  for (let i = 0; i < 9; i++) s.step({ res: quiet() });
-  assert.equal(s.ev.onset.length, 0, 'эхо −9 дБ: отброшено');
-  assert.equal(s.ev.note.length, 0);
-  s.step({ res: sine(110), echoDb: -14 }); s.step({ res: sine(110), echoDb: -14 }); s.step({ res: sine(110), echoDb: -14 });
-  assert.equal(s.ev.onset.length, 1, 'остаток выше эха на 14 дБ: принято');
-  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
-  assert.ok(s.ev.note.length >= 1);
+  s.run({ res: quiet() }, 300); s.run({ res: string(110), echoDb: 0 }, 400); s.run({ res: quiet() }, 300);
+  assert.equal(s.ev.onset.length, 0); assert.equal(s.ev.note.length, 0);
+  s.run({ res: string(110), echoDb: -14 }, 400);
+  assert.equal(s.ev.onset.length, 1); near(s.ev.onset[0].freq, 110, 1); assert.ok(s.ev.note.length >= 1);
 });
 
-test('aec: нота из playlog (±40 центов) принимается только при запасе ≥ 15 дБ у атаки', async () => {
-  const notes = [];
-  const playlog = { matches: (f, t, d) => notes.some((n) => Math.abs(1200 * Math.log2(f / n)) <= 40), activeAt: () => notes.map((freq) => ({ freq })) };
-  const s = setupAec({ playlog }); await s.mic.start();
-  notes.push(110 * Math.pow(2, 30 / 1200));
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  for (let i = 0; i < 3; i++) s.step({ res: sine(110), echoDb: -13 }); // 13 дБ: выше гейта 12, но ниже 15
-  for (let i = 0; i < 9; i++) s.step({ res: quiet() });
-  assert.equal(s.ev.onset.length, 0, 'совпала с нотой приложения → эхо');
-  for (let i = 0; i < 3; i++) s.step({ res: sine(110), echoDb: -17 });
-  assert.equal(s.ev.onset.length, 1, '17 дБ → это ребёнок в унисон');
-  notes.length = 0;
-  for (let i = 0; i < 9; i++) s.step({ res: quiet() });
-  for (let i = 0; i < 3; i++) s.step({ res: sine(110), echoDb: -13 });
-  assert.equal(s.ev.onset.length, 2, 'без ноты в playlog хватает 12 дБ');
+test('aec: остаток оркестра не тише ребёнка, но на других частотах — струна слышна (прежний гейт требовал 12 дБ)', async () => {
+  const s = setupAec(); await s.mic.start();
+  const band = mix(string(440, 0.2), string(554.4, 0.2)), kid = string(196, 0.3);
+  s.mic.expect(() => [55]);
+  s.run({ res: quiet() }, 300); s.run({ res: band, echo: band }, 400); s.run({ res: mix(band, kid), echo: band }, 400);
+  assert.deepEqual(midis(s.ev.onset), [55]);
 });
 
-test('aec: playlog — решение по запасу у атаки: эхо приложения догнало ребёнка, нота всё равно принята', async () => {
-  const notes = [110];
-  const playlog = { matches: (f) => notes.some((n) => Math.abs(1200 * Math.log2(f / n)) <= 40) };
-  const s = setupAec({ playlog }); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  s.step({ res: sine(110), echoDb: -30 }); // атака чистая (запас 30 дБ)
-  s.step({ res: sine(110), echoDb: -4 }); s.step({ res: sine(110), echoDb: -4 }); // эхо той же ноты пришло
-  assert.equal(s.ev.onset.length, 1);
-  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
+test('aec: нота самой игры (playlog), пробившаяся через подавитель, не засчитана; её же ждёт шаг и она громкая — это ребёнок', async () => {
+  const playlog = { matches: (f) => Math.abs(1200 * Math.log2(f / 110)) <= 40, activeAt: () => [{ freq: 110 }] };
+  const hear = async (echoDb, want) => { const s = setupAec({ playlog }); await s.mic.start(); if (want) s.mic.expect(() => [want]); s.run({ res: quiet() }, 300); s.run({ res: string(111), echoDb }, 400); return s.ev; };
+  assert.equal((await hear(-13, null)).onset.filter((o) => o.freq).length, 0, 'не ждём — это эхо');
+  assert.equal((await hear(-5, 45)).onset.filter((o) => o.freq).length, 0, 'ждём, но вся громкость — от эха');
+  const kid = await hear(-17, 45); assert.equal(kid.onset.filter((o) => o.freq).length, 1, 'в унисон с игрой'); assert.ok(kid.note.length >= 1);
+  assert.equal((await hear(-13, 45)).note.length, 0, 'note: нота приложения — с запасом 15 дБ');
 });
 
 test('aec: время онсета учитывает задержку ворклета (2 блока + 1 блок постфильтра)', async () => {
-  const s = setupAec(); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  s.step({ res: sine(110) }); s.step({ res: sine(110) }); s.step({ res: sine(110) });
-  assert.equal(s.ev.onset.length, 1);
-  assert.ok(Math.abs(s.ev.onset[0].tMs - (90 - ((3 * AEC_BLOCK) / SR) * 1000)) < 1e-6, String(s.ev.onset[0].tMs));
-  const s2 = setupAec({ deps: { aecPost: false } }); await s2.mic.start();
+  const at = async (deps) => { const s = setupAec({ deps }); await s.mic.start(); s.run({ res: quiet() }, 300); s.run({ res: string(110) }, 400); assert.equal(s.ev.onset.length, 1); return [s.ev.onset[0].tMs, s]; };
+  const [raw] = await at({ headphones: () => true }), [post] = await at({}), [plain, s2] = await at({ aecPost: false });
   assert.equal(s2.node.options.processorOptions.post, false);
-  s2.step({ res: quiet() }); s2.step({ res: quiet() });
-  s2.step({ res: sine(110) }); s2.step({ res: sine(110) }); s2.step({ res: sine(110) });
-  assert.ok(Math.abs(s2.ev.onset[0].tMs - (90 - ((2 * AEC_BLOCK) / SR) * 1000)) < 1e-6);
+  near(raw - post, ((3 * AEC_BLOCK) / SR) * 1000, 1e-6); near(raw - plain, ((2 * AEC_BLOCK) / SR) * 1000, 1e-6); near(raw, 300, 20);
 });
 
 test('aec: «наушники» — сырой микрофон без гейта и задержки; ворклету уходит enable:false', async () => {
   const s = setupAec({ headphones: true }); await s.mic.start();
-  s.step({ res: quiet(), raw: quiet() }); s.step({ res: quiet(), raw: quiet() });
-  for (let i = 0; i < 3; i++) s.step({ res: quiet(), raw: sine(110), echoDb: 0 });
-  assert.equal(s.ev.onset.length, 1);
-  assert.equal(s.ev.onset[0].tMs, 90);
+  s.run({ res: quiet(), raw: quiet() }, 300); s.run({ res: quiet(), raw: string(110), echo: string(110) }, 400);
+  assert.equal(s.ev.onset.length, 1); near(s.ev.onset[0].tMs, 300, 20);
   assert.ok(s.node.port.sent.some((m) => m.type === 'enable' && m.on === false));
   assert.equal(s.mic.aec.active, false);
   s.setHeadphones(false);
@@ -254,8 +280,7 @@ test('aec: «наушники» — сырой микрофон без гейт�
 test('aec: без AudioWorklet — прежний сырой путь', async () => {
   const s = setupAec({ worklet: false }); await s.mic.start();
   assert.equal(s.node, null);
-  s.step({ res: quiet(), raw: quiet() }); s.step({ res: quiet(), raw: quiet() });
-  for (let i = 0; i < 3; i++) s.step({ res: quiet(), raw: sine(110), echoDb: 0 });
+  s.run({ res: quiet() }, 300); s.run({ res: quiet(), raw: string(110) }, 400);
   assert.equal(s.ev.onset.length, 1);
   assert.equal(s.mic.aec.active, false);
 });
@@ -311,56 +336,39 @@ test('aec: забытый listening(true) без подписчиков онсе
   assert.equal(s.node.port.sent.filter((m) => m.type === 'learn').at(-1).on, true);
 });
 
-test('aec: отвергнутая атака эха не занимает паузу после атаки; ребёнок через 60 мс принят', async () => {
+test('aec: эхо ноты игры не занимает паузу после щипка; ребёнок через 60 мс слышен', async () => {
   const s = setupAec(); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  s.step({ res: sine(220, 0.05), echoDb: 0 }); // атака эха (гейт закрыт) — t=90
-  s.step({ res: sine(220, 0.05), echoDb: 0 });
-  s.step({ res: sine(110, 0.5), echoDb: -30 }); // t=150: ребёнок, 60 мс спустя
-  s.step({ res: sine(110, 0.5), echoDb: -30 }); s.step({ res: sine(110, 0.5), echoDb: -30 });
-  assert.equal(s.ev.onset.length, 1);
-  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
+  const app = string(220, 0.05);
+  s.run({ res: quiet() }, 300); s.run({ res: app, echo: app }, 60); s.run({ res: mix(app, string(147)), echo: app }, 400);
+  assert.deepEqual(midis(s.ev.onset), [50]);
 });
 
-test('aec: повторная «атака» той же высоты сразу после принятой ноты — та же нота (одна)', async () => {
+/** Та же струна дважды через 150 мс (вторая громче), затем другая. */
+const twice = (s, echoOf) => {
+  const go = (f, a, ms) => s.run({ res: string(f, a), raw: string(f, a), echo: echoOf?.(f, a) ?? silence() }, ms);
+  s.run({ res: quiet(), raw: quiet() }, 300); go(110, 0.1, 150); go(110, 0.4, 400);
+  return s.ev.onset.length;
+};
+test('aec: пока звучит игра, повторная «атака» той же высоты сразу после принятой — та же нота; другая высота — новая', async () => {
   const s = setupAec(); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  for (let i = 0; i < 3; i++) s.step({ res: sine(110, 0.1), echoDb: -30 }); // нота принята
-  for (let i = 0; i < 2; i++) s.step({ res: sine(110, 0.04), echoDb: -30 });
-  for (let i = 0; i < 3; i++) s.step({ res: sine(110.5, 0.3), echoDb: -30 }); // уровень снова вырос (через 150 мс)
-  for (let i = 0; i < 8; i++) s.step({ res: quiet() });
-  assert.equal(s.ev.onset.length, 1, JSON.stringify(s.ev.onset));
-  // а другая высота сразу после — новая нота
-  for (let i = 0; i < 3; i++) s.step({ res: sine(165, 0.3), echoDb: -30 });
+  assert.equal(twice(s, (f, a) => string(f, a * 0.03)), 1, JSON.stringify(s.ev.onset));
+  s.run({ res: string(165, 0.3), echoDb: -30 }, 300);
   assert.equal(s.ev.onset.length, 2);
 });
 
 test('aec: эха нет (наушники; приложение молчит) — та же струна дважды быстрее 250 мс: обе ноты', async () => {
-  const twice = (s, echoDb) => {
-    s.step({ res: quiet(), raw: quiet() }); s.step({ res: quiet(), raw: quiet() });
-    for (let i = 0; i < 3; i++) s.step({ res: sine(110, 0.1), raw: sine(110, 0.1), echoDb }); // первая нота
-    for (let i = 0; i < 2; i++) s.step({ res: sine(110, 0.04), raw: sine(110, 0.04), echoDb });
-    for (let i = 0; i < 3; i++) s.step({ res: sine(110.5, 0.3), raw: sine(110.5, 0.3), echoDb }); // снова через 150 мс
-    for (let i = 0; i < 8; i++) s.step({ res: quiet(), raw: quiet() });
-  };
   const hp = setupAec({ headphones: true }); await hp.mic.start();
-  twice(hp, null);
-  assert.equal(hp.ev.onset.length, 2, `наушники: ${JSON.stringify(hp.ev.onset)}`);
+  assert.equal(twice(hp), 2, `наушники: ${JSON.stringify(hp.ev.onset)}`);
   const silent = setupAec(); await silent.mic.start();
-  twice(silent, null); // AEC включён, но оценка эха нулевая: приложение молчит
-  assert.equal(silent.ev.onset.length, 2, `без эха: ${JSON.stringify(silent.ev.onset)}`);
+  assert.equal(twice(silent), 2, `без эха: ${JSON.stringify(silent.ev.onset)}`); // AEC включён, но оценка эха нулевая: приложение молчит
 });
 
-test('aec: атака без высоты — только с запасом ≥ 15 дБ', async () => {
-  const s = setupAec(); await s.mic.start();
-  s.step({ res: quiet() }); s.step({ res: quiet() });
-  s.step({ res: flat(), echoDb: -13 });
-  for (let i = 0; i < 9; i++) s.step({ res: quiet() });
-  assert.equal(s.ev.onset.length, 0, '13 дБ без высоты — не принято');
-  s.step({ res: flat(), echoDb: -20 });
-  for (let i = 0; i < 9; i++) s.step({ res: quiet() });
-  assert.equal(s.ev.onset.length, 1);
-  assert.equal(s.ev.onset[0].freq, null);
+test('aec: хлопок — только с запасом ≥ 15 дБ над эхом', async () => {
+  for (const [db, n] of [[-13, 0], [-20, 1]]) {
+    const s = setupAec(); await s.mic.start();
+    s.run({ res: quiet(), echoDb: db }, 300); s.run({ res: clap(s.at()), echoDb: db }, 400);
+    assert.equal(s.ev.onset.length, n, `${db} дБ`); if (n) assert.equal(s.ev.onset[0].freq, null);
+  }
 });
 
 test('aec: фильтр восстанавливается из хранилища при старте и сохраняется в конце окна настройки, если хорошо работает', async () => {
@@ -419,33 +427,27 @@ test('aec: фильтр учится только в окне настройки
   assert.equal(learn().at(-1), false, 'пока слушает — состояние фильтра не включает обучение');
 });
 
-test('aec: шаг слушает, а фильтр не сошёлся 1,5 с — сырой микрофон без гейта; сошёлся — снова AEC', async () => {
-  const s = setupAec(); await s.mic.start();
-  const loudRaw = () => sine(110, 0.3);
+test('aec: шаг слушает, а фильтр не сошёлся — сырой микрофон, но ноты самой игры не слушает; сошёлся — снова AEC', async () => {
+  const app = [];
+  const s = setupAec({ playlog: { matches: () => false, activeAt: () => app.map((freq) => ({ freq })) }, deps: { fallbackMs: 600 } }); await s.mic.start();
+  const still = { res: quiet(), raw: quiet(), echoDb: 0 }, kid = (f) => ({ res: string(f, 0.3), raw: string(f, 0.3), echoDb: 0 });
   s.mic.listening(true);
-  // 1,2 с: остаток «утонул» в оценке эха (осторожный гейт) — ребёнка не слышно
-  for (let i = 0; i < 38; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
-  s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 }); s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 }); s.step({ res: sine(110, 0.3), raw: loudRaw(), echoDb: 0 });
-  for (let i = 0; i < 5; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
-  assert.equal(s.ev.onset.length, 0, 'до 1,5 с — осторожный гейт');
-  assert.equal(s.mic.aecState().fallback, false);
-  for (let i = 0; i < 10; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
-  assert.equal(s.mic.aecState().fallback, true, 'после 1,5 с — запасной путь');
-  s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 });
-  assert.equal(s.ev.onset.length, 1, 'ребёнок слышен по сырому микрофону');
-  assert.ok(Math.abs(s.ev.onset[0].freq - 110) < 1);
-  for (let i = 0; i < 10; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
+  // остаток «утонул» в оценке эха — ребёнка не слышно
+  s.run(still, 120); s.run(kid(110), 240); s.run(still, 180);
+  assert.equal(s.ev.onset.length, 0, 'пока ждём фильтр'); assert.equal(s.mic.aecState().fallback, false);
+  s.run(still, 600); assert.equal(s.mic.aecState().fallback, true, 'не дождались — запасной путь');
+  s.run({ ...still, raw: string(110, 0.3) }, 300);
+  assert.deepEqual(midis(s.ev.onset), [45], 'ребёнок слышен по сырому микрофону');
+  s.run(still, 300); app.push(196); s.run({ ...still, raw: string(196, 0.3) }, 300);
+  assert.equal(s.ev.onset.filter((o) => o.freq).length, 1, 'это играет само приложение'); app.length = 0;
+  s.run(still, 300); const n = s.ev.onset.length;
   s.node.port.onmessage({ data: { type: 'state', state: { delayMs: 100, erleDb: 22, converged: true } } });
-  s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 }); // смена источника: скачок уровня — не атака
-  assert.equal(s.mic.aecState().fallback, false, 'сошёлся — снова AEC');
-  for (let i = 0; i < 3; i++) s.step({ res: quiet(), raw: loudRaw(), echoDb: 0 });
-  assert.equal(s.ev.onset.length, 1, 'сырой микрофон больше не слушаем');
+  s.run({ ...still, raw: string(110, 0.3) }, 300);
+  assert.equal(s.mic.aecState().fallback, false, 'сошёлся — снова AEC'); assert.equal(s.ev.onset.length, n, 'сырой микрофон больше не слушаем');
   // шаг кончился — запасной путь выключен сразу
   s.node.port.onmessage({ data: { type: 'state', state: { delayMs: 100, erleDb: 3, converged: false } } });
-  for (let i = 0; i < 60; i++) s.step({ res: quiet(), raw: quiet(), echoDb: 0 });
-  assert.equal(s.mic.aecState().fallback, true);
-  s.mic.listening(false);
-  assert.equal(s.mic.aecState().fallback, false);
+  s.run(still, 1800); assert.equal(s.mic.aecState().fallback, true);
+  s.mic.listening(false); assert.equal(s.mic.aecState().fallback, false);
 });
 
 test('aec: задержка вывода выросла после старта — ворклету уходит reconfigure', async () => {
@@ -517,7 +519,7 @@ test('вход: по кабелю подавитель эха выключен, 
 });
 
 test('frame: копия последнего кадра; до старта и пока микрофон глух — null', async () => {
-  const s = setup(); assert.equal(s.mic.frame(), null); await s.mic.start(); s.step(sine(330));
+  const s = setup(); assert.equal(s.mic.frame(), null); await s.mic.start(); s.run(string(330, 1), 120);
   const f = s.mic.frame(); assert.equal(f.rate, SR); assert.equal(f.buf.length, N); assert.ok(Math.max(...f.buf) > 0.4); f.buf.fill(0); assert.ok(Math.max(...s.mic.frame().buf) > 0.4);
   s.mic.mute(); assert.equal(s.mic.frame(), null);
 });

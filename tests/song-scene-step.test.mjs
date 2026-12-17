@@ -25,18 +25,18 @@ function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
   };
   const frameErrors = []; // браузер тоже только пишет ошибку кадра в консоль
   globalThis.requestAnimationFrame = (f) => setTimeout(() => { try { f(performance.now()); } catch (e) { frameErrors.push(e); } }, 4); globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-  const subs = [], cancels = [], poses = [], said = []; let alive = true;
+  let hint = null; const subs = [], cancels = [], poses = [], said = []; let alive = true;
   const m = new Map(), progress = makeProgress({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
   progress.update((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
   const app = { progress, silent: true, dev: false, today: () => '2026-12-17', content: { common },
     audio: { ctx: { currentTime: 0 }, synth: { click() {}, bell() {}, pluck() {}, cancel() {}, chime() {} } },
-    mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => {}; }, mute() {}, unmute() {}, listening() {} },
+    mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => {}; }, mute() {}, unmute() {}, listening() {}, expect: (f) => { hint = f; return () => { hint = null; }; } },
     voice: { stop() {}, cancelScheduled() {} }, akkordiy: { clear() {}, pose() {}, talking: false } };
   const ui = { alive: () => alive, lesson: null, info: {}, hotkeys: { bind: () => () => {} }, layout() {}, pose: (p) => poses.push(p), showDadTip() {},
     onCancel: (f) => cancels.push(f), later: (ms, f) => setTimeout(() => alive && f(), ms), onExplain() {}, say: async (l, pose) => { said.push(l); if (pose) poses.push(pose); }, setNext: () => new Promise(() => {}) };
   const stage = document.createElement('div');
   const sc = () => findAll(stage, (e) => e.className === 'sc')[0]?.dataset;
-  return { stage, app, ui, poses, frameErrors, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
+  return { stage, app, ui, poses, hint: () => hint?.(), frameErrors, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
     play: (freq, tMs = performance.now()) => subs.filter(([t]) => t === 'onset').forEach(([, f]) => f({ freq, tMs, strength: 1, level: 1 })),
     cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
 }
@@ -209,4 +209,15 @@ test('заправка: песня, пройденная в «Жду», прин
     const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui);
     try { if (doIt) { await until(() => t.sc()?.now === '1-0'); for (const n of ['1-0', '2-1', '2-3', '1-0']) t.play(freqOf(n)); await until(() => t.sc().view === 'song'); } await until(() => go, 5000); go(); return (await t.done).score; } finally { t.cancel(); } };
   assert.equal(await play(true), 0.5); assert.equal(await play(false), null);
+});
+
+test('посторонний звук перед верной нотой не занимает её место: «не та» сменяется попаданием', async () => {
+  const slow = { ...SONG, tempo: { green: 100, yellow: 100, red: 100 } };
+  const t = await start({ song: slow, step: { together: true, double: true } });
+  try {
+    await until(() => t.hint?.()?.includes(sfToMidi('1-0')), 5000); // шаг говорит уху, какую ноту ждёт
+    await tick(160);
+    t.play(freqOf('3-0')); assert.equal(t.sc().wrongs, '1');
+    t.play(freqOf('1-0')); assert.deepEqual([t.sc().wrongs, t.sc().hits], ['0', '1']);
+  } finally { t.cancel(); }
 });

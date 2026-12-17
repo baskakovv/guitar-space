@@ -9,7 +9,7 @@ import { createTrain } from '../ui/rhythm-train.js';
 import { rhythmTolerances } from './echo-logic.js';
 import { createRoundGate } from './pulse-logic.js';
 import { countInSchedule } from './song-logic.js';
-import { stringFromOnset, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
+import { stringFromOnset, openMidis, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 
 const START_MS = 300;  // запас до первого щелчка
 const GOOD = 0.6;      // ниже — предлагаем ещё одну попытку
@@ -57,7 +57,7 @@ export async function run(stage, step, app, ui) {
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app)) return;
     if (way === 'clap' || (way === 'string' && stringFromOnset(ev) === string)) hit(micTime(app, ev));
-  });
+  }, () => (way === 'string' ? openMidis([string]) : null));
   ui.onCancel(() => { setPhase('wait'); hush(); });
   ui.onExplain({ pause() { gate.pause(); setPhase('wait'); hush(); }, resume() { gate.resume(); } });
 

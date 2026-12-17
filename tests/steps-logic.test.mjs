@@ -280,3 +280,21 @@ test('ear «светлый или грустный»: играет аккорд 
   assert.equal(r.length, 8); for (const x of r) { assert.deepEqual(x.options, ['major', 'minor']); assert.equal(x.play.length, 1); assert.equal(x.answer, /m$/.test(x.play[0]) ? 'minor' : 'major'); }
   assert.ok(new Set(r.map((x) => x.answer)).size === 2); for (let i = 1; i < r.length; i++) assert.notEqual(r[i].play[0], r[i - 1].play[0]);
 });
+
+// ---------- подсказка уху: какие ноты ждёт шаг ----------
+test('listen(…, expect): ухо узнаёт ожидаемые ноты, пока шаг жив; микрофон без expect (фальшивый) не мешает', async () => {
+  const { listen, openMidis } = await import('../app/js/steps/mic-util.js');
+  const cancels = []; let fn = null;
+  const app = { mic: { on: () => () => {}, listening() {}, expect: (f) => { fn = f; return () => { fn = null; }; } } }, ui = { onCancel: (f) => cancels.push(f) };
+  listen(app, ui, 'onset', () => {}, () => openMidis([1, null, 6]));
+  assert.deepEqual(fn(), [64, 40]); cancels.forEach((f) => f()); assert.equal(fn, null);
+  assert.equal(openMidis([null, undefined]), null, 'ждать нечего');
+  assert.doesNotThrow(() => listen({ mic: { on: () => () => {}, listening() {} } }, ui, 'onset', () => {}, () => [64]));
+});
+test('каждый шаг, который слушает щипки по высоте, говорит уху, чего ждёт', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['steps/song', 'steps/play', 'steps/echo', 'steps/rhythm', 'steps/ear', 'steps/melt', 'steps/meteors', 'steps/chord', 'ui/cabin']) {
+    const src = readFileSync(new URL(`../app/js/${f}.js`, import.meta.url), 'utf8'), from = src.lastIndexOf("listen(app, ui, 'onset'");
+    assert.ok(from > 0, f); assert.match(src.slice(from), /\n  \}, (isString \? )?\(\) =>/, `${f}: нет подсказки`);
+  }
+});

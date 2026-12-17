@@ -428,7 +428,7 @@ export async function scoreScenario(kind, seed, { opts = { whoosh: 0.3 }, tune =
   const { createPlaylog } = await import('../../app/js/audio/playlog.js');
   const s = buildScenario(kind, seed, opts);
   const w = runCore(s, { factory: createAec, aecOpts: { post: true, tune }, learn: learnRule(s, opts) });
-  const p = await runMicPipeline({ sr: s.sr, raw: s.mic, res: w.res, echo: w.echo, states: w.states, playlog: playlogOf(s, createPlaylog), deps, listen: s.listen });
+  const p = await runMicPipeline({ sr: s.sr, raw: s.mic, res: w.res, echo: w.echo, states: w.states, playlog: playlogOf(s, createPlaylog), deps, listen: s.listen, expect: expectOf(s.nearEvents) });
   const m = matchOnsets(p.onset, s.nearEvents);
   const nearKid = (o) => s.nearEvents.some((e) => o.tMs - e.t * 1000 >= -60 && o.tMs - e.t * 1000 <= 400);
   const [l0, l1] = s.listen ?? [0, Infinity];
@@ -446,6 +446,12 @@ export function learnRule(s, opts = {}) {
   const [l0, l1] = s.listen ?? [Infinity, Infinity];
   return (a, t) => !(t >= l0 && t < l1) && (t < tuneEnd || !a.state.converged);
 }
+
+/** Что ждёт шаг сейчас (mic.expect): ноты ребёнка рядом с этим мигом (щипок разбирается через ~0,1 с); ребёнка в сценарии
+ *  нет — шаг ждёт ми первой струны всё время, это худший случай для ложных нот. */
+export const expectOf = (nearEvents, beatSec = 0.6) => (nearEvents.length
+  ? (t) => nearEvents.filter((e) => Math.abs(t - 0.1 - e.t) <= 0.45 * beatSec + 0.06).map((e) => Math.round(69 + 12 * Math.log2(e.freq / 440)))
+  : () => [64]);
 
 /** Сводка по seed'ам: {notes, hits, echoFalse, childErr, other, seedsWithFalse, per:[строки]}. onlyListen — лишние только в окне слушания. */
 export async function scoreSeeds(kind, seeds, { onlyListen = false, ...o } = {}) {
@@ -465,7 +471,7 @@ export async function scoreSeeds(kind, seeds, { onlyListen = false, ...o } = {})
 
 /** playlog с нотами приложения сценария. */
 export function playlogOf(s, createPlaylog) {
-  const pl = createPlaylog();
+  const pl = createPlaylog({ keepSec: 1e9 }); // ноты кладём все сразу: обычная чистка старого выбросила бы начало
   for (const x of s.notes) pl.note(x.freq, x.t, x.dur);
   return pl;
 }
@@ -610,7 +616,7 @@ export async function runLessonScenario(seed, o = {}) {
     return t < s.listenAt && (t < s.tuneEnd || !a.state.converged);
   };
   const w = runCore(s, { factory: createAec, aecOpts: { post: true, tune: o.tune ?? {} }, learn });
-  const p = await runMicPipeline({ sr: s.sr, raw: s.mic, res: w.res, echo: w.echo, states: w.states, playlog: playlogOf(s, createPlaylog), listen: [s.listenAt, Infinity] });
+  const p = await runMicPipeline({ sr: s.sr, raw: s.mic, res: w.res, echo: w.echo, states: w.states, playlog: playlogOf(s, createPlaylog), listen: [s.listenAt, Infinity], expect: expectOf(s.nearEvents), deps: o.micDeps ?? {} });
   const ons = p.onset.filter((x) => x.tMs / 1000 >= s.listenAt && !(x.tMs / 1000 >= s.talk[0] && x.tMs / 1000 < s.talk[1] + 0.3));
   const m = matchOnsets(ons, s.nearEvents);
   return { s, hits: m.hits, notes: s.nearEvents.length, other: m.other, convAtListen };
@@ -675,7 +681,7 @@ export async function runWorklet(mic, ref, sr, { quantum = 128, maxDelayMs = 400
  * Настоящий createMic на подставном AudioContext: анализаторы читают выходы ворклета (res/echo) и сырой микрофон.
  * Тик каждые 30 мс модельного времени. Возвращает события {onset, note, level} и сам mic.
  */
-export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog = null, headphones = false, tickMs = 30, withAec = true, micModule = '../../app/js/audio/mic.js', deps = {}, listen = null }) {
+export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog = null, headphones = false, tickMs = 30, withAec = true, micModule = '../../app/js/audio/mic.js', deps = {}, listen = null, expect = null, hiccup = null }) {
   const { createMic } = await import(micModule);
   let pos = 0;
   const streamOf = (from) => {
@@ -725,9 +731,10 @@ export async function runMicPipeline({ sr, raw, res, echo, states = [], playlog 
   const ev = { onset: [], note: [], level: [] };
   for (const k of Object.keys(ev)) mic.on(k, (e) => ev[k].push(e));
   await mic.start();
+  if (expect) mic.expect?.(() => expect(pos / sr)); // какие ноты ждёт шаг
   const step = Math.round((sr * tickMs) / 1000);
   let si = 0, lOn = false;
-  for (pos = step; pos <= res.length; pos += step) {
+  for (pos = step; pos <= res.length; pos += step + (hiccup?.() ? Math.round(sr * 0.06) : 0)) { // hiccup() → этот тик опоздал на 60 мс
     while (worklet && si < states.length && states[si].sample <= pos) worklet.port.onmessage?.({ data: states[si++].data });
     // шаг слушает (listen = [t0, t1] в секундах): mic.listening — как listen() шагов (запасной путь mic.js)
     if (listen) {
