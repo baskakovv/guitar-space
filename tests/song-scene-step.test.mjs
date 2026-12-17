@@ -151,3 +151,7 @@ test('записи ещё не загрузились — песня начин�
   const t = await withBand({ ready: [] });
   try { await until(() => t.log.plucks > 0, 5000); assert.equal(t.log.played.length, 0); assert.ok(t.log.clicks > 2); } finally { t.cancel(); }
 });
+test('«Стоп» и уход сразу обрывают долгие ноты музыкантов', async () => {
+  const t = await withBand({}); let cut = 0; t.app.audio.synth.cancel = () => cut++;
+  try { await until(() => t.log.played.length > 0, 5000); byLabel(t.stage, 'Стоп').click(); await until(() => !document.body.dataset.run); assert.ok(cut >= 1, 'после «Стоп»'); const n = cut; t.cancel(); assert.ok(cut > n, 'после ухода'); } finally { t.cancel(); }
+});

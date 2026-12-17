@@ -273,7 +273,7 @@ export async function run(stage, step, app, ui) {
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
   let transport = null, raf = 0, waitIv = 0, glideRaf = 0, wrongTimer = 0;
-  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
+  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); synth.cancel?.(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
@@ -352,6 +352,7 @@ export async function run(stage, step, app, ui) {
     return new Promise((resolve) => {
       const end = (aborted) => {
         cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); calmDown(); delete document.body.dataset.run;
+        if (aborted) synth.cancel?.(); // долгая нота скрипки или тарелка не дотягивается после «Стоп»
         if (aborted && count) app.voice?.cancelScheduled?.(); // остановили на счёте: недосказанные «Три, Четыре» не звучат
         if (mute) shortenMute(app, 1000); // приложение замолчало: микрофон оживает через секунду, а не через конец песни
         let verdict = null;
