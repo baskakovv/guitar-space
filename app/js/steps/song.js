@@ -5,19 +5,21 @@
 // concert: true — сразу отсчёт и выступление (без «Смотри» и обязательной репетиции), «Дальше» — после первого выступления.
 // Жёлтый/красный уровень после трёх неудач подряд: «🟢 Сыграть зелёным» — те же такты на зелёном уровне, своя лесенка.
 import { h } from '../ui/screens.js';
-import { createLane } from '../ui/visuals/lane.js';
-import { createFretHint } from '../ui/visuals/fret-hint.js';
+import { createSongScene } from '../ui/scene/scene.js';
+import { createBackdrop, placeAkkordiy } from '../ui/scene/backdrop.js';
+import { missedNow } from '../ui/scene/logic.js';
 import { hintFrets } from '../ui/visuals/fret-hint-logic.js';
 import { createFingerLegend } from '../ui/visuals/finger-legend.js';
-import { createTempoControl } from '../ui/tempo-ctl.js';
+import { createSongTempo } from '../ui/song-tempo-ctl.js';
 import { explain } from '../ui/explain.js';
 import { micEnableButton } from '../ui/mic-enable.js';
 import { createTransport } from '../audio/scheduler.js';
 import { timeline, orchestra, loadSong } from '../core/song.js';
 import { baseTempo, startTempo } from '../core/tempo.js';
+import { tempoText } from '../core/song-tempo.js';
 import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
 import { fingerTerm } from '../core/terms.js';
-import { parseSF } from '../core/notes.js';
+import { freqToMidi } from '../core/notes.js';
 import { recordSong, recordTraining, grantTrainingCaps, addDay } from '../store/progress.js';
 import { album as sharedAlbum } from '../store/album.js';
 import { durationText } from '../core/album-format.js';
@@ -27,14 +29,14 @@ import { getStream } from './record.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, shortenMute, createManual } from './mic-util.js';
 import {
   classifyTiming, matchOnset, pitchOk, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice,
-  songFingers, defaultFinger, SONG_LABELS, scheduleItems, formLength,
+  songFingers, defaultFinger, scheduleItems, formLength,
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
   songGate, judgeTiming, rhythmBonus, perfTakeAction, saveTake, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
-  perfSummary, perfSummaryText, stepBest, songNextAllowed, createSpeaker, perfOptions, hasGreenLevel, judgePass, trustLatency,
+  perfSummary, perfSummaryText, stepBest, songNextAllowed, createSpeaker, perfOptions, hasGreenLevel, judgePass, trustLatency, sceneView,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const DAD = 'Фёдор играет свою партию, а оркестр приложения играет остальное. «Вместе»: приложение подыгрывает его строку колокольчиком, без оценки. «Сам»: оценка и звёзды. 🐾 «Жду» останавливает дорожку на каждой ноте. 🔁 «Кусочек» крутит выбранные такты. Метки «рано / вовремя / поздно» тихие.';
+const DAD = 'Фёдор играет свою партию, а оркестр приложения играет остальное. «Вместе»: приложение подыгрывает его строку колокольчиком, без оценки. «Сам»: оценка и звёзды. 🐾 «Жду» останавливает дорожку на каждой ноте. 🔁 «Кусочек» крутит выбранные такты. Метки «рано / вовремя / поздно» тихие. Зелёный обод и ✓ — верно, красный и ✕ — не та нота, серая — пропущена.';
 const DAD_PERFORM = 'Сначала Аккордий играет сам (микрофон не слушает). Потом репетиция: дорожка ждёт каждую ноту. Потом выступление: отсчёт голосом, метроном, строгая оценка (не та струна — ноль). Темп растёт ступенями. В уроке «Дальше» откроется после двух звёзд; после трёх неудач подряд Аккордий предложит помедленнее или порепетировать.';
 const DAD_CONCERT = 'Концерт: сразу отсчёт голосом и выступление под метроном, без «Смотри» и репетиции (репетицию можно включить кнопкой). Строгая оценка, звёзды; «Дальше» — после первого выступления.';
 const PHASE_TAG = { watch: '👀 Смотри', rehearse: '🐾 Репетиция', perform: '🎤 Выступление' };
@@ -57,11 +59,11 @@ export async function run(stage, step, app, ui) {
   // совет по темпу считается от папиного стартового темпа (настройка «Всё помедленнее»), а не от «чистого» base
   const base = startTempo(baseTempo(step, song, level), settingsNow());
   let tempo = base;
+  const songTempo = () => song.tempo?.[level] ?? base; // 100 % — темп песни на уровне, даже если шаг начинается медленнее
   let fullSong = isFullSong(song, level, step.bars);
   const full = timeline(song, level, { bars: step.bars });
   let fingerSpec = step.finger ?? defaultFinger(full.events);
   const used = [...new Set(songFingers(full.events, fingerSpec))];
-  const labels = SONG_LABELS;
   const canJudge = () => micOk(app) && !listenOnly;
   let together = !listenOnly && defaultTogether({ record: app.progress.get().songs?.[song.id]?.[level], double: step.double });
 
@@ -73,21 +75,11 @@ export async function run(stage, step, app, ui) {
   // ---------- каркас ----------
   const root = h('div', { class: 'sg' });
   const legendHost = h('div', { class: 'sg-legend-fl' });
-  const modeTag = h('div', { class: 'sg-mode' });
-  const legendRow = h('div', { class: 'sg-legend' }, legendHost);
-  const laneHost = h('div', { class: 'sg-lane' });
-  // подсказка грифа «куда прижать» — если в песне на этом уровне есть лады; место держится весь шаг, дорожка не прыгает
-  const hintFretN = hintFrets(song, level);
-  const hintHost = hintFretN > 0 ? h('div', { class: 'sg-hint' }) : null;
-  if (hintHost) root.classList.add('has-hint');
   const result = h('div', { class: 'sg-result', hidden: true });
-  const laneSlot = h('div', { class: 'sg-lane-slot' });
-  laneHost.append(h('div', { class: 'sg-lane-box' }, laneSlot, modeTag, result));
+  const sceneHost = h('div', { class: 'sg-scene' });
   const loopRow = h('div', { class: 'sg-loop', hidden: true }, h('span', { class: 'sg-loop-cap' }, 'Такты:'));
   const ctl = h('div', { class: 'sg-ctl' });
-  // с подсказкой: подсказка и дорожка — одна сцена, итог накрывает обе (высокий итог не уходит за край экрана)
-  const playArea = hintHost ? h('div', { class: 'sg-stage' }, hintHost, laneHost, result) : laneHost;
-  root.append(...(settingsNow().fingerLegend !== false ? [legendRow] : []), playArea, loopRow, ctl);
+  root.append(h('div', { class: 'sg-stage' }, sceneHost, result), loopRow, ctl); // итог накрывает всю сцену
   stage.append(root);
   ui.onCancel(() => { teardown(); root.remove(); });
 
@@ -95,6 +87,24 @@ export async function run(stage, step, app, ui) {
   const legend = settingsNow().fingerLegend !== false
     ? createFingerLegend(legendHost, { active: used, onExplain: settingsNow().explainTaps === false ? undefined : (key) => openExplain(fingerTerm(common, key)) })
     : null;
+
+  // ---------- сцена: гриф, дорожка, живой фон, Аккордий ----------
+  const backdrop = createBackdrop(stage.closest?.('.screen') ?? null);
+  let cheering = false; // десять подряд: Аккордий радуется полторы секунды и снова берёт гитару, молча
+  const calmDown = () => { if (cheering) { cheering = false; ui.pose('guitar'); } };
+  let scene = null, sceneFrets = 0;
+  function buildScene() {
+    scene?.destroy();
+    sceneFrets = hintFrets(song, level); // 0 — одни открытые струны: грифа нет, дорожка выше; место постоянно весь шаг
+    scene = createSongScene(sceneHost, {
+      neck: sceneFrets > 0, frets: sceneFrets || 5, showFingers: settingsNow().fingerLegend !== false,
+      onHeat: (k) => backdrop.warm(k),
+      onStreak: (n) => { if (n % 10) return; cheering = true; ui.pose('celebrate'); ui.later(1500, calmDown); },
+      onLayout: (l) => placeAkkordiy(l.cat, sceneHost.getBoundingClientRect()),
+    });
+    if (legend) scene.legendHost.append(legendHost);
+  }
+  buildScene();
 
   // ---------- управление ----------
   let practice = 'song'; // song | wait | loop
@@ -105,9 +115,9 @@ export async function run(stage, step, app, ui) {
   // реплики: say — сразу (обрывает очередь итога), speaker.speak — очередь реплик итога (см. createSpeaker)
   const speaker = createSpeaker((l, pose) => ui.say(l, pose));
   const say = (l, pose) => { speaker.cancel(); return ui.say(l, pose); };
-  const tempoCtl = createTempoControl({ compact: true, tempo, onChange: (t) => { say(t < tempo ? common.tempoSlow : common.tempoFast); tempo = t; } });
-  const waitBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Жду', onclick: () => setPractice(practice === 'wait' ? 'song' : 'wait') }, '🐾', h('span', {}, 'Жду'));
-  const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => setPractice(practice === 'loop' ? 'song' : 'loop') }, '🔁', h('span', {}, 'Кусочек'));
+  const tempoCtl = createSongTempo({ tempo, full: songTempo(), onChange: (t) => { say(t < tempo ? common.tempoSlow : common.tempoFast); tempo = t; } });
+  const waitBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Жду', onclick: () => pickPractice('wait') }, '🐾', h('span', {}, 'Жду'));
+  const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => pickPractice('loop') }, '🔁', h('span', {}, 'Кусочек'));
   const modeBtn = h('button', { class: 'btn btn-ghost sg-mode-btn', hidden: listenOnly, onclick: () => setTogether(!together) });
   const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
   const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => manualHit() });
@@ -153,9 +163,16 @@ export async function run(stage, step, app, ui) {
     loopBtn.classList.toggle('on', m === 'loop'); loopBtn.setAttribute('aria-pressed', String(m === 'loop'));
     loopRow.hidden = m !== 'loop';
     if (m === 'song') delete root.dataset.mode; else root.dataset.mode = m;
-    modeTag.textContent = m === 'wait' ? '🐾 Жду тебя' : m === 'loop' ? '🔁 Кусочек' : '';
+    scene.phase(m === 'wait' ? '🐾 Жду тебя' : m === 'loop' ? '🔁 Кусочек' : '');
+    scene.learn(sceneView(m, perform));
     if (m === 'wait') say(common.song.wait);
     if (m === 'loop' && !loopSel) say(common.song.loop);
+  }
+  // выбор кнопкой: прошлый прогон убираем — большой гриф сразу показывает первую ноту, а не пустоту после последней
+  function pickPractice(m) {
+    if (running) return;
+    setPractice(practice === m ? 'song' : m);
+    showStatic();
   }
   function setTogether(on) {
     if (running || !result.hidden) return;
@@ -172,7 +189,7 @@ export async function run(stage, step, app, ui) {
   function setPhase(p, t) {
     phase = p;
     root.dataset.mode = p;
-    modeTag.textContent = p === 'perform' ? `${PHASE_TAG[p]} · ♩ = ${t}` : PHASE_TAG[p];
+    scene.phase(p === 'perform' ? `${PHASE_TAG[p]} · ${tempoText(t, songTempo())}` : PHASE_TAG[p]);
     rehLabel.textContent = p === 'rehearse' ? 'Ещё раз' : 'Репетиция';
     refreshCtl();
   }
@@ -220,20 +237,13 @@ export async function run(stage, step, app, ui) {
   }
 
   // ---------- дорожка ----------
-  let lane = null, hint = null, cur = null; // cur — текущий прогон {kind, ...}
+  let cur = null; // cur — текущий прогон {kind, ...}
   let learnedLatency = null; // задержка, уверенно замеренная по прогону этого шага (пока настоящая неизвестна), только для живых меток
-  // под подсказкой дорожка заполняет оставшуюся высоту: viewBox шире, а не дорожка ниже экрана
-  function laneAspect() {
-    const r = laneHost.getBoundingClientRect?.();
-    const w = (r?.width ?? 0) - 24, hgt = (r?.height ?? 0) - 16; // рамка и поля .lane
-    return w > 0 && hgt > 0 ? w / hgt : undefined;
+  function loadScene(tl, count, bars, countLabels = null) {
+    scene.load({ events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, totalBeats: tl.totalBeats, firstBarNo: firstBarNo(song, bars), fingers: songFingers(tl.events, fingerSpec), count, countLabels });
   }
-  function mountLane(tl, count, bars, countLabels = null) {
-    lane?.destroy(); hint?.destroy(); hint = null;
-    lane = createLane(laneSlot, { events: tl.events, beatsPerBar: tl.beatsPerBar, countInBeats: tl.countInBeats, labels, finger: fingerSpec, totalBeats: tl.totalBeats, tags: true, count, countLabels, firstBarNo: firstBarNo(song, bars), fx: true, aspect: hintHost ? laneAspect() : undefined });
-    if (hintHost) { hint = createFretHint(hintHost, { events: tl.events, frets: hintFretN }); hint.update(-0.01); }
-    return lane;
-  }
+  /** Услышанная нота для «Не та: слышу…»: микрофон не дал высоты — null. */
+  const heardMidi = (freq) => (freq > 0 ? Math.round(freqToMidi(freq)) : null);
   let lastFinger;
   function paintFinger(f) {
     if (f === lastFinger) return;
@@ -241,7 +251,7 @@ export async function run(stage, step, app, ui) {
     legend?.setActive(f ?? null); legend?.setPlaying(f ?? null);
   }
   function showStatic() { // покой: первая нота на линии «сейчас»
-    mountLane(timeline(song, level, { bars: step.bars }), true, step.bars);
+    loadScene(timeline(song, level, { bars: step.bars }), true, step.bars);
     paintFinger(null);
   }
 
@@ -253,8 +263,8 @@ export async function run(stage, step, app, ui) {
     else if (it.kind === 'bell') synth.bell(it.midi, when, { gain: it.gain, dur: Math.max(0.5, sec) });
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
-  let transport = null, raf = 0, waitIv = 0, glideRaf = 0;
-  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); lane?.destroy(); hint?.destroy(); legend?.destroy(); tempoCtl.destroy(); }
+  let transport = null, raf = 0, waitIv = 0, glideRaf = 0, wrongTimer = 0;
+  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
@@ -269,10 +279,10 @@ export async function run(stage, step, app, ui) {
     cur.onsets.push(o);
     const m = matchOnset({ events: cur.events, used: cur.used, tMs: o.tMs, startMs: cur.startMs, msPerBeat: cur.msPerBeat, latencyMs: cur.latencyMs, windowMs: cur.windowMs });
     if (!m) return;
-    cur.used.add(m.idx);
+    cur.used.add(m.idx); cur.marked.add(m.idx); // used — для сопоставления, marked — для пропусков: опоздавшую ноту «пропуск» не съедает
     const ok = pitchOk(o.freq, cur.events[m.idx]);
-    cur.lane.mark(m.idx, ok ? 'hit' : 'wrong');
-    if (ok) cur.lane.tag(m.idx, classifyTiming(m.errMs, cur.windowMs));
+    scene.mark(m.idx, ok ? 'hit' : 'wrong', { heard: ok ? null : heardMidi(o.freq) });
+    if (ok) scene.tag(m.idx, classifyTiming(m.errMs, cur.windowMs));
   });
 
   // ---------- объяснение: прогон останавливается, после «Понятно» ждём «Играть» ----------
@@ -306,7 +316,7 @@ export async function run(stage, step, app, ui) {
   // Один прогон по дорожке под транспорт (темп passTempo). items — звуки приложения; mute — глушить микрофон, пока приложение играет партию;
   // count — отсчёт [{beat, line, label}]: цифры на дорожке и голос на долях; strict — оценка выступления (judgePerform).
   function runPass({ tl, items, bars, judged, mute = false, count = null, strict = false }) {
-    const ln = mountLane(tl, true, bars, count?.map((c) => c.label));
+    loadScene(tl, true, bars, count?.map((c) => c.label));
     speaker.cancel(); app.voice?.stop?.(); // реплики итога и совета не накладываются на счёт нового прогона (и не договариваются после)
     const msPerBeat = 60000 / passTempo;
     const lead = 0.4;
@@ -325,11 +335,11 @@ export async function run(stage, step, app, ui) {
     // Неизвестна — живые метки берут замер прошлых прогонов этого шага (learnedLatency), итог меряет её заново по самому прогону
     const tm = judgeTiming({ settings: settingsNow(), aec: app.mic.aecState?.() ?? null, msPerBeat });
     const latencyMs = tm.known ? tm.latencyMs : (learnedLatency ?? tm.latencyMs);
-    cur = { kind: 'song', lane: ln, events: tl.events, onsets: [], used: new Set(), startMs, msPerBeat, judged, leaks, expected, latencyMs, known: tm.known, windowMs: tm.windowMs, extraFree: tm.extraFree, mute, count };
+    cur = { kind: 'song', events: tl.events, onsets: [], used: new Set(), marked: new Set(), startMs, msPerBeat, judged, leaks, expected, latencyMs, known: tm.known, windowMs: tm.windowMs, extraFree: tm.extraFree, mute, count };
     const pass = cur;
     return new Promise((resolve) => {
       const end = (aborted) => {
-        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); delete document.body.dataset.run;
+        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); calmDown(); delete document.body.dataset.run;
         if (aborted && count) app.voice?.cancelScheduled?.(); // остановили на счёте: недосказанные «Три, Четыре» не звучат
         if (mute) shortenMute(app, 1000); // приложение замолчало: микрофон оживает через секунду, а не через конец песни
         let verdict = null;
@@ -338,8 +348,8 @@ export async function run(stage, step, app, ui) {
           const j = judgePass(tl.events, onsets, { strict, countInBeats: tl.countInBeats, msPerBeat, startMs, windowMs: pass.windowMs, latencyMs: pass.latencyMs, known: pass.known, extraFree: pass.extraFree });
           verdict = j.verdict;
           if (trustLatency(j.est)) learnedLatency = j.est.ms;
-          // метки — по итогу (с замеренной задержкой), а не живые: устройство, которое «опаздывает», не делает игру «поздней»
-          verdict.results.forEach((r, i) => { ln.mark(i, r, { quiet: true }); ln.tag(i, r === 'hit' ? classifyTiming(verdict.errors[i], pass.windowMs) : null); });
+          // отметки — по итогу (с замеренной задержкой), а не живые: устройство, которое «опаздывает», не делает игру «поздней»
+          verdict.results.forEach((r, i) => { scene.mark(i, r, { quiet: true }); scene.tag(i, null); });
         }
         cur = null;
         resolve({ aborted, verdict, tempo: passTempo, windowMs: pass.windowMs, msPerBeat });
@@ -347,7 +357,8 @@ export async function run(stage, step, app, ui) {
       const frame = () => {
         if (!ui.alive() || stopReq) return end(true);
         const b = (performance.now() - startMs) / msPerBeat;
-        ln.update(b); hint?.update(b);
+        scene.update(b);
+        if (judged) for (const i of missedNow({ events: tl.events, marked: pass.marked, beatNow: b, msPerBeat, windowMs: pass.windowMs, latencyMs: pass.latencyMs, fromBeat: strict ? tl.countInBeats : 0 })) { pass.marked.add(i); scene.mark(i, 'miss'); }
         const nxt = tl.events.findIndex((e) => e.beat >= b - 0.3);
         paintFinger(nxt >= 0 ? fing[nxt] : null);
         if (b >= tl.totalBeats + 0.6) return end(false);
@@ -366,26 +377,28 @@ export async function run(stage, step, app, ui) {
     const stepFn = () => {
       const k = Math.min(1, (performance.now() - t0) / 280), e = 1 - (1 - k) ** 3;
       waitBeat = from + (to - from) * e;
-      lane?.update(waitBeat);
+      scene.update(waitBeat);
       if (k < 1) glideRaf = requestAnimationFrame(stepFn);
     };
     glideRaf = requestAnimationFrame(stepFn);
   }
-  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); if (e) hint?.wait(cur.events.indexOf(e)); }
+  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); scene.wait(e ? cur.events.indexOf(e) : cur.events.length); } // после последней ноты цели нет
   function waitFeed(freq) {
     const r = waitLogic.feed(freq);
-    if (r.kind !== 'ignored') waitApply(r);
+    if (r.kind !== 'ignored') waitApply(r, freq);
   }
-  function waitApply(r) {
+  function waitApply(r, freq = null) {
     const i = r.idx;
+    clearTimeout(wrongTimer);
     if (r.kind === 'hit') {
-      lane.mark(i, 'hit');
-      if (waitLogic.isDone()) { paintFinger(null); hint?.wait(cur.events.length); waitDone?.('done'); return; } // впереди пусто — подсказка гаснет
-      glide(waitLogic.beat()); waitFinger();
+      scene.mark(i, 'hit');
+      waitFinger();
+      if (waitLogic.isDone()) { waitDone?.('done'); return; }
+      glide(waitLogic.beat());
     } else {
-      lane.mark(i, 'wrong');
+      scene.mark(i, null); scene.mark(i, 'wrong', { heard: heardMidi(freq) }); // вторая ошибка подряд — новая: услышанная нота могла смениться
       // «неверно» гасим, только пока нота так и не сыграна (иначе сотрём настоящее попадание)
-      setTimeout(() => { if (cur?.kind === 'wait' && waitLogic.index() === i && !waitLogic.isHit(i)) lane?.mark(i, null); }, 600);
+      wrongTimer = setTimeout(() => { if (cur?.kind === 'wait' && waitLogic.index() === i && !waitLogic.isHit(i)) scene.mark(i, null); }, 900);
     }
   }
   function manualHit() {
@@ -394,16 +407,16 @@ export async function run(stage, step, app, ui) {
   async function waitPass(opts) {
     const tl = timeline(song, level, opts);
     speaker.cancel(); // недосказанные реплики итога не звучат поверх репетиции
-    mountLane(tl, false, opts.bars);
+    loadScene(tl, false, opts.bars);
     waitLogic = createWaitLogic(tl.events);
     cur = { kind: 'wait', events: tl.events, fing: songFingers(tl.events, fingerSpec) };
-    waitBeat = waitLogic.beat(); lane.update(waitBeat); lastFinger = undefined; waitFinger();
+    waitBeat = waitLogic.beat(); scene.update(waitBeat); lastFinger = undefined; waitFinger();
     const out = await new Promise((resolve) => {
       clearInterval(waitIv);
       waitIv = setInterval(() => { if (stopReq || !ui.alive()) { clearInterval(waitIv); resolve('stop'); } }, 120);
       waitDone = (v) => { clearInterval(waitIv); resolve(v); };
     });
-    cancelAnimationFrame(glideRaf); cur = null; paintFinger(null);
+    cancelAnimationFrame(glideRaf); clearTimeout(wrongTimer); cur = null; paintFinger(null); calmDown();
     return out;
   }
 
@@ -498,7 +511,8 @@ export async function run(stage, step, app, ui) {
     }
     const p = showOverlay([
       h('div', { class: 'sg-stars' }, ...[1, 2, 3].map((k) => h('span', { class: k <= v.stars ? '' : 'off' }, '⭐'))),
-      h('div', { class: 'sg-pct' }, `${Math.round(v.accuracy * 100)}% · ♩ = ${t}`),
+      h('div', { class: 'sg-pct' }, `${Math.round(v.accuracy * 100)}% верно`),
+      h('div', { class: 'sg-pct sg-pct-sm' }, `${tempoText(t, songTempo())} темпа`),
       h('div', { class: 'sg-pct sg-pct-sm' }, perfSummaryText(perfSummary(v, windowMs))),
       inRhythm ? h('div', { class: 'sg-pct sg-rhythm' }, '🥁 В ритм!') : null,
       takeRow(take, albumNow),
@@ -549,7 +563,7 @@ export async function run(stage, step, app, ui) {
         const v = out.verdict;
         rec = stepBest(rec, { accuracy: v.accuracy, stars: v.stars, tempo: out.tempo });
         app.progress.update((s) => applySongResult(s, { songId: song.id, level, solo, fullSong, verdict: v, tempo: out.tempo }, recordSong));
-        const adv = tempoAdvice({ accuracy: v.accuracy, tempo: out.tempo, base });
+        const adv = tempoAdvice({ accuracy: v.accuracy, tempo: out.tempo, base, min: tempoCtl.range().min });
         const fin = runs >= repeats;
         const done = showResult(v, !fin);
         const lines = [pick(v.accuracy >= 0.6 ? common.praise : common.almost)];
@@ -644,6 +658,7 @@ export async function run(stage, step, app, ui) {
         if (!step.finger) fingerSpec = defaultFinger(timeline(song, level, { bars: step.bars }).events);
         ladder = tempoLadder(startTempo(baseTempo({}, song, level), settingsNow()));
         idx = 0; failStreak = 0; rehearsed = true;
+        if (hintFrets(song, level) !== sceneFrets) buildScene(); // на зелёном уровне ладов может не быть
         await say(common.perf.green, 'celebrate');
         if (!ui.alive() || over) break;
         next = 'perform';

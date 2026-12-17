@@ -3,20 +3,15 @@
 .screen > .lp-bg-fade { position: absolute; }
 .lane-tag { font-size: 24px; font-weight: 900; stroke: rgba(8, 12, 44, .85); stroke-width: 5px; paint-order: stroke; pointer-events: none; }
 
-.sg { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 0 20px 4px; display: flex; flex-direction: column; gap: 6px; }
-.sg-legend { flex: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-/* подпись режима — в правом верхнем углу дорожки, обычный текст, не кнопка */
-.sg-mode { position: absolute; right: 22px; top: 10px; z-index: 3; color: #ffe27a; font-size: 24px; font-weight: 900; padding: 0 4px; border-bottom: 3px solid currentColor; pointer-events: none; opacity: 0; transition: opacity .2s; }
-.sg[data-mode] .sg-mode { opacity: 1; }
-.sg-lane { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; position: relative; }
-.sg-lane-box { position: relative; width: 100%; }
-.sg-lane .lane { width: 100%; }
-.sg-loop { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 0 4px; }
+.sg { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 0 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.sg-stage { flex: 1 1 auto; min-height: 0; position: relative; } /* сцена во всю ширину: гриф, дорожка, Аккордий (css/scene.css) */
+.sg-scene { position: absolute; inset: 0; }
+.sg-loop { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 0 20px; }
 .sg-loop[hidden] { display: none; }
 .sg-loop-cap { font-size: 26px; font-weight: 800; color: #fff; margin-right: 4px; white-space: nowrap; }
 .sg-chip { min-width: 72px; height: 72px; padding: 0; border: 3px solid var(--edge, #3b5b78); border-radius: 22px; background: rgba(10, 16, 48, .85); color: #fff; font: inherit; font-size: 32px; font-weight: 900; cursor: pointer; }
 .sg-chip.in { background: linear-gradient(180deg, #ffe27a, #ffb21e); color: #08112e; border-color: #fff; }
-.sg-ctl { flex: none; padding-left: 96px; /* место под аватар Аккордия в углу */ display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.sg-ctl { flex: none; padding: 0 20px; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 14px; gap: 6px; }
 .sg-ctl .btn[hidden], .sg-mode-btn[hidden] { display: none; }
 .sg-ctl.has-result .pl-manual { display: none; } /* под итогом заметка про микрофон не должна налезать на «Дальше» */
@@ -152,21 +147,6 @@
 .my-shelf-title { font-size: 28px; font-weight: 800; }
 .my-dad { position: relative; border-color: rgba(255, 215, 106, .7); }
 .my-new { position: absolute; top: -10px; right: 10px; padding: 2px 12px; border-radius: 999px; background: #ffd76a; color: #2a1a00; font-size: 17px; font-weight: 800; }
-
-/* ---------- подсказка грифа над дорожкой песни ---------- */
-.sg-hint .fb-mark-in { animation: none; } /* метки подсказки не «выпрыгивают» на каждой ноте: смена — мягкое проявление слоя (fret-hint.js) */
-.sg-hint .fb { transition: opacity .3s; }
-.sg-hint.fh-off .fb { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .sg-hint .fb { transition: none; } }
-.sg-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
-/* по высоте уступает подсказка (до 120), дорожка держит 300; только если и так не влезает — ужимается дорожка */
-.sg.has-hint .sg-hint { flex: 0 1000 clamp(160px, 28vh, 240px); min-height: 120px; display: flex; align-items: stretch; justify-content: flex-start; }
-.sg-hint .fb { width: auto; height: 100%; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: 24px; background: rgba(10, 16, 48, .78); border: 2px solid rgba(126, 240, 217, .38); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
-/* под подсказкой дорожка всегда вписана в своё место: строка «Такты:» или поворот экрана до нового прохода — дорожка уже, а не поверх кнопок */
-.sg.has-hint .sg-lane { align-items: stretch; flex: 1 1 300px; min-height: 0; } /* сжатие: подсказка (×1000) уступает первой; сумма меньше 1 раздала бы лишь долю нехватки */
-.sg.has-hint .sg-lane-box, .sg.has-hint .sg-lane-slot { height: 100%; }
-.sg.has-hint .sg-lane .lane { height: 100%; box-sizing: border-box; }
-.sg.has-hint .sg-lane .lane-svg { height: 100%; }
 
 /* ---------- темп песни: удары и проценты ---------- */
 .song-tempo .st-mid { min-width: 116px; text-align: center; line-height: 1.05; white-space: nowrap; }

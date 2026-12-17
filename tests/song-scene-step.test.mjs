@@ -1,0 +1,108 @@
+// Шаг песни на новой сцене: режимы, микрофон, пропуски, отмена (app/js/steps/song.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fakeDom, findAll, byLabel, textOf } from './fixtures/fake-dom.mjs';
+import { fakeCanvas } from './fixtures/fake-canvas.mjs';
+import { makeProgress } from '../app/js/store/app-progress.js';
+import { sceneView } from '../app/js/steps/song-logic.js';
+import { sfToMidi } from '../app/js/core/notes.js';
+
+const common = JSON.parse(readFileSync('app/content/common.json', 'utf8'));
+const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms = 3000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw new Error(`не дождались: ${f}`); await tick(5); } };
+const freqOf = (sf) => 440 * 2 ** ((sfToMidi(sf) - 69) / 12);
+const note = (sf, d = 1) => ({ sf, d });
+const SONG = { id: 'user-t', title: 'Проба', meter: [2, 4], tempo: { green: 150, yellow: 150, red: 150 }, form: [0, 1], accompaniment: {}, pickup: false,
+  bars: Object.fromEntries(['green', 'yellow', 'red'].map((l) => [l, [[note('1-0'), note('2-1')], [note('2-3'), note('1-0')]]])) };
+
+function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
+  const mk = fakeDom();
+  document.createElement = (tag) => {
+    const e = mk(tag); e.getBoundingClientRect = () => ({ left: 0, top: 90, width: 1280, height: 560, right: 1280, bottom: 650 });
+    if (tag === 'canvas') { const { ctx } = fakeCanvas(); e.getContext = () => ctx; }
+    return e;
+  };
+  globalThis.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 4); globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+  const subs = [], cancels = [], poses = [], said = []; let alive = true;
+  const m = new Map(), progress = makeProgress({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
+  progress.update((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
+  const app = { progress, silent: true, dev: false, today: () => '2026-12-17', content: { common },
+    audio: { ctx: { currentTime: 0 }, synth: { click() {}, bell() {}, pluck() {}, cancel() {}, chime() {} } },
+    mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => {}; }, mute() {}, unmute() {}, listening() {} },
+    voice: { stop() {}, cancelScheduled() {} }, akkordiy: { clear() {}, pose() {}, talking: false } };
+  const ui = { alive: () => alive, lesson: null, info: {}, hotkeys: { bind: () => () => {} }, layout() {}, pose: (p) => poses.push(p), showDadTip() {},
+    onCancel: (f) => cancels.push(f), later: (ms, f) => setTimeout(() => alive && f(), ms), onExplain() {}, say: async (l, pose) => { said.push(l); if (pose) poses.push(pose); }, setNext: () => new Promise(() => {}) };
+  const stage = document.createElement('div');
+  const sc = () => findAll(stage, (e) => e.className === 'sc')[0]?.dataset;
+  return { stage, app, ui, poses, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
+    play: (freq, tMs = performance.now()) => subs.filter(([t]) => t === 'onset').forEach(([, f]) => f({ freq, tMs, strength: 1, level: 1 })),
+    cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
+}
+const start = async (opts) => { const t = setup(opts); const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; }); await tick(20); if (t.error) throw t.error; return t; };
+
+test('большой гриф — только там, где разучивают: «Жду» и «Кусочек» вне выступления', () => {
+  assert.deepEqual([sceneView('song', false), sceneView('wait', false), sceneView('loop', false), sceneView('wait', true), sceneView('loop', true)], [false, true, true, false, false]);
+});
+test('шаг песни не тянет старую дорожку и старую подсказку грифа', () => {
+  const src = readFileSync('app/js/steps/song.js', 'utf8');
+  assert.equal(/visuals\/lane\.js|visuals\/fret-hint\.js|tempo-ctl\.js'.*createTempoControl/.test(src), false);
+});
+test('«Жду»: большой гриф, верная нота ведёт дальше, неверная гаснет через 900 мс, отмена убирает всё', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); assert.equal(t.sc().view, 'learn'); assert.equal(document.body.dataset.scene, 'song');
+    t.play(freqOf('1-0')); assert.deepEqual([t.sc().hits, t.sc().now, t.sc().next], ['1', '2-1', '2-3']);
+    t.play(freqOf('2-3')); assert.equal(t.sc().wrongs, '1'); await tick(600); assert.equal(t.sc().wrongs, '1', 'ещё видна');
+    await tick(400); assert.deepEqual([t.sc().wrongs, t.sc().now], ['0', '2-1']);
+    t.play(freqOf('2-1')); t.play(freqOf('2-3')); t.play(freqOf('1-0'));
+    assert.deepEqual([t.sc().hits, t.sc().now], ['4', '']);
+    await until(() => t.sc().view === 'song'); // полный проход — назад к обычной игре
+  } finally { t.cancel(); }
+  assert.equal(document.body.dataset.scene, undefined); assert.equal(findAll(t.stage, (e) => e.className === 'sc').length, 0);
+});
+test('«Жду»: вторая ошибка подряд живёт свои 900 мс, а не остаток первой', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0');
+    t.play(freqOf('2-3')); await tick(600); t.play(freqOf('2-1')); await tick(500); assert.equal(t.sc().wrongs, '1');
+    await tick(500); assert.equal(t.sc().wrongs, '0');
+  } finally { t.cancel(); }
+});
+test('песня: верная, неверная и пропущенная нота различаются по ходу игры; гриф обычный', async () => {
+  const t = await start();
+  try {
+    await until(() => t.sc()?.next); const t0 = performance.now(); await until(() => findAll(t.stage, (e) => e.className === 'sc-count')[0].textContent === '1');
+    const s0 = performance.now(), beat = 400; void t0;
+    await tick(s0 + 2 * beat - performance.now()); t.play(freqOf('1-0'));
+    await tick(s0 + 3 * beat - performance.now()); t.play(freqOf('2-3'));
+    await until(() => t.sc().misses === '1', 2500);
+    assert.deepEqual([t.sc().hits, t.sc().wrongs, t.sc().view], ['1', '1', 'song']);
+  } finally { t.cancel(); }
+});
+test('без микрофона пропусков и ошибок нет', async () => {
+  const t = await start({ mic: 'denied' });
+  try { await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 4000); assert.deepEqual([t.sc().misses, t.sc().wrongs], ['0', '0']); } finally { t.cancel(); }
+});
+test('остановили и выбрали «Жду» или «Кусочек»: гриф растёт и сразу показывает первую ноту', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); t.play(freqOf('1-0')); t.play(freqOf('2-1'));
+    byLabel(t.stage, 'Стоп').click(); await until(() => !byLabel(t.stage, 'Жду').disabled);
+    byLabel(t.stage, 'Жду').click(); assert.equal(t.sc().view, 'song');
+    byLabel(t.stage, 'Кусочек').click(); assert.deepEqual([t.sc().view, t.sc().now, t.sc().hits], ['learn', '1-0', '0']);
+  } finally { t.cancel(); }
+});
+test('десять верных подряд: Аккордий радуется и возвращается к гитаре', async () => {
+  const song = { ...SONG, form: [0, 1, 0, 1, 0, 1] }, t = await start({ step: { practice: 'wait' }, song });
+  try {
+    await until(() => t.sc()?.now === '1-0'); const order = ['1-0', '2-1', '2-3', '1-0'];
+    for (let i = 0; i < 9; i++) t.play(freqOf(order[i % 4])); assert.equal(t.poses.includes('celebrate'), false);
+    t.play(freqOf(order[1])); assert.equal(t.poses.at(-1), 'celebrate'); await tick(1600); assert.equal(t.poses.at(-1), 'guitar');
+  } finally { t.cancel(); }
+});
+test('папа выключил подсказку пальцев: нет ни ряда p i m a, ни букв', async () => {
+  const on = await start(), legend = (t) => findAll(t.stage, (e) => /fl-chip/.test(e.className)).length;
+  assert.ok(legend(on) >= 4); on.cancel();
+  const off = await start({ settings: { fingerLegend: false } }); assert.equal(legend(off), 0); off.cancel();
+});

@@ -189,7 +189,8 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
   function update(b) {
     if (dead) return;
     const t = env.now();
-    if (guard.feed(t - updatedAt) && !lite) { lite = true; setData('lite', 1); }
+    // в «Жду» дорожка едет рывками между нотами: по этим паузам плавность не меряем
+    if (waitIdx == null && guard.feed(t - updatedAt) && !lite) { lite = true; setData('lite', 1); }
     updatedAt = t; beat = b;
     if (fpsEl) { fps.n++; if (t - fps.from >= 1000) { fpsEl.textContent = `${Math.round((fps.n * 1000) / (t - fps.from))} к/с${lite ? ' · упрощённо' : ''}`; fps.from = t; fps.n = 0; } }
     paintTargets(); paintCount(); paintBars(); draw();

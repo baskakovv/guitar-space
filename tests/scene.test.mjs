@@ -128,6 +128,11 @@ test('медленный планшет: свечение выключается
   const a = make(); a.sc.load(TL); let b = 0; for (let i = 0; i < 100; i++) { a.tick(32); a.sc.update(b += 0.02); }
   assert.equal(a.d.lite, '1'); a.sc.mark(0, 'hit'); assert.equal(a.d.hits, '1');
 });
+test('«Жду»: дорожка едет рывками между нотами — это паузы ребёнка, а не медленный планшет', () => {
+  const a = make(); a.sc.load(TL); a.sc.wait(0); let b = 0;
+  for (let n = 0; n < 12; n++) { for (let i = 0; i < 17; i++) { a.tick(16); a.sc.update(b += 0.05); } a.tick(300); }
+  assert.equal(a.d.lite, undefined);
+});
 test('destroy: элемент убран, кадры остановлены, вызовы после — тихие', () => {
   const a = make(); a.sc.load(TL); a.sc.update(2); a.sc.mark(0, 'hit'); a.sc.destroy();
   assert.equal(a.host.children.length, 0); assert.equal(a.pending(), 0); a.sc.update(3); a.sc.mark(1, 'hit'); a.sc.learn(true); assert.equal(a.pending(), 0);

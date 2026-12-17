@@ -74,6 +74,9 @@ export function loopPass(pass, range, song) {
 }
 
 // ---------- темп ----------
+/** Большой гриф (разучивание) или обычный: только «Жду» и «Кусочек» вне выступления. */
+export const sceneView = (practice, perform) => !perform && (practice === 'wait' || practice === 'loop');
+
 /** Совет по итогам прогона: suggest получает base, иначе «вернуться» не сработает никогда. */
 export function tempoAdvice({ accuracy, tempo, base, min = 0 }) {
   const action = suggest(accuracy, tempo, base);
