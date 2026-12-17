@@ -46,7 +46,7 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
   let w = 0, h = 0, L = null, minGap = 0.5, beat = -0.01, waitIdx = null, target = { now: -1, next: -1 };
   let learnOn = false, grow = 0, growFrom = 0, growAt = -Infinity;
   let states = new Map(), since = new Map(), tags = new Map(), flash = null, streak = createStreak({ every: 5 });
-  let frame = 0, busyUntil = -Infinity, dirty = false, drawnAt = -Infinity, updatedAt = -Infinity, dead = false, lite = false, shownCount = '', barEls = [], barSig = [];
+  let frame = 0, busyUntil = -Infinity, drawnAt = -Infinity, updatedAt = -Infinity, dead = false, lite = false, shownCount = '', barEls = [], barSig = [];
   const guard = createFpsGuard();
   const fps = { from: 0, n: 0 };
 
@@ -74,14 +74,14 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
   }
 
   // ---------- кадры: update рисует сразу; свой цикл нужен только росту грифа и гаснущим эффектам ----------
-  function wake(ms = 0) { if (dead) return; dirty = true; busyUntil = Math.max(busyUntil, env.now() + ms); if (!frame) frame = env.raf(tick); }
+  function wake(ms = 0) { if (dead) return; busyUntil = Math.max(busyUntil, env.now() + ms); if (!frame) frame = env.raf(tick); }
   function tick() {
     frame = 0;
     if (dead) return;
     const t = env.now(), live = t < busyUntil;
-    if (t - drawnAt > 8 && (dirty || live)) draw();
-    if (live) { dirty = true; frame = env.raf(tick); } // последний кадр — уже без эффектов
-    else dirty = false;
+    if (live) frame = env.raf(tick);
+    // пока шаг сам зовёт update каждый кадр, второй рисунок не нужен; последний кадр — всегда: он стирает догоревшие эффекты
+    if (!live || (t - updatedAt > 50 && t - drawnAt > 4)) draw();
   }
 
   // ---------- рисунок ----------

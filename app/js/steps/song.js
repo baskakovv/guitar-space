@@ -361,12 +361,12 @@ export async function run(stage, step, app, ui) {
       const frame = () => {
         if (!ui.alive() || stopReq) return end(true);
         const b = (performance.now() - startMs) / msPerBeat;
+        if (b >= tl.totalBeats + 0.6) return end(false);
+        raf = requestAnimationFrame(frame); // следующий кадр заказан до рисования: сбой одного кадра не обрывает прогон и «Стоп»
         scene.update(b);
         if (judged) for (const i of missedNow({ events: tl.events, marked: pass.marked, beatNow: b, msPerBeat, windowMs: pass.windowMs, latencyMs: pass.latencyMs, fromBeat: strict ? tl.countInBeats : 0 })) { pass.marked.add(i); scene.mark(i, 'miss'); }
         const nxt = tl.events.findIndex((e) => e.beat >= b - 0.3);
         paintFinger(nxt >= 0 ? fing[nxt] : null);
-        if (b >= tl.totalBeats + 0.6) return end(false);
-        raf = requestAnimationFrame(frame);
       };
       raf = requestAnimationFrame(frame);
     });

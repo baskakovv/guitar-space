@@ -20,10 +20,11 @@ function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
   const mk = fakeDom();
   document.createElement = (tag) => {
     const e = mk(tag); e.getBoundingClientRect = () => ({ left: 0, top: 90, width: 1280, height: 560, right: 1280, bottom: 650 });
-    if (tag === 'canvas') { const { ctx } = fakeCanvas(); e.getContext = () => ctx; }
+    if (tag === 'canvas') { const { ctx } = fakeCanvas(); e.getContext = () => ctx; document.mainCanvas ??= ctx.canvas; }
     return e;
   };
-  globalThis.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 4); globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+  const frameErrors = []; // браузер тоже только пишет ошибку кадра в консоль
+  globalThis.requestAnimationFrame = (f) => setTimeout(() => { try { f(performance.now()); } catch (e) { frameErrors.push(e); } }, 4); globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
   const subs = [], cancels = [], poses = [], said = []; let alive = true;
   const m = new Map(), progress = makeProgress({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
   progress.update((s) => ({ ...s, settings: { ...s.settings, ...settings } }));
@@ -35,7 +36,7 @@ function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
     onCancel: (f) => cancels.push(f), later: (ms, f) => setTimeout(() => alive && f(), ms), onExplain() {}, say: async (l, pose) => { said.push(l); if (pose) poses.push(pose); }, setNext: () => new Promise(() => {}) };
   const stage = document.createElement('div');
   const sc = () => findAll(stage, (e) => e.className === 'sc')[0]?.dataset;
-  return { stage, app, ui, poses, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
+  return { stage, app, ui, poses, frameErrors, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
     play: (freq, tMs = performance.now()) => subs.filter(([t]) => t === 'onset').forEach(([, f]) => f({ freq, tMs, strength: 1, level: 1 })),
     cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
 }
@@ -78,6 +79,14 @@ test('песня: верная, неверная и пропущенная но�
     await tick(s0 + 3 * beat - performance.now()); t.play(freqOf('2-3'));
     await until(() => t.sc().misses === '1', 2500);
     assert.deepEqual([t.sc().hits, t.sc().wrongs, t.sc().view], ['1', '1', 'song']);
+  } finally { t.cancel(); }
+});
+test('ошибка рисования одного кадра не обрывает прогон', async () => {
+  const t = await start();
+  try {
+    await until(() => document.body.dataset.run); await tick(50); document.mainCanvas.failDraws = 3;
+    await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 5000);
+    assert.ok(t.frameErrors.length >= 1, 'сбой кадра был');
   } finally { t.cancel(); }
 });
 test('без микрофона пропусков и ошибок нет', async () => {

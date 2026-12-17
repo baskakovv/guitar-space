@@ -106,6 +106,15 @@
 .my-act.dim { opacity: .5; filter: grayscale(.5); }
 
 .sg-ctl.has-next { padding-right: 300px; } /* место под «Дальше» урока в правом нижнем углу */
+/* узкий экран: первым уступает ползунок темпа (🐢 и 🐇 остаются), «Играть», «Стоп» и «Дальше» всегда на экране */
+@media (max-width: 1100px) { .sg-ctl.has-next .st-range { display: none; } .sg-ctl.has-next { padding-right: 280px; } }
+@media (max-width: 960px) {
+  .song-tempo .st-range { display: none; }
+  .sg-ctl { padding: 0 12px; gap: 6px; }
+  .sg-ctl .btn { font-size: 19px; padding: 0 8px; gap: 4px; }
+  .sg-go { min-width: 104px; }
+  .sg-ctl.has-next .sg-mode-btn { display: none; }
+}
 
 /* Тренировки */
 .tr-wrap { width: 100%; display: flex; flex-direction: column; gap: 14px; align-content: start; }

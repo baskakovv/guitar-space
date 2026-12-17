@@ -32,10 +32,10 @@ const SOFT = 'Сначала ■ Стоп';
 
 export const actionFor = (code) => KEYMAP[code] ?? null;
 
-/** Фокус в поле ввода: клавиши не трогаем. */
+/** Фокус в поле ввода: клавиши не трогаем. Ползунок темпа — не поле: мышь оставляет на нём фокус, а Пробел и педаль должны работать. */
 export function isTextTarget(t) {
   const tag = String(t?.tagName ?? t?.tag ?? '').toUpperCase();
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(t?.isContentEditable);
+  return (tag === 'INPUT' && t.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(t?.isContentEditable);
 }
 /** Подсказки-клавиши показываем, только если похоже на клавиатуру: после первой настоящей клавиши или при мыши (hover + точный указатель). */
 export const hintVisible = ({ sawKey = false, hoverFine = false } = {}) => Boolean(sawKey || hoverFine);

@@ -8,9 +8,12 @@ export function fakeCanvas(w = 100, h = 100) {
     save() { stack.push({ ...st }); }, restore() { Object.assign(st, stack.pop() ?? {}); },
     fillText(t, x, y) { texts.push({ t: String(t), x, y, alpha: st.globalAlpha, fill: st.fillStyle }); calls.push('fillText'); },
     measureText: (t) => ({ width: String(t).length * 10 }),
-    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop(_p, c) { calls.push(`stop:${c}`); } }), createRadialGradient: () => ({ addColorStop() {} }),
     drawImage(img, x, y) { calls.push('drawImage'); for (const t of img.texts ?? []) texts.push({ ...t, x: x + t.x, y: y + t.y, alpha: st.globalAlpha * t.alpha }); },
-    clearRect() { texts.length = 0; calls.length = 0; calls.push('clearRect'); },
+    // как в браузере: отрицательный радиус — исключение
+    arc(_x, _y, r) { if (r < 0) throw new RangeError('arc: отрицательный радиус'); calls.push('arc'); },
+    roundRect(_x, _y, _w, _h, r) { if ([].concat(r).some((v) => v < 0)) throw new RangeError('roundRect: отрицательный радиус'); calls.push('roundRect'); },
+    clearRect() { if (canvas.failDraws > 0) { canvas.failDraws--; throw new RangeError('проверка: сбой рисования'); } canvas.frames = (canvas.frames ?? 0) + 1; texts.length = 0; calls.length = 0; calls.push('clearRect'); },
     stroke() { calls.push(`stroke:${st.strokeStyle}`); },
   };
   const ctx = new Proxy(own, {

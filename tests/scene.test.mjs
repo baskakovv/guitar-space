@@ -21,7 +21,8 @@ function make(opts = {}) {
   const { env: _e, ...rest } = opts; void _e;
   const sc = createSongScene(host, { neck: true, frets: 5, showFingers: true, onHeat: (k) => log.heat.push(k), onStreak: (n) => log.streak.push(n), onLayout: () => { log.layout++; }, ...rest, env });
   const tick = (ms) => { const end = t + ms; while (t < end) { t = Math.min(end, t + 16); const q = queue; queue = []; q.forEach((f) => f(t)); } };
-  return { sc, host, main, log, size, tick, env, asked: () => asked, pending: () => queue.length, texts: () => main.texts.map((x) => x.t), strokes: (c) => main.calls.filter((x) => x === `stroke:${c}`).length, d: sc.el.dataset };
+  const hz = (rate, ms) => { const end = t + ms; while (t < end) { t += 1000 / rate; const q = queue; queue = []; q.forEach((f) => f(t)); } };
+  return { sc, host, main, log, size, tick, hz, env, asked: () => asked, pending: () => queue.length, texts: () => main.texts.map((x) => x.t), strokes: (c) => main.calls.filter((x) => x === `stroke:${c}`).length, d: sc.el.dataset };
 }
 
 test('песня: ошибка без подписи и без метки на грифе; разучивание: «Не та: слышу до» и ✕ на месте услышанной', () => {
@@ -132,6 +133,22 @@ test('«Жду»: дорожка едет рывками между нотами
   const a = make(); a.sc.load(TL); a.sc.wait(0); let b = 0;
   for (let n = 0; n < 12; n++) { for (let i = 0; i < 17; i++) { a.tick(16); a.sc.update(b += 0.05); } a.tick(300); }
   assert.equal(a.d.lite, undefined);
+});
+test('отсвет догорает до конца и на быстрых экранах (120 и 144 Гц)', () => {
+  for (const rate of [60, 90, 120, 144]) for (let k = 0; k < 40; k++) {
+    const a = make(); a.sc.load(TL); a.sc.update(2); a.hz(1000, k % 17); a.sc.mark(0, 'wrong', { heard: 60 }); a.hz(rate, 2500);
+    assert.equal(a.pending(), 0); assert.equal(a.main.calls.some((c) => c.startsWith('stop:rgb(255 77 87')), false, `${rate} Гц: красный луч остался`);
+  }
+});
+test('пока песня идёт, один кадр — один рисунок, даже когда горят отметки', () => {
+  const a = make(); a.sc.load(TL); let b = 2; a.sc.update(b); a.main.canvas.frames = 0; let n = 0;
+  for (let i = 0; i < 60; i++) { if (i % 10 === 0) a.sc.mark(i / 10, 'miss'); a.tick(16); a.sc.update(b += 0.02); n++; }
+  assert.ok(a.main.canvas.frames <= n + 2, `${a.main.canvas.frames} рисунков на ${n} кадров`);
+});
+test('низкая сцена: рисует без ошибок при любой высоте и возвращается к грифу', () => {
+  const a = make(); a.sc.load(TL);
+  for (const learn of [false, true]) { a.sc.learn(learn, { instant: true }); for (let h = 30; h <= 320; h += 10) { a.size.height = h; a.sc.resize(); a.sc.update(3); a.sc.mark(1, 'wrong', { heard: 60 }); a.tick(32); a.sc.mark(1, null); } }
+  a.size.height = 620; a.sc.resize(); assert.ok(a.sc.layout().neck);
 });
 test('destroy: элемент убран, кадры остановлены, вызовы после — тихие', () => {
   const a = make(); a.sc.load(TL); a.sc.update(2); a.sc.mark(0, 'hit'); a.sc.destroy();

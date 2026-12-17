@@ -29,8 +29,8 @@ export function heardText(midi, midis) {
   return `Не та: слышу ${n.solfege}${n.sharp ? '-диез' : ''}`;
 }
 
-/** Запас сверх окна и задержки: разбор атаки микрофоном приходит чуть позже самого звука. */
-export const MISS_SLACK_MS = 150;
+/** Запас сверх окна и задержки: высоту ноты микрофон сообщает до 210 мс после атаки (AEC_ONSET_TIMEOUT_MS в audio/mic.js) плюс шаг опроса. */
+export const MISS_SLACK_MS = 250;
 /** Ноты, которые уже не могут прийти: окно засчитывания, задержка микрофона и запас прошли. marked — уже отмеченные. */
 export function missedNow({ events, marked, beatNow, msPerBeat, windowMs, latencyMs, fromBeat = 0 }) {
   const out = [];

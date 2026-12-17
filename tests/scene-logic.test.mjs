@@ -36,12 +36,12 @@ test('heardText: нота, диез, октава, без высоты', () => {
   assert.equal(heardText(null, [64]), 'Не та');
 });
 test('missedNow: ждёт окно, задержку и запас; отмеченное и ноты до fromBeat не трогает', () => {
-  assert.equal(MISS_SLACK_MS, 150);
+  assert.ok(MISS_SLACK_MS >= 210 + 30, 'высоту микрофон сообщает до 210 мс после атаки (AEC_ONSET_TIMEOUT_MS в mic.js) и шаг опроса 30 мс');
   const p = { events: [ev(1, '1-0'), ev(2, '1-0')], marked: new Set(), msPerBeat: 1000, windowMs: 180, latencyMs: 100 };
-  assert.deepEqual(missedNow({ ...p, beatNow: 1.42 }), []);
-  assert.deepEqual(missedNow({ ...p, beatNow: 1.44 }), [0]);
-  assert.deepEqual(missedNow({ ...p, beatNow: 1.44, marked: new Set([0]) }), []);
-  assert.deepEqual(missedNow({ ...p, beatNow: 1.44, fromBeat: 2 }), []);
+  assert.deepEqual(missedNow({ ...p, beatNow: 1.5 }), []);
+  assert.deepEqual(missedNow({ ...p, beatNow: 1.54 }), [0]);
+  assert.deepEqual(missedNow({ ...p, beatNow: 1.54, marked: new Set([0]) }), []);
+  assert.deepEqual(missedNow({ ...p, beatNow: 1.54, fromBeat: 2 }), []);
 });
 test('heatOf и barStates: доля верных; такт с ошибкой помечен', () => {
   const E = [ev(2, '1-0'), ev(3, '1-0'), ev(4, '1-0')], st = new Map([[0, 'hit'], [1, 'wrong']]);

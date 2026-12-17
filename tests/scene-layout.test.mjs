@@ -38,3 +38,12 @@ test('буквы пальцев в сцене: есть при обычном г
   const at = (grow, neck) => sceneLayout({ w: 1280, h: 620, grow, neck, frets: 5 }).legend;
   assert.deepEqual([at(0, true), at(1, true), at(0, false), at(1, false)], [true, false, true, true]);
 });
+test('низкий экран (телефон набок, сжатое окно): гриф не сплющивается, а уступает место дорожке; размеры неотрицательны', () => {
+  for (const w of [640, 844, 1280]) for (let h = 40; h <= 300; h += 4) for (const grow of [0, 0.5, 1]) for (const neck of [true, false]) {
+    const L = sceneLayout({ w, h, grow, neck, frets: 5 }), at = `${w}×${h} рост ${grow}`;
+    assert.ok(!L.neck || L.neck.h >= 80, `${at}: гриф ${L.neck?.h}`);
+    assert.ok(L.lane.h > 0 && L.lane.y >= 0 && L.lane.y + L.lane.h <= h + 0.01, `${at}: дорожка ${L.lane.y}+${L.lane.h}`);
+    assert.ok(L.r > 0 && L.rowGap > 0 && L.ppb > 0 && L.cat.h >= 0, at);
+  }
+  assert.equal(sceneLayout({ w: 844, h: 220, grow: 0, neck: true, frets: 5 }).legend, false, 'буквам пальцев там тоже нет места');
+});

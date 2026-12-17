@@ -228,3 +228,9 @@ test('чужой элемент с tabindex или role=button в фокусе: 
   const ev = t.press('Enter', { target: foreign });
   assert.equal(b.clicks, 0); assert.equal(ev.prevented, false);
 });
+
+test('ползунок темпа — не поле ввода: после него Пробел, педаль и стрелки работают', async () => {
+  const { isTextTarget } = await import('../app/js/ui/hotkeys.js');
+  assert.equal(isTextTarget({ tagName: 'INPUT', type: 'range' }), false);
+  assert.deepEqual([{ tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'SELECT' }].map(isTextTarget), [true, true, true, true]);
+});
