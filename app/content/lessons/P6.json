@@ -1,0 +1,190 @@
+{
+  "id": "P6",
+  "planet": "pesennaya",
+  "title": "С днём рождения",
+  "kind": "new",
+  "dad": "Песня, которую просят сыграть на каждом празднике. Размер три четверти, начинается с затакта: две короткие ноты перед сильной долей.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P6-01",
+          "text": "Сегодня мой день рождения. Только никто не помнит, какую песню поют…",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P6-02",
+          "text": "Мы помним! Её сочинили две сестры, учительницы музыки.",
+          "who": "akk",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "P6-03",
+      "text": "Песня начинается раньше счёта «раз»: две быстрые ноты соль. Это затакт, как разбег перед прыжком.",
+      "pose": "explain",
+      "show": {
+        "kind": "tab",
+        "song": "birthday",
+        "level": "yellow",
+        "bars": [
+          0,
+          1
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P6-04",
+        "text": "Разбег: соль-соль. И прыжок: ля, соль, до, си-и! Я подожду."
+      },
+      "song": "birthday",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        4
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "P6-05",
+      "text": "Самое трудное место — высокая соль на первой струне. Прицелься третьим пальцем заранее!",
+      "pose": "think",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "1-3",
+            "finger": 3
+          },
+          {
+            "sf": "1-0"
+          },
+          {
+            "sf": "2-1",
+            "finger": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P6-06",
+        "text": "Вторая половина. Найди высокую соль!"
+      },
+      "song": "birthday",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        4,
+        8
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "P6-07",
+        "text": "Прыжки с третьей струны на первую. Восемь льдинок."
+      },
+      "targets": [
+        "3-0",
+        "1-3",
+        "1-0",
+        "2-1",
+        "3-2"
+      ],
+      "rounds": 8,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P6-08",
+        "text": "Сначала главные ноты, а мелодию поведёт скрипка."
+      },
+      "song": "birthday",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 76,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P6-09",
+        "text": "Вся песня для Басика! Можно петь вместе."
+      },
+      "song": "birthday",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 78,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      },
+      "dad": "Выучите её крепко: сыграть эту песню маме или Ванюше в день рождения — лучший подарок."
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P6-10",
+          "text": "Это лучший день рождения! И-а! Дарю вам кусок торта.",
+          "who": "bass",
+          "pose": "celebrate"
+        },
+        {
+          "id": "P6-11",
+          "text": "А у меня никогда не было дня рождения…",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

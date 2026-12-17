@@ -1,0 +1,160 @@
+{
+  "id": "R9",
+  "planet": "ritmus",
+  "title": "Концерт Тактика",
+  "kind": "game",
+  "dad": "Праздник. Оценки не мешают идти дальше: после выступления «Дальше» открывается всегда. Позовите зрителей, запись останется в альбоме.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R9-01",
+          "text": "Сегодня мой концерт! Я за барабанами, а солист ты. Солист — это главный музыкант.",
+          "who": "drums",
+          "pose": "wave"
+        },
+        {
+          "id": "R9-02",
+          "text": "Зови зрителей, капитан!",
+          "who": "akk",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "checklist",
+      "block": "warmup",
+      "prompt": {
+        "id": "R9-03",
+        "text": "Проверь, всё ли готово к концерту, и нажми на картинки."
+      },
+      "items": [
+        {
+          "icon": "🪑",
+          "label": "Сижу ровно"
+        },
+        {
+          "icon": "🎸",
+          "label": "Гитара настроена"
+        },
+        {
+          "icon": "👨‍👩‍👦",
+          "label": "Зрители здесь"
+        }
+      ]
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "R9-04",
+        "text": "Разогреем руки. Этот ритм будет в марше."
+      },
+      "pattern": "ti-ti ta ta ta",
+      "meter": 4,
+      "tempo": 72,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 2
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R9-05",
+        "text": "Первый номер: «Марш Тактика». Настоящие барабаны играют с тобой!"
+      },
+      "song": "marsh",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 70,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "song",
+      "id": "R9-06",
+      "text": "Поклон! Второй номер — старинная песня про берёзу.",
+      "pose": "celebrate"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R9-07",
+        "text": "Играй спокойно и красиво, барабан тихонько поможет."
+      },
+      "song": "bereza",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 60,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "record",
+      "block": "song",
+      "prompt": {
+        "id": "R9-08",
+        "text": "Запишем в альбом? Сыграй любую песню с этой планеты."
+      },
+      "title": "Концерт на Ритмусе",
+      "seconds": 60
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R9-09",
+          "text": "Смотри, планета снова цветная! Я лечу с вами!",
+          "who": "drums",
+          "pose": "celebrate"
+        },
+        {
+          "id": "R9-10",
+          "text": "А мне понравилось… Но скрипача вы так просто не найдёте!",
+          "who": "hush",
+          "pose": "listen"
+        },
+        {
+          "id": "R9-11",
+          "text": "Найдём! Следующая остановка — планета Нотия.",
+          "who": "akk",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

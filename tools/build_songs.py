@@ -181,8 +181,15 @@ def build():
         '- | C | G7 | G7 | C | C | F | C C G7 | C', (76, 92, 112), meter=3, pickup=True, grid=1, by='сёстры Хилл, 1893')
     add('korobeyniki', 'Коробейники',
         'E4 B3e C4e D4 C4e B3e | A3 A3e C4e E4 D4e C4e | B3. C4e D4 E4 | C4 A3 A3h | D4. F4e A4 G4e F4e | E4. C4e E4 D4e C4e | B3. C4e D4 E4 | C4 A3 A3h',
-        'E7 | Am | E7 | Am | Dm | C | E7 | Am', (60, 76, 100), key='Am', style='dance', form=[0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7], by='русская народная', grid=1)
+        'E7 | Am | E7 | Am | Dm | C | E7 | Am', (60, 76, 100), key='Am', style='dance', form=[0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7], by='русская народная', grid=1,
+        green='E4 B3 D4 B3 | A3h E4 C4 | B3 B3 D4 E4 | C4 A3 A3h | D4h F4 D4 | E4h E4 C4 | B3 B3 D4 E4 | C4 A3 A3h')
     # ---------- Кристаллия ----------
+    add('eho', 'Эхо в пещере', strums('Em Em Em Em Em Em Em Em', 'q q q q'), 'Em | C | G | Em | Em | C | G | Em', (60, 72, 88), key='Em', own=True, style='lullaby',
+        green=strums('Em Em Em Em Em Em Em Em', 'h h'), red=strums('Em Em Em Em Em Em Em Em', 'q q e e q'),
+        extra='79h 76h | 79 76 72h | 74 71 74h | 76w | 83h 79h | 84 79 76h | 83 79 74h | 76w')
+    add('yagnenok-ak', 'Ягнёнок: аккорды', strums('C C G7 C C C G7 C', 'h h'), 'C | C | G7 | C | C | C | G7 | C', (60, 74, 90), by='американская народная',
+        green=strums('C C G7 C C C G7 C', 'w'), red=strums('C C G7 C C C G7 C', 'q q q q'),
+        extra='76 74 72 74 | 76 76 76h | 74 74 74h | 76 79 79h | 76 74 72 74 | 76 76 76 76 | 74 74 76 74 | 72w')
     add('kristally', 'Песня кристаллов', strums('Em C Em C Em C Em Em', 'h h'), 'Em | C | Em | C | Em | C | Em | Em', (60, 72, 88), key='Em', own=True,
         green=strums('Em C Em C Em C Em Em', 'w'), red=strums('Em C Em C Em C Em Em', 'q q q q'), style='lullaby',
         extra='76 79 83h | 84h 79h | 83 79 76h | 72 76 79h | 76 79 83h | 84 83 79h | 79 78 76h | 76w')

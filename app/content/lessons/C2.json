@@ -1,0 +1,188 @@
+{
+  "id": "C2",
+  "planet": "kristallia",
+  "title": "До мажор",
+  "kind": "new",
+  "dad": "До мажор: нужен всего один палец, первый, на второй струне в первом ладу. Главное — не задеть соседнюю первую струну: палец ставим кончиком, домиком.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C2-01",
+          "text": "Второй кристалл светится жёлтым, как солнце. Что это за аккорд?",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C2-02",
+          "text": "Это до мажор! Для него хватит одного пальца.",
+          "who": "akk",
+          "pose": "explain"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C2-03",
+      "text": "До мажор. Первый палец — на второй струне, первый лад. Две другие струны свободные. Палец стоит домиком!",
+      "pose": "explain",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-0"
+          },
+          {
+            "sf": "2-1",
+            "finger": 1
+          },
+          {
+            "sf": "1-0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C2-04",
+        "text": "Ставим до мажор. Проверь каждую струну, а потом ударь по всем трём."
+      },
+      "chords": [
+        "C"
+      ],
+      "parts": [
+        "shape",
+        "strings",
+        "strum"
+      ]
+    },
+    {
+      "type": "mistake",
+      "block": "new",
+      "prompt": {
+        "id": "C2-05",
+        "text": "Я поставил до мажор, а первая струна молчит. Почему?"
+      },
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-0"
+          },
+          {
+            "sf": "2-1",
+            "finger": 1
+          },
+          {
+            "sf": "1-0"
+          }
+        ]
+      },
+      "options": [
+        {
+          "label": "Палец её задел",
+          "correct": true
+        },
+        {
+          "label": "Она устала",
+          "correct": false
+        }
+      ],
+      "explain": {
+        "id": "C2-06",
+        "text": "Точно! Подними палец домиком, чтобы он не касался соседней струны."
+      }
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "C2-07",
+        "text": "Камни с нотами аккорда: соль, до и ми."
+      },
+      "targets": [
+        "3-0",
+        "2-1",
+        "1-0"
+      ],
+      "rounds": 8,
+      "fallSec": 12,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C2-08",
+        "text": "Помнишь «Ягнёнка»? Теперь мелодию ведёт оркестр, а ты держишь до мажор. Два первых такта, я подожду."
+      },
+      "song": "yagnenok-ak",
+      "level": "green",
+      "repeats": 1,
+      "bars": [
+        0,
+        1
+      ],
+      "practice": "wait",
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C2-09",
+        "text": "Песня кристаллов: такт — ми минор, такт — до мажор. Палец поставил, палец поднял. Я подожду."
+      },
+      "song": "kristally",
+      "level": "green",
+      "repeats": 1,
+      "practice": "wait",
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C2-10",
+        "text": "И с оркестром! Один удар на целый такт, успеешь переставить палец."
+      },
+      "song": "kristally",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 56,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C2-11",
+          "text": "Жёлтый кристалл растаял! У меня уже целых шесть клавиш!",
+          "who": "keys",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

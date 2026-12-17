@@ -1,0 +1,166 @@
+{
+  "id": "P5",
+  "planet": "pesennaya",
+  "title": "Ярмарка",
+  "kind": "game",
+  "dad": "Игровой урок и первый рок. «Космический рок» целиком держится на ритме: пусть ребёнок притопывает ногой.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P5-01",
+          "text": "Ярмарка открылась! Карусель, тир и рок-сцена. С чего начнём?",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P5-02",
+          "text": "С рока! Конечно, с рока!",
+          "who": "drums",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "meteors",
+      "block": "warmup",
+      "prompt": {
+        "id": "P5-03",
+        "text": "Тир! Двенадцать метеоритов, быстрые."
+      },
+      "targets": [
+        "3-0",
+        "3-2",
+        "2-0",
+        "2-1",
+        "2-3",
+        "1-0",
+        "1-1",
+        "1-3"
+      ],
+      "rounds": 12,
+      "fallSec": 10,
+      "label": "note"
+    },
+    {
+      "type": "echo",
+      "block": "game",
+      "prompt": {
+        "id": "P5-04",
+        "text": "Карусель ритмов. Повторяй на третьей струне!"
+      },
+      "patterns": [
+        "ti-ti ta ti-ti ta",
+        "ta ti-ti ti-ti ta",
+        "ta-a ti-ti ta"
+      ],
+      "input": "string",
+      "string": 3,
+      "tempo": 80
+    },
+    {
+      "type": "ear",
+      "block": "game",
+      "prompt": {
+        "id": "P5-05",
+        "text": "Палатка для ушей: к небу или к земле?"
+      },
+      "game": "up-down",
+      "rounds": 5,
+      "strings": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P5-06",
+        "text": "Рок-сцена! Начало «Космического рока». Я подожду."
+      },
+      "song": "rok",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P5-07",
+        "text": "Весь рок, главные ноты. Топай ногой!"
+      },
+      "song": "rok",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 76,
+      "guests": [
+        "drums",
+        "violin",
+        "bass"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P5-08",
+        "text": "А теперь по-настоящему, со всеми нотами!"
+      },
+      "song": "rok",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 76,
+      "guests": [
+        "drums",
+        "violin",
+        "bass"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P5-09",
+          "text": "Громко. Очень громко! Но… почему у меня нога сама топает?",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

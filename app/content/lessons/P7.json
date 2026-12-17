@@ -1,0 +1,169 @@
+{
+  "id": "P7",
+  "planet": "pesennaya",
+  "title": "Коробейники",
+  "kind": "new",
+  "dad": "Самая бойкая песня планеты. Сегодня только первая половина. Ритм «та, ти-ти» разобран отдельно: когда он готов, ноты ложатся легко.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P7-01",
+          "text": "На ярмарку пришли коробейники! Так звали продавцов: они носили товар в коробе за спиной.",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P7-02",
+          "text": "И песня у них быстрая, чтобы веселее шагать!",
+          "who": "akk",
+          "pose": "guitar"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "P7-03",
+        "text": "Ритм коробейников: та, ти-ти, та, ти-ти. Сначала слушай."
+      },
+      "pattern": "ta ti-ti ta ti-ti",
+      "meter": 4,
+      "tempo": 64,
+      "ways": [
+        "listen",
+        "clap",
+        "string"
+      ],
+      "string": 1,
+      "rounds": 2
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P7-04",
+        "text": "Первые два такта. Ми, си, до, ре, до, си, ля. Я подожду."
+      },
+      "song": "korobeyniki",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        1
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P7-05",
+        "text": "И ещё два. Си, до, ре, ми, до, ля, ля!"
+      },
+      "song": "korobeyniki",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        2,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "P7-06",
+        "text": "Товар рассыпался! Лови ноты: ми, ре, до, си, ля."
+      },
+      "targets": [
+        "1-0",
+        "2-3",
+        "2-1",
+        "2-0",
+        "3-2"
+      ],
+      "rounds": 10,
+      "fallSec": 11,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P7-07",
+        "text": "Первая половина с оркестром, главные ноты."
+      },
+      "song": "korobeyniki",
+      "level": "green",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "tempo": 62,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P7-08",
+        "text": "И со всеми нотами! Сначала спокойно."
+      },
+      "song": "korobeyniki",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "tempo": 60,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P7-09",
+          "text": "Ого! Весь рынок захлопал. А вторую половину знаешь?",
+          "who": "bass",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

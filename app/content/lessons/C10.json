@@ -1,0 +1,200 @@
+{
+  "id": "C10",
+  "planet": "kristallia",
+  "title": "Большой концерт",
+  "kind": "game",
+  "dad": "Финал путешествия. Позовите всех, кого можно, поставьте стулья, наденьте праздничное. После концерта послушайте запись и вспомните, с чего начинали.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/story-concert.webp",
+      "frames": [
+        {
+          "id": "C10-01",
+          "text": "Капитан, зал полон! Весь оркестр на сцене, и для тебя горит свет.",
+          "who": "akk",
+          "pose": "wave"
+        },
+        {
+          "id": "C10-02",
+          "text": "Гав! Струны настроены!",
+          "who": "violin",
+          "pose": "wave"
+        },
+        {
+          "id": "C10-03",
+          "text": "Тс-с-с… Начинаем. Перед музыкой всегда бывает тишина. Это мой номер!",
+          "who": "hush",
+          "pose": "smile"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "checklist",
+      "block": "warmup",
+      "prompt": {
+        "id": "C10-04",
+        "text": "Последняя проверка перед выходом."
+      },
+      "items": [
+        {
+          "icon": "🎸",
+          "label": "Гитара настроена"
+        },
+        {
+          "icon": "👨‍👩‍👦",
+          "label": "Зрители сели"
+        },
+        {
+          "icon": "🌟",
+          "label": "Я готов"
+        }
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C10-05",
+        "text": "Первый номер: «Ода к радости»."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        7
+      ],
+      "tempo": 76,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin",
+        "bass",
+        "keys"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "song",
+      "id": "C10-06",
+      "text": "Поклон! Теперь аккорды. Пусть зрители увидят, как пальцы меняются сами.",
+      "pose": "celebrate"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C10-07",
+        "text": "Второй номер: «Тёплый свет»."
+      },
+      "song": "svet",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 60,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin",
+        "bass",
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "say",
+      "block": "song",
+      "id": "C10-08",
+      "text": "И последний номер. Его мы играем все вместе: петух, пёс, ослик, сова, кот и ты.",
+      "pose": "wave"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C10-09",
+        "text": "«Песня музыкантов»! Играй от всего сердца."
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 80,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin",
+        "bass",
+        "keys"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "record",
+      "block": "song",
+      "prompt": {
+        "id": "C10-10",
+        "text": "Зрители кричат «бис»! Сыграй для альбома что хочешь."
+      },
+      "title": "Большой концерт",
+      "seconds": 60
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/story-concert.webp",
+      "frames": [
+        {
+          "id": "C10-11",
+          "text": "Я вернула все звуки. А одну ноту оставила себе. Можно? Я буду её беречь.",
+          "who": "hush",
+          "pose": "smile"
+        },
+        {
+          "id": "C10-12",
+          "text": "Оркестр снова вместе, а планеты поют!",
+          "who": "keys",
+          "pose": "celebrate"
+        },
+        {
+          "id": "C10-13",
+          "text": "И-а! Вот это праздник!",
+          "who": "bass",
+          "pose": "celebrate"
+        },
+        {
+          "id": "C10-14",
+          "text": "Ку-ка-ре-ку! Бис!",
+          "who": "drums",
+          "pose": "celebrate"
+        },
+        {
+          "id": "C10-15",
+          "text": "Спасибо, капитан. Ты теперь настоящий музыкант. А космос большой, полетим дальше!",
+          "who": "akk",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

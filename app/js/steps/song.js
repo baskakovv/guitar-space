@@ -21,6 +21,7 @@ import { tempoText } from '../core/song-tempo.js';
 import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
 import { fingerTerm } from '../core/terms.js';
 import { freqToMidi } from '../core/notes.js';
+import { hearStrum, isStrum } from '../core/chords.js';
 import { recordSong, recordTraining, grantTrainingCaps, addDay } from '../store/progress.js';
 import { album as sharedAlbum } from '../store/album.js';
 import { durationText } from '../core/album-format.js';
@@ -37,6 +38,7 @@ import {
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const RING_MS = 200; // через столько после удара по аккорду струны звенят ровно
 const DAD = 'Фёдор играет свою партию, а оркестр приложения играет остальное. «Вместе»: приложение подыгрывает его строку колокольчиком, без оценки. «Сам»: оценка и звёзды. 🐾 «Жду» останавливает дорожку на каждой ноте. 🔁 «Кусочек» крутит выбранные такты. Метки «рано / вовремя / поздно» тихие. Зелёный обод и ✓ — верно, красный и ✕ — не та нота, серая — пропущена.';
 const DAD_PERFORM = 'Сначала Аккордий играет сам (микрофон не слушает). Потом репетиция: дорожка ждёт каждую ноту. Потом выступление: отсчёт голосом, метроном, строгая оценка (не та струна — ноль). Темп растёт ступенями. В уроке «Дальше» откроется после двух звёзд; после трёх неудач подряд Аккордий предложит помедленнее или порепетировать.';
 const DAD_CONCERT = 'Концерт: сразу отсчёт голосом и выступление под метроном, без «Смотри» и репетиции (репетицию можно включить кнопкой). Строгая оценка, звёзды; «Дальше» — после первого выступления.';
@@ -279,7 +281,9 @@ export async function run(stage, step, app, ui) {
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
   const notLeak = (pass, o) => dropLeaks([{ tMs: o.tMs - pass.latencyMs, freq: o.freq }], pass.leaks, pass.expected).length > 0;
   listen(app, ui, 'onset', (ev) => {
-    if (voiceTalking(app) || !cur || !isScorableOnset(ev)) return;
+    if (voiceTalking(app) || !cur) return;
+    if (cur.events.some(isStrum)) return strumFeed(ev);
+    if (!isScorableOnset(ev)) return;
     if (cur.kind === 'wait') return waitFeed(ev.freq);
     if (!cur.judged) return;
     // время атаки как есть: задержку микрофона (judgeTiming) учитывают и живые метки, и итоговая оценка
@@ -294,6 +298,28 @@ export async function run(stage, step, app, ui) {
     scene.mark(m.idx, ok ? 'hit' : 'wrong', { heard: ok ? null : heardMidi(o.freq) });
     if (ok) scene.tag(m.idx, classifyTiming(m.errMs, cur.windowMs));
   });
+
+  // удар по трём струнам: даём им зазвенеть и смотрим, какой аккорд слышно (core/chords.js hearStrum)
+  let ringing = false;
+  function strumFeed(ev) {
+    const pass = cur, wait = pass.kind === 'wait';
+    if (ringing || (!wait && !pass.judged)) return;
+    const o = { tMs: ev.tMs ?? performance.now(), freq: null };
+    const m = wait ? { idx: waitLogic.index() } : matchOnset({ events: pass.events, used: pass.used, tMs: o.tMs, startMs: pass.startMs, msPerBeat: pass.msPerBeat, latencyMs: pass.latencyMs, windowMs: pass.windowMs });
+    if (!m || m.idx >= pass.events.length) return;
+    ringing = true; pass.marked?.add(m.idx); // пока слушаем, пропуском не считать
+    ui.later(Math.max(0, RING_MS - (performance.now() - o.tMs)), () => {
+      ringing = false;
+      if (cur !== pass) return;
+      const freq = hearStrum({ events: pass.events, idx: m.idx, frame: app.mic.frame?.() ?? null, freq: ev.freq });
+      if (!freq) { pass.marked?.delete(m.idx); return; } // щелчок или стук, а не струны
+      if (wait) return waitFeed(freq);
+      o.freq = freq; pass.onsets.push(o); pass.used.add(m.idx);
+      const ok = pitchOk(freq, pass.events[m.idx]);
+      scene.mark(m.idx, ok ? 'hit' : 'wrong');
+      if (ok) scene.tag(m.idx, classifyTiming(m.errMs, pass.windowMs));
+    });
+  }
 
   // ---------- объяснение: прогон останавливается, после «Понятно» ждём «Играть» ----------
   let gate = null, gateRes = null;

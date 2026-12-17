@@ -1,5 +1,5 @@
 // Лёгкие аккорды на трёх тонких струнах: состав, проверка удара и порядок тренировки. Чистые функции; шаг — steps/chord.js.
-import { sfToMidi } from './notes.js';
+import { sfToMidi, midiToFreq } from './notes.js';
 import { kidPlayed } from './match.js';
 import { noteLevel } from './chroma.js';
 
@@ -44,6 +44,28 @@ export function judgeStrum({ frame = null, freq = null, chord, other }) {
   if (!(freq > 0)) return 'unsure';
   const only = (a, b) => a.filter((m, i) => b[i] !== m);
   return kidPlayed(freq, only(mine, his)) ? 'yes' : kidPlayed(freq, only(his, mine)) ? 'no' : 'unsure';
+}
+
+const TONAL = 0.028; // доля нот аккорда в громкости кадра: удар по струнам ≥ 0,048, шум и хлопок ≤ 0,018
+const nameOf = (midis) => Object.keys(EASY_CHORDS).find((c) => chordMidis(c).join() === [...midis].sort((a, b) => a - b).join()) ?? null;
+/** Удар сразу по нескольким струнам: высоты у него нет, его слушает hearStrum. */
+export const isStrum = (ev) => (ev?.midis?.length ?? 0) >= 3;
+/**
+ * Что прозвучало на месте удара idx: частота ноты аккорда — он и был; частота чужой ноты — пальцы остались на прошлом аккорде;
+ * null — это не струны (щелчок, хлопок). Сравниваем с соседним другим аккордом песни, а если он один — с открытыми струнами.
+ */
+export function hearStrum({ events, idx, frame = null, freq = null }) {
+  const mine = [...events[idx].midis].sort((a, b) => a - b), chord = nameOf(mine);
+  if (frame) {
+    let sum = 0; for (const v of frame.buf) sum += v * v;
+    const loud = Math.sqrt(sum / frame.buf.length) + 1e-6;
+    if (Math.max(...[...mine, ...chordMidis('open')].map((m) => noteLevel(frame, m))) / loud < TONAL) return null;
+  }
+  if (!chord) return midiToFreq(mine[0]);
+  const names = events.map((e) => (isStrum(e) ? nameOf(e.midis) : null)), differs = (c) => c && c !== chord;
+  const other = names.slice(0, idx).findLast(differs) ?? names.slice(idx + 1).find(differs) ?? 'open';
+  if (judgeStrum({ frame, freq, chord, other }) !== 'no') return midiToFreq(mine[0]);
+  return midiToFreq(chordMidis(other).find((m) => !mine.includes(m)));
 }
 
 /**

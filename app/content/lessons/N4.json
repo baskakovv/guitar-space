@@ -1,0 +1,180 @@
+{
+  "id": "N4",
+  "planet": "notia",
+  "title": "Ода к радости",
+  "kind": "new",
+  "dad": "Первая настоящая классика. Почти все ноты идут соседними ступеньками, поэтому песня лёгкая. Две фразы начинаются одинаково, отличается только конец.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N4-01",
+          "text": "Композитор Бетховен почти не слышал. Но музыка жила у него внутри, и он записал песню о радости.",
+          "who": "violin",
+          "pose": "wave"
+        },
+        {
+          "id": "N4-02",
+          "text": "Не слышал? И всё равно сочинял? Расскажите ещё…",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "N4-03",
+      "text": "Смотри, какие спокойные ступеньки: ми, ми, фа, соль, соль, фа, ми, ре. Всё рядом!",
+      "pose": "explain",
+      "show": {
+        "kind": "tab",
+        "song": "oda",
+        "level": "yellow",
+        "bars": [
+          0,
+          1
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "N4-04",
+        "text": "Первая фраза. Говори имена нот, я подожду."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "N4-05",
+      "text": "Вторая фраза начинается так же, а заканчивается по-другому: ре, до, до. Будто точка в конце.",
+      "pose": "think",
+      "show": {
+        "kind": "tab",
+        "song": "oda",
+        "level": "yellow",
+        "bars": [
+          6,
+          7
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "N4-06",
+        "text": "Вторая фраза. Следи за концом!"
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        4,
+        7
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "N4-07",
+        "text": "Ноты радости летят! До, ре, ми, фа, соль."
+      },
+      "targets": [
+        "2-1",
+        "2-3",
+        "1-0",
+        "1-1",
+        "1-3"
+      ],
+      "rounds": 10,
+      "fallSec": 12,
+      "label": "note"
+    },
+    {
+      "type": "sing",
+      "block": "game",
+      "prompt": {
+        "id": "N4-08",
+        "text": "Спой начало песни: ми, фа, соль, фа, ми. Оценок нет, ракета просто летает."
+      },
+      "notes": [
+        "1-0",
+        "1-1",
+        "1-3",
+        "1-1",
+        "1-0"
+      ],
+      "rated": false
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N4-09",
+        "text": "Обе фразы вместе с оркестром. Радостно!"
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        7
+      ],
+      "tempo": 70,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N4-10",
+          "text": "Гав! Ещё одно имя вернулось: Людвиг ван Бетховен!",
+          "who": "violin",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

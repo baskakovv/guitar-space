@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { termRegExp } from '../app/js/core/terms.js';
 
 const read = p => JSON.parse(readFileSync(p, 'utf8'));
-const ORDER = [...Array(6)].map((_, i) => `K${i + 1}`).concat([...Array(10)].map((_, i) => `Z${i + 1}`));
+const ORDER = JSON.parse(readFileSync('app/content/planets.json', 'utf8')).order;
 const terms = read('app/content/terms.json');
 const norm = s => s.toLowerCase().replaceAll('ё', 'е');
 
@@ -40,7 +40,7 @@ test('словарик: поля и ограничения', () => {
     assert.ok(t.short && t.short.length <= 40, `${t.id}: short ≤ 40 (${t.short?.length})`);
     assert.ok(t.explain && t.explain.length <= 140, `${t.id}: explain ≤ 140 (${t.explain?.length})`);
     if (t.tts !== undefined) assert.ok(typeof t.tts === 'string' && t.tts.length > 0, `${t.id}: tts`);
-    if (t.show !== undefined) assert.ok(['guitar', 'strings', 'fretboard', 'hand', 'tab', 'exercise', 'note', 'sprite'].includes(t.show.kind), `${t.id}: show.kind`);
+    if (t.show !== undefined) assert.ok(['guitar', 'strings', 'fretboard', 'hand', 'tab', 'exercise', 'note', 'sprite', 'train', 'staff'].includes(t.show.kind), `${t.id}: show.kind`);
     for (const s of [t.short, t.explain, t.tts ?? '']) assert.ok(!/\p{Extended_Pictographic}/u.test(s), `${t.id}: эмодзи`);
     assert.ok(!/\d/.test(t.explain), `${t.id}: цифры в explain только словами`);
   }

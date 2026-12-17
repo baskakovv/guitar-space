@@ -93,6 +93,12 @@ function checkShow(show, err, sprites) {
       if (!stringList(show.targets)) err('show.exercise: targets — номера струн 1–6');
       { const fe = fingerError(show.finger, show.targets); if (fe) err(`show.exercise: ${fe}`); }
       break;
+    case 'train':
+      try { parseRhythm(show.pattern, { meter: show.meter }); } catch (e) { err(`show.train: ${e.message}`); }
+      break;
+    case 'staff':
+      if (!sfList(show.notes) || show.notes.length > 8) err('show.staff: notes — от 1 до 8 нот, например 1-0');
+      break;
     default: err(`show: неизвестный вид «${show.kind}»`);
   }
 }

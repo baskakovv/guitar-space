@@ -1,0 +1,153 @@
+{
+  "id": "C7",
+  "planet": "kristallia",
+  "title": "Тёплый свет",
+  "kind": "new",
+  "dad": "Песня на трёх аккордах. Самая трудная смена — ля минор на соль септ: оба пальца поднимаются, первый идёт на первую струну. Отработайте её отдельно.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C7-01",
+          "text": "Осталась последняя ледяная стена. Её растопит только тёплая песня!",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C7-02",
+          "text": "Три аккорда и три друга: до мажор, ля минор, соль септ.",
+          "who": "akk",
+          "pose": "guitar"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "chord",
+      "block": "warmup",
+      "prompt": {
+        "id": "C7-03",
+        "text": "Вспомним все три: до мажор, ля минор, соль септ."
+      },
+      "chords": [
+        "C",
+        "Am",
+        "G7"
+      ],
+      "parts": [
+        "strum"
+      ]
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C7-04",
+        "text": "Трудный мостик: ля минор, соль септ. Медленно, десять раз."
+      },
+      "chords": [
+        "Am",
+        "G7"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 10
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C7-05",
+        "text": "А теперь по кругу, как в песне: до, ля минор, соль септ."
+      },
+      "chords": [
+        "C",
+        "Am",
+        "G7"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 12
+    },
+    {
+      "type": "sing",
+      "block": "game",
+      "prompt": {
+        "id": "C7-06",
+        "text": "Спой ноты до мажора: до, ми, соль, ми, до."
+      },
+      "notes": [
+        "2-1",
+        "1-0",
+        "1-3",
+        "1-0",
+        "2-1"
+      ],
+      "rated": true
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C7-07",
+        "text": "«Тёплый свет», два удара в такте. Сначала половина."
+      },
+      "song": "svet",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "tempo": 56,
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C7-08",
+        "text": "Вся песня! Оркестр поёт, а ты держишь всю гармонию."
+      },
+      "song": "svet",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 60,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C7-09",
+          "text": "Стена растаяла! А за ней… смотрите, кто там сидит.",
+          "who": "keys",
+          "pose": "celebrate"
+        },
+        {
+          "id": "C7-10",
+          "text": "Только не прогоняйте меня. Пожалуйста.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "id": "R6",
+  "planet": "ritmus",
+  "title": "Двое в вагоне",
+  "kind": "new",
+  "dad": "Восьмые: две ноты на один счёт. Они не «быстрые вообще», они помещаются вдвоём в один вагон. Говорите «ти-ти» ровно, как половинки яблока. Правая рука: указательный и средний по очереди.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R6-01",
+          "text": "Последний засов самый хитрый. Там в одном вагоне едут двое!",
+          "who": "drums",
+          "pose": "wave"
+        },
+        {
+          "id": "R6-02",
+          "text": "Значит, им надо потесниться. Сейчас научимся!",
+          "who": "akk",
+          "pose": "explain"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "R6-03",
+      "text": "Две ноты сели в один вагон. Это восьмые. Каждая в два раза короче четверти, вместе говорим «ти-ти».",
+      "pose": "explain",
+      "show": {
+        "kind": "train",
+        "pattern": "ta ti-ti ta ta",
+        "meter": 4
+      }
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "R6-04",
+        "text": "Та, ти-ти, та, та. В вагоне «ти-ти» два хлопка, а поезд едет так же ровно."
+      },
+      "pattern": "ta ti-ti ta ta",
+      "meter": 4,
+      "tempo": 64,
+      "ways": [
+        "listen",
+        "clap",
+        "tap",
+        "string"
+      ],
+      "string": 1
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "R6-05",
+        "text": "А теперь два двойных вагона в начале! Играй двумя пальцами по очереди."
+      },
+      "pattern": "ti-ti ti-ti ta ta",
+      "meter": 4,
+      "tempo": 64,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 1,
+      "rounds": 2,
+      "dad": "Указательный, средний, указательный, средний. Не торопитесь: пусть медленно, но ровно."
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "R6-06",
+        "text": "Капли застыли! Ми, соль, ре, фа и до. Растопи их."
+      },
+      "targets": [
+        "1-0",
+        "1-3",
+        "2-3",
+        "1-1",
+        "2-1"
+      ],
+      "rounds": 8,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R6-07",
+        "text": "Песня «Дождик по крыше». Слышишь, капли: кап-кап, кап? Я подожду каждую ноту."
+      },
+      "song": "dozhd",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R6-08",
+        "text": "Сначала большие капли: одни четверти. Весь дождик с оркестром!"
+      },
+      "song": "dozhd",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 66,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R6-09",
+        "text": "А теперь мелкие капли: ти-ти, та. Начало песни!"
+      },
+      "song": "dozhd",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "tempo": 58,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R6-10",
+          "text": "Щёлк! Дверь открыта! Я свободен! Только вот… где мои барабаны?",
+          "who": "drums",
+          "pose": "celebrate"
+        },
+        {
+          "id": "R6-11",
+          "text": "У меня, в банке. Хи-хи! Догоняйте!",
+          "who": "hush",
+          "pose": "sneak"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

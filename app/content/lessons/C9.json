@@ -1,0 +1,152 @@
+{
+  "id": "C9",
+  "planet": "kristallia",
+  "title": "Генеральная репетиция",
+  "kind": "review",
+  "dad": "Репетиция большого концерта. Здесь можно ошибаться и начинать сначала. Договоритесь, кто будет зрителями, и нарисуйте афишу вместе.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/story-concert.webp",
+      "frames": [
+        {
+          "id": "C9-01",
+          "text": "Все в сборе! Завтра большой концерт. Сегодня репетиция.",
+          "who": "drums",
+          "pose": "wave"
+        },
+        {
+          "id": "C9-02",
+          "text": "А можно, я буду объявлять номера? Шёпотом.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "meteors",
+      "block": "warmup",
+      "prompt": {
+        "id": "C9-03",
+        "text": "Разминка: все ноты с трёх струн."
+      },
+      "targets": [
+        "3-0",
+        "3-2",
+        "2-0",
+        "2-1",
+        "2-3",
+        "1-0",
+        "1-1",
+        "1-3"
+      ],
+      "rounds": 10,
+      "fallSec": 10,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "C9-04",
+        "text": "Вторая часть «Песни музыкантов». Соль, соль, ми-и, а дальше бегут восьмые. Я подожду."
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        8,
+        11
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "C9-05",
+        "text": "И самый конец песни."
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        12,
+        15
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "chord",
+      "block": "game",
+      "prompt": {
+        "id": "C9-06",
+        "text": "Аккорды по кругу: до, ля минор, соль септ."
+      },
+      "chords": [
+        "C",
+        "Am",
+        "G7"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 9
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C9-07",
+        "text": "Вся «Песня музыкантов» со всем оркестром!"
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 76,
+      "guests": [
+        "drums",
+        "violin",
+        "bass",
+        "keys"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/story-concert.webp",
+      "frames": [
+        {
+          "id": "C9-08",
+          "text": "Ложись пораньше, капитан. Завтра играем для всей галактики!",
+          "who": "keys",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+{
+  "id": "N5",
+  "planet": "notia",
+  "title": "Звёздный урожай",
+  "kind": "game",
+  "dad": "Игровой урок: собираем ноты, поём, слушаем. Играйте по очереди: одну игру ребёнок, одну вы.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N5-01",
+          "text": "На Нотии созрели звёздные ноты! Сегодня только игры.",
+          "who": "akk",
+          "pose": "wave"
+        },
+        {
+          "id": "N5-02",
+          "text": "Я принёс корзину. Тактик, отбивай ритм!",
+          "who": "violin",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "meteors",
+      "block": "warmup",
+      "prompt": {
+        "id": "N5-03",
+        "text": "Лови урожай! Двенадцать нот, и все знакомые."
+      },
+      "targets": [
+        "1-0",
+        "1-1",
+        "1-3",
+        "2-0",
+        "2-1",
+        "2-3"
+      ],
+      "rounds": 12,
+      "fallSec": 11,
+      "label": "note"
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "N5-04",
+        "text": "Теперь без имён, только цвет! Вспомни, какая нота какого цвета."
+      },
+      "targets": [
+        "1-0",
+        "1-1",
+        "1-3",
+        "2-1",
+        "2-3"
+      ],
+      "rounds": 10,
+      "label": "color"
+    },
+    {
+      "type": "echo",
+      "block": "game",
+      "prompt": {
+        "id": "N5-05",
+        "text": "Эхо на первой струне. Слушай внимательно!"
+      },
+      "patterns": [
+        "ta ti-ti ta ta",
+        "ti-ti ta ta sh",
+        "ta-a ti-ti ta"
+      ],
+      "input": "string",
+      "string": 1,
+      "tempo": 74
+    },
+    {
+      "type": "sing",
+      "block": "game",
+      "prompt": {
+        "id": "N5-06",
+        "text": "Ракета летит за голосом. Спой: соль, ми, до, ми, соль."
+      },
+      "notes": [
+        "1-3",
+        "1-0",
+        "2-1",
+        "1-0",
+        "1-3"
+      ],
+      "rated": false
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N5-07",
+        "text": "Песня «Когда святые». Барабаны и скрипка идут с тобой по улице!"
+      },
+      "song": "saints",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 92,
+      "guests": [
+        "drums",
+        "violin"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N5-08",
+        "text": "А теперь «Ягнёнок», побыстрее!"
+      },
+      "song": "yagnenok",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 80,
+      "guests": [
+        "drums",
+        "violin"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N5-09",
+          "text": "Полная корзина! Завтра покажу вам старую карту. Я её откопал.",
+          "who": "violin",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

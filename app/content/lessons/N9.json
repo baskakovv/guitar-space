@@ -1,0 +1,158 @@
+{
+  "id": "N9",
+  "planet": "notia",
+  "title": "Эхо Нотии",
+  "kind": "review",
+  "dad": "Повторение планеты: имена нот, карта, ритм, голос. Если какая-то нота не узнаётся, поиграйте с ней отдельно в каюте, в игре «Играй нотами».",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N9-01",
+          "text": "Назовёте все ноты без ошибок — верну скрипку. Ой! То есть… может, верну.",
+          "who": "hush",
+          "pose": "sneak"
+        },
+        {
+          "id": "N9-02",
+          "text": "Капитан, я в тебя верю. Гав!",
+          "who": "violin",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "meteors",
+      "block": "warmup",
+      "prompt": {
+        "id": "N9-03",
+        "text": "Первая проверка: имена. Десять камней."
+      },
+      "targets": [
+        "1-0",
+        "1-1",
+        "1-3",
+        "2-0",
+        "2-1",
+        "2-3"
+      ],
+      "rounds": 10,
+      "fallSec": 10,
+      "label": "note"
+    },
+    {
+      "type": "meteors",
+      "block": "new",
+      "prompt": {
+        "id": "N9-04",
+        "text": "Вторая проверка: карта. Читай ноты на линейках."
+      },
+      "targets": [
+        "1-0",
+        "1-1",
+        "1-3",
+        "2-1",
+        "2-3"
+      ],
+      "rounds": 8,
+      "fallSec": 13,
+      "label": "staff"
+    },
+    {
+      "type": "echo",
+      "block": "new",
+      "prompt": {
+        "id": "N9-05",
+        "text": "Третья проверка: ритм. Повтори на второй струне."
+      },
+      "patterns": [
+        "ta ti-ti ta ta",
+        "ti-ti ta-a ta",
+        "ta sh ti-ti ta"
+      ],
+      "input": "string",
+      "string": 2,
+      "tempo": 76
+    },
+    {
+      "type": "sing",
+      "block": "game",
+      "prompt": {
+        "id": "N9-06",
+        "text": "Последняя проверка: голос. Спой: до, ми, соль, ми, до."
+      },
+      "notes": [
+        "2-1",
+        "1-0",
+        "1-3",
+        "1-0",
+        "2-1"
+      ],
+      "rated": true
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N9-07",
+        "text": "Докажем песней! «Ягнёнок», почти как взрослые."
+      },
+      "song": "yagnenok",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 84,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N9-08",
+        "text": "И «Три огонька» с оркестром, быстро и ярко."
+      },
+      "song": "ogonki",
+      "level": "red",
+      "repeats": 1,
+      "tempo": 80,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N9-09",
+          "text": "Всё правильно. Вот скрипка. Она по тебе скучала, я слышала.",
+          "who": "hush",
+          "pose": "smile"
+        },
+        {
+          "id": "N9-10",
+          "text": "Моя скрипка! Завтра играем вместе, капитан!",
+          "who": "violin",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

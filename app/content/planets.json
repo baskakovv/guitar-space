@@ -1,11 +1,27 @@
 {
- "order": ["K1","K2","K3","K4","K5","K6","Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10"],
+ "order": ["K1","K2","K3","K4","K5","K6","Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10",
+  "R1","R2","R3","R4","R5","R6","R7","R8","R9",
+  "N1","N2","N3","N4","N5","N6","N7","N8","N9","N10",
+  "P1","P2","P3","P4","P5","P6","P7","P8","P9",
+  "C1","C2","C3","C4","C5","C6","C7","C8","C9","C10"],
  "planets": [
   { "id": "kosmodrom", "title": "Космодром", "bg": "assets/bg/cosmodrome.webp",
     "lessons": ["K1","K2","K3","K4","K5","K6"],
     "reward": { "xp": 50, "id": "cap-red", "label": "Красная кепка" } },
   { "id": "zima", "title": "Зимняя планета", "bg": "assets/bg/winter.webp",
     "lessons": ["Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10"],
-    "reward": { "xp": 100, "id": "cap-snow", "label": "Снежная кепка" } }
+    "reward": { "xp": 100, "id": "cap-snow", "label": "Снежная кепка" } },
+  { "id": "ritmus", "title": "Ритмус", "bg": "assets/bg/ritmus.webp", "musician": "drums",
+    "lessons": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"],
+    "reward": { "xp": 120, "id": "cap-drum", "label": "Кепка барабанщика" } },
+  { "id": "notia", "title": "Нотия", "bg": "assets/bg/notia.webp", "musician": "violin",
+    "lessons": ["N1","N2","N3","N4","N5","N6","N7","N8","N9","N10"],
+    "reward": { "xp": 140, "id": "cap-violin", "label": "Кепка скрипача" } },
+  { "id": "pesennaya", "title": "Песенная планета", "bg": "assets/bg/pesennaya.webp", "musician": "bass",
+    "lessons": ["P1","P2","P3","P4","P5","P6","P7","P8","P9"],
+    "reward": { "xp": 160, "id": "cap-bass", "label": "Кепка Басика" } },
+  { "id": "kristallia", "title": "Кристаллия", "bg": "assets/bg/kristallia.webp", "musician": "keys",
+    "lessons": ["C1","C2","C3","C4","C5","C6","C7","C8","C9","C10"],
+    "reward": { "xp": 200, "id": "cap-keys", "label": "Хрустальная кепка" } }
  ]
 }

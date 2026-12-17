@@ -1,0 +1,150 @@
+{
+  "id": "P2",
+  "planet": "pesennaya",
+  "title": "Маленькая звезда",
+  "kind": "new",
+  "dad": "Целая песня из трёх частей: начало, середина и снова начало. Середина — две одинаковые фразы. Спойте её вместе по нотам.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P2-01",
+          "text": "На эту мелодию сам Моцарт придумал двенадцать весёлых превращений!",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P2-02",
+          "text": "Превращений? Как фокусник? Я тоже хочу посмотреть.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "sing",
+      "block": "warmup",
+      "prompt": {
+        "id": "P2-03",
+        "text": "Разогреем голос. Спой начало звезды: соль, ре, ми, ре."
+      },
+      "notes": [
+        "3-0",
+        "2-3",
+        "1-0",
+        "2-3"
+      ],
+      "rated": true
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "P2-04",
+      "text": "Середина спускается по лестнице: ре, ре, до, до, си, си, ля. И ещё раз так же!",
+      "pose": "explain",
+      "show": {
+        "kind": "tab",
+        "song": "zvezda",
+        "level": "yellow",
+        "bars": [
+          4,
+          5
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P2-05",
+        "text": "Середина песни. Говори имена нот, я подожду."
+      },
+      "song": "zvezda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        4,
+        7
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "ear",
+      "block": "game",
+      "prompt": {
+        "id": "P2-06",
+        "text": "Фразы в середине одинаковые. А эти звуки? Слушай: одинаковые или разные?"
+      },
+      "game": "same-different",
+      "rounds": 3,
+      "strings": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "P2-07",
+        "text": "Ля, си, до, ре: ступеньки через две струны. Десять льдинок."
+      },
+      "targets": [
+        "3-2",
+        "2-0",
+        "2-1",
+        "2-3"
+      ],
+      "rounds": 10,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P2-08",
+        "text": "Вся «Маленькая звезда» с барабанами и скрипкой!"
+      },
+      "song": "zvezda",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 72,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P2-09",
+          "text": "Первая песня вернулась на ярмарку! Смотри, зажёгся фонарик.",
+          "who": "bass",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

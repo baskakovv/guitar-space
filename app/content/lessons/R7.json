@@ -1,0 +1,178 @@
+{
+  "id": "R7",
+  "planet": "ritmus",
+  "title": "Берёзка",
+  "kind": "new",
+  "dad": "Размер две четверти и первая старинная песня. Сначала её ритм без нот, потом ноты: так легче всего разбирать любую песню. Эта дорожка пригодится дальше.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R7-01",
+          "text": "Тишина убежала в берёзовую рощу! Там живёт песня, которой сотни лет.",
+          "who": "drums",
+          "pose": "wave"
+        },
+        {
+          "id": "R7-02",
+          "text": "Сыграем её, и барабаны сами отзовутся.",
+          "who": "akk",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "R7-03",
+      "text": "Этот поезд короткий: в такте только два вагона. Раз, два, раз, два. Размер две четверти.",
+      "pose": "explain",
+      "show": {
+        "kind": "train",
+        "pattern": "ti-ti ti-ti ta ti-ti ta ta",
+        "meter": 2
+      }
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "R7-04",
+        "text": "Это ритм новой песни. Сначала слушай, потом хлопай, потом играй на первой струне."
+      },
+      "pattern": "ti-ti ti-ti ta ti-ti ta ta",
+      "meter": 2,
+      "tempo": 60,
+      "ways": [
+        "listen",
+        "clap",
+        "string"
+      ],
+      "string": 1
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "R7-05",
+      "text": "Узнал? «Во поле берёза стояла»! Ритм у тебя уже есть, осталось добавить ноты.",
+      "pose": "celebrate",
+      "show": {
+        "kind": "tab",
+        "song": "bereza",
+        "level": "yellow",
+        "bars": [
+          0,
+          2
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "R7-06",
+        "text": "Ми четыре раза, потом ре, до, до, си, ля. Я жду каждую ноту."
+      },
+      "song": "bereza",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        2
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "R7-07",
+        "text": "Ноты берёзки: ми, ре, до, си и ля. Восемь льдинок!"
+      },
+      "targets": [
+        "1-0",
+        "2-3",
+        "2-1",
+        "2-0",
+        "3-2"
+      ],
+      "rounds": 8,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R7-08",
+        "text": "Вся песня, только главные ноты. Мелодию ведёт оркестр."
+      },
+      "song": "bereza",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 58,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R7-09",
+        "text": "А теперь начало как настоящее, со всеми нотами."
+      },
+      "song": "bereza",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        5
+      ],
+      "tempo": 56,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      },
+      "dad": "Ля — третья струна, второй лад, средний палец; играет большой палец правой руки."
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R7-10",
+          "text": "Какая песня… Ладно. Малый барабан верну. Он и так стучит без спроса.",
+          "who": "hush",
+          "pose": "listen"
+        },
+        {
+          "id": "R7-11",
+          "text": "Мой малый барабан! Спасибо, капитан!",
+          "who": "drums",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

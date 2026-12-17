@@ -1,0 +1,189 @@
+{
+  "id": "C8",
+  "planet": "kristallia",
+  "title": "Ученица",
+  "kind": "new",
+  "dad": "Переломный урок: ребёнок становится учителем. Когда объясняешь другому, запоминаешь сам. Пусть он ответит Тишине вслух, своими словами, и только потом нажмёт.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C8-01",
+          "text": "Я забирала звуки, потому что сама играть не умею. Меня никто не учил.",
+          "who": "hush",
+          "pose": "listen"
+        },
+        {
+          "id": "C8-02",
+          "text": "Так вот в чём дело! Капитан, ты уже много умеешь. Научишь её?",
+          "who": "akk",
+          "pose": "explain"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "mistake",
+      "block": "new",
+      "prompt": {
+        "id": "C8-03",
+        "text": "Тишина нажимает струну посередине лада, и звук глухой. Что ей сказать?"
+      },
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "2-1",
+            "finger": 1
+          }
+        ]
+      },
+      "options": [
+        {
+          "label": "Ближе к полоске",
+          "correct": true
+        },
+        {
+          "label": "Жми ногой",
+          "correct": false
+        }
+      ],
+      "explain": {
+        "id": "C8-04",
+        "text": "Верно! Палец ставим у самой железной полоски, тогда нота звенит."
+      }
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "C8-05",
+        "text": "Покажи ей ритм. Хлопни, а потом сыграй, она повторит."
+      },
+      "pattern": "ta ti-ti ta-a",
+      "meter": 4,
+      "tempo": 70,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 2,
+      "rounds": 2
+    },
+    {
+      "type": "mistake",
+      "block": "new",
+      "prompt": {
+        "id": "C8-06",
+        "text": "Тишина спрашивает: сколько счётов звучит половинная нота?"
+      },
+      "show": {
+        "kind": "train",
+        "pattern": "ta-a ta-a",
+        "meter": 4
+      },
+      "options": [
+        {
+          "label": "Два",
+          "correct": true
+        },
+        {
+          "label": "Один",
+          "correct": false
+        }
+      ],
+      "explain": {
+        "id": "C8-07",
+        "text": "Два! Дёрнул один раз и ждёшь: та-а."
+      }
+    },
+    {
+      "type": "chord",
+      "block": "game",
+      "prompt": {
+        "id": "C8-08",
+        "text": "Покажи ей свои аккорды. Она смотрит во все глаза!"
+      },
+      "chords": [
+        "Em",
+        "C",
+        "Am"
+      ],
+      "parts": [
+        "strum"
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C8-09",
+        "text": "Вот песня, которую мы сочинили для всех: «Песня музыкантов». Первая часть, я подожду."
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C8-10",
+        "text": "Первая половина вместе с оркестром!"
+      },
+      "song": "orkestr",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        7
+      ],
+      "tempo": 74,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C8-11",
+          "text": "Дзынь… Это я сыграла? Это я сама сыграла!",
+          "who": "hush",
+          "pose": "smile"
+        },
+        {
+          "id": "C8-12",
+          "text": "Угу! Первая нота самая важная.",
+          "who": "keys",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

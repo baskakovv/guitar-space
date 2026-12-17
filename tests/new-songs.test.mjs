@@ -7,13 +7,13 @@ import { chordTones } from '../app/js/core/harmony.js';
 import { bandParts } from '../app/js/core/band.js';
 import { parseSF, sfToMidi } from '../app/js/core/notes.js';
 
-const FOLK = ['luna', 'bereza', 'yagnenok', 'saints', 'oda', 'largo', 'zvezda', 'gorka', 'sadu', 'birthday', 'korobeyniki', 'king'];
-const OWN = ['shagi', 'tss', 'dozhd', 'marsh', 'ogonki', 'utro', 'vals', 'rok', 'kristally', 'svet', 'orkestr'];
+const FOLK = ['luna', 'bereza', 'yagnenok', 'saints', 'oda', 'largo', 'zvezda', 'gorka', 'sadu', 'birthday', 'korobeyniki', 'king', 'yagnenok-ak'];
+const OWN = ['eho', 'shagi', 'tss', 'dozhd', 'marsh', 'ogonki', 'utro', 'vals', 'rok', 'kristally', 'svet', 'orkestr'];
 const song = Object.fromEntries([...FOLK, ...OWN].map((id) => [id, loadSong(JSON.parse(readFileSync(`app/content/songs/${id}.json`, 'utf8')))]));
 const NAMES = ['до', 'до#', 'ре', 'ре#', 'ми', 'фа', 'фа#', 'соль', 'соль#', 'ля', 'си♭', 'си'];
 const first = (id, n, level = 'yellow') => timeline(song[id], level).events.slice(0, n).map((e) => NAMES[e.midis[0] % 12]).join(' ');
 
-test('23 песни: свои помечены, у чужих указано, откуда мелодия', () => {
+test('25 песен: свои помечены, у чужих указано, откуда мелодия', () => {
   for (const id of OWN) assert.equal(song[id].own, true, id);
   for (const id of FOLK) assert.ok(song[id].by?.length > 3 && !song[id].own, id);
 });
@@ -37,7 +37,7 @@ test('на сильной доле мелодия звучит внутри ак
       const name = s.chords[bar]; if (!name) return;
       const start = tl.countInBeats + i * per - (s.pickup ? per - s.bars.yellow[0].reduce((a, n) => a + n.d, 0) : 0);
       const e = tl.events.find((x) => Math.abs(x.beat - start) < 1e-6); if (!e) return;
-      all++; if (e.midis.every((m) => chordTones(name.split(' ')[0]).includes(m % 12))) ok++;
+      all++; if (e.midis.filter((m) => chordTones(name.split(' ')[0]).includes(m % 12)).length / e.midis.length > 0.6) ok++; // у аккорда совпадают хотя бы две ноты из трёх
     });
     assert.ok(all >= 5, `${id}: проверено ${all}`); assert.ok(ok / all >= 0.7, `${id}: ${ok} из ${all}`);
   }

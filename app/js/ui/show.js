@@ -4,6 +4,9 @@ import { renderGuitar } from './visuals/guitar.js';
 import { renderHand } from './visuals/hand.js';
 import { midiToName, sfToMidi, parseSF } from '../core/notes.js';
 import { timeline } from '../core/song.js';
+import { parseRhythm } from '../core/rhythm.js';
+import { createTrain } from './rhythm-train.js';
+import { renderStaff } from './staff.js';
 import { h } from './screens.js';
 
 const none = { destroy() {} };
@@ -71,6 +74,16 @@ export function renderShow(el, show, app, opts = {}) {
         break;
       case 'hand': inner = renderHand(holder, { hand: show.hand, map: show.map }); break;
       case 'note': inner = note(holder, show); break;
+      case 'train': inner = createTrain(parseRhythm(show.pattern, { meter: show.meter })); holder.replaceChildren(h('div', { class: 'show-train' }, inner.el)); break;
+      case 'staff': { // ноты на стане, под каждой — имя её цветом
+        const cards = show.notes.map((sf) => {
+          const midi = sfToMidi(sf), n = midiToName(midi), name = h('div', { class: 'show-staff-name' }, n.solfege);
+          name.style.color = n.color;
+          return h('div', { class: 'show-staff-card' }, renderStaff(midi), name);
+        });
+        holder.replaceChildren(h('div', { class: 'show-staff' }, ...cards));
+        break;
+      }
       case 'title': { // крупное название песни (песенник)
         const t = h('div', { class: 'show-title' }, String(show.text ?? ''));
         holder.replaceChildren(t);

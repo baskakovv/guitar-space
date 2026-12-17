@@ -1,0 +1,174 @@
+{
+  "id": "P3",
+  "planet": "pesennaya",
+  "title": "Вальс Басика",
+  "kind": "new",
+  "dad": "Новый размер: три четверти. Счёт «раз-два-три», на «раз» — сильная доля. Покачайтесь вместе или потанцуйте под песню.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P3-01",
+          "text": "Когда на ярмарке танцевали, я играл особенный танец. Раз-два-три, раз-два-три! Знаешь такой, капитан?",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P3-02",
+          "text": "Пока нет. Но сейчас научимся!",
+          "who": "akk",
+          "pose": "think"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "P3-03",
+      "text": "Этот танец — вальс. В каждом такте три вагона: раз, два, три. Размер три четверти. Под него кружатся.",
+      "pose": "explain",
+      "show": {
+        "kind": "train",
+        "pattern": "ta ta ta ta-a ta",
+        "meter": 3
+      }
+    },
+    {
+      "type": "pulse",
+      "block": "new",
+      "prompt": {
+        "id": "P3-04",
+        "text": "Встань и покачайся. На «раз» шагни сильнее: раз, два, три. Двенадцать шагов."
+      },
+      "beats": 12,
+      "tempo": 92,
+      "action": "step"
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "P3-05",
+        "text": "Три короткие, потом длинная и короткая. Кружись вместе с поездом!"
+      },
+      "pattern": "ta ta ta ta-a ta",
+      "meter": 3,
+      "tempo": 84,
+      "ways": [
+        "listen",
+        "clap",
+        "string"
+      ],
+      "string": 2,
+      "rounds": 2
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "P3-06",
+        "text": "Ноты вальса летят по кругу! До, ми, соль, фа, ре и си."
+      },
+      "targets": [
+        "2-1",
+        "1-0",
+        "1-3",
+        "1-1",
+        "2-3",
+        "2-0"
+      ],
+      "rounds": 9,
+      "fallSec": 12,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P3-07",
+        "text": "Начало вальса. До, ми, соль, фа-а, ре. Я подожду каждую ноту."
+      },
+      "song": "vals",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P3-08",
+        "text": "Теперь только первые доли, а кружится оркестр. Весь вальс!"
+      },
+      "song": "vals",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 84,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P3-09",
+        "text": "И первая половина со всеми нотами."
+      },
+      "song": "vals",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        7
+      ],
+      "tempo": 84,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P3-10",
+          "text": "Мои копыта сами танцуют! И-а, раз-два-три!",
+          "who": "bass",
+          "pose": "celebrate"
+        },
+        {
+          "id": "P3-11",
+          "text": "Раз… два… три… Ой, я закружилась.",
+          "who": "hush",
+          "pose": "smile"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

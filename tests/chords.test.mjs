@@ -78,3 +78,19 @@ test('шаг без микрофона: каждую часть закрывае
   const t0 = performance.now(); while (!t.waiting() && performance.now() - t0 < 5000) { await tick(6); const b = byLabel(t.stage, 'Получилось'); if (b && !b.hidden) b.click(); }
   t.waiting()(); assert.equal((await p).score, null); t.cancel();
 });
+
+// ---------- удары в песне ----------
+test('удар в песне: свой аккорд узнан, чужой и пустой — нет, щелчок и хлопок не считаются', async () => {
+  const { hearStrum } = await import('../app/js/core/chords.js'), { kidPlayed } = await import('../app/js/core/match.js');
+  const M = Object.fromEntries(Object.keys(EASY_CHORDS).map((c) => [c, chordMidis(c)])), seq = (...c) => c.map((x, i) => ({ beat: i, midis: M[x] }));
+  let good = 0, bad = 0, n = 0;
+  for (let k = 1; k <= 20; k++) for (const [a, b] of [['Em', 'C'], ['C', 'Em'], ['C', 'G7'], ['Am', 'C'], ['G7', 'C'], ['C', 'Am']]) {
+    const events = seq(a, b); n++;
+    if (kidPlayed(hearStrum({ events, idx: 1, frame: strumFrame(EASY_CHORDS[b].sf, k) }), M[b])) good++;
+    if (kidPlayed(hearStrum({ events, idx: 1, frame: strumFrame(EASY_CHORDS[a].sf, k) }), M[b])) bad++;
+  }
+  assert.ok(good / n >= 0.95, `свой: ${good} из ${n}`); assert.ok(bad / n <= 0.1, `прошлый аккорд вместо нового: ${bad} из ${n}`);
+  const noise = (amp, dec) => ({ rate: SR, buf: Float32Array.from({ length: 4096 }, (_, i) => (Math.random() - 0.5) * amp * Math.exp(-i / dec)) });
+  for (let k = 0; k < 20; k++) for (const f of [noise(0.01, 1e9), noise(0.4, 600)]) assert.equal(hearStrum({ events: seq('Em', 'C'), idx: 0, frame: f }), null);
+  assert.ok(kidPlayed(hearStrum({ events: seq('Em', 'Em'), idx: 1, frame: null, freq: null }), M.Em), 'кадра нет — верим удару');
+});

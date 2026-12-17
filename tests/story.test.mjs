@@ -48,3 +48,16 @@ test('музыкант в позе «играет» после слов сыгр
 test('рисунок не загрузился — имя и реплика на месте', async () => {
   const t = await play([F('drums', 'Раз')], { voiceMs: 500 }); await tick(); const img = findAll(t.stage, (e) => e.tag === 'img' && /drums/.test(e.src ?? ''))[0]; assert.ok(img); img.listeners.error.forEach((f) => f()); assert.equal(img.hidden, true); assert.match(t.text(), /Раз/); t.cancel();
 });
+
+// ---------- показ в объяснениях: ритм-поезд и нотный стан ----------
+test('объяснение показывает поезд ритма и ноты на стане', async () => {
+  const { fakeDom, findAll, textOf } = await import('./fixtures/fake-dom.mjs'); const mk = document.createElement = fakeDom(); document.createElementNS = (_, tag) => mk(tag);
+  const { renderShow } = await import('../app/js/ui/show.js'), { validateLesson } = await import('../app/js/core/lesson.js');
+  const train = document.createElement('div'); renderShow(train, { kind: 'train', pattern: 'ta ti-ti ta-a', meter: 4 }, { content: {} });
+  assert.equal(findAll(train, (e) => /(^| )rt-wagon( |$)/.test(e.className ?? '')).length, 4);
+  const staff = document.createElement('div'); renderShow(staff, { kind: 'staff', notes: ['1-0', '3-0'] }, { content: {} });
+  assert.equal(findAll(staff, (e) => e.className === 'show-staff-card').length, 2); assert.match(textOf(staff), /ми.*соль/is);
+  const errs = (show) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ type: 'say', block: 'new', id: 'R1-01', text: 'а', show }, { type: 'finish', block: 'final' }] });
+  assert.deepEqual(errs({ kind: 'train', pattern: 'ta ta', meter: 2 }), []); assert.ok(errs({ kind: 'train', pattern: 'ta bom', meter: 2 }).length);
+  assert.deepEqual(errs({ kind: 'staff', notes: ['1-0'] }), []); assert.ok(errs({ kind: 'staff', notes: [] }).length);
+});

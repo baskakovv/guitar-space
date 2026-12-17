@@ -1,0 +1,152 @@
+{
+  "id": "C1",
+  "planet": "kristallia",
+  "title": "Три кристалла",
+  "kind": "new",
+  "dad": "Первый аккорд — ми минор на трёх тонких струнах: все три свободные, левая рука отдыхает. Удар мягкий, большим пальцем, одним плавным движением, только по трём тонким.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C1-01",
+          "text": "Угу! Я Клавиша. Мои клавиши замёрзли и стали кристаллами. Каждый звенит сам по себе…",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C1-02",
+          "text": "А если три кристалла зазвенят вместе? Я знаю такое волшебство!",
+          "who": "akk",
+          "pose": "think"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C1-03",
+      "text": "Несколько нот вместе — это аккорд. Слышишь? Почти как моё имя! Ми минор играют на трёх свободных струнах.",
+      "pose": "explain",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-0"
+          },
+          {
+            "sf": "2-0"
+          },
+          {
+            "sf": "1-0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C1-04",
+        "text": "Наш первый аккорд — ми минор. Буква «E» и маленькая «m». Пальцы левой руки отдыхают!"
+      },
+      "chords": [
+        "Em"
+      ],
+      "parts": [
+        "strings",
+        "strum"
+      ],
+      "dad": "Ведите большим пальцем правой руки по трём тонким струнам одним движением, как гладите кошку. Толстые струны не задеваем."
+    },
+    {
+      "type": "rhythm",
+      "block": "new",
+      "prompt": {
+        "id": "C1-05",
+        "text": "Руке нужен ровный ход. Проверим на первой струне: та, та, та-а."
+      },
+      "pattern": "ta ta ta-a",
+      "meter": 4,
+      "tempo": 66,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 1,
+      "rounds": 2
+    },
+    {
+      "type": "song",
+      "block": "game",
+      "prompt": {
+        "id": "C1-06",
+        "text": "Песня «Эхо в пещере». Ударяй по трём струнам, а мелодию сыграют друзья. Я подожду каждый удар."
+      },
+      "song": "eho",
+      "level": "green",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C1-07",
+        "text": "Всё эхо целиком! Один удар на два счёта."
+      },
+      "song": "eho",
+      "level": "green",
+      "repeats": 1,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C1-08",
+        "text": "А теперь чаще: удар на каждый счёт."
+      },
+      "song": "eho",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 66,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C1-09",
+          "text": "Угу-гу! Один кристалл растаял! Слышишь, как поёт пещера?",
+          "who": "keys",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

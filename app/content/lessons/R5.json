@@ -1,0 +1,155 @@
+{
+  "id": "R5",
+  "planet": "ritmus",
+  "title": "Станция игр",
+  "kind": "game",
+  "dad": "Игровой урок: нового нет, только весёлое повторение четвертей, пауз и половинных. Можно играть вдвоём, по очереди.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R5-01",
+          "text": "Поезд приехал на станцию игр! Сегодня ничего нового, только играем.",
+          "who": "akk",
+          "pose": "wave"
+        },
+        {
+          "id": "R5-02",
+          "text": "А я буду стучать вам из окошка башни. Ложкой по кастрюле!",
+          "who": "drums",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "R5-03",
+        "text": "Сначала разгони поезд. Стучи, а потом играй."
+      },
+      "pattern": "ta ta ta-a ta sh ta ta",
+      "meter": 4,
+      "tempo": 76,
+      "ways": [
+        "tap",
+        "string"
+      ],
+      "string": 3
+    },
+    {
+      "type": "ear",
+      "block": "game",
+      "prompt": {
+        "id": "R5-04",
+        "text": "Закрой глаза. Звук идёт к небу или к земле?"
+      },
+      "game": "up-down",
+      "rounds": 5,
+      "strings": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "R5-05",
+        "text": "Звёздный дождь! Десять камней, все ноты знакомые."
+      },
+      "targets": [
+        "1-0",
+        "1-3",
+        "2-0",
+        "2-1",
+        "2-3",
+        "3-0"
+      ],
+      "rounds": 10,
+      "fallSec": 11,
+      "label": "note"
+    },
+    {
+      "type": "echo",
+      "block": "game",
+      "prompt": {
+        "id": "R5-06",
+        "text": "Эхо на третьей струне. Слушай и повторяй."
+      },
+      "patterns": [
+        "ta ta ta-a",
+        "ta-a ta sh",
+        "ta sh ta ta"
+      ],
+      "input": "string",
+      "string": 3,
+      "tempo": 76
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R5-07",
+        "text": "Вся песня про луну. Тактик подыграет из окошка!"
+      },
+      "song": "luna",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 72,
+      "guests": [
+        "drums"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R5-08",
+        "text": "И ещё «Пустой вагон» с мелодией. На паузе не шевелись!"
+      },
+      "song": "tss",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 70,
+      "guests": [
+        "drums"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R5-09",
+          "text": "Вот это концерт через окошко! Завтра откроем последний засов.",
+          "who": "drums",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "id": "R8",
+  "planet": "ritmus",
+  "title": "Спор с Тишиной",
+  "kind": "review",
+  "dad": "Повторение всего Ритмуса: четверти, паузы, половинные, восьмые в одном ряду. Если рисунок не выходит, уменьшите темп черепашкой и произнесите его слогами.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R8-01",
+          "text": "Спорим, вы запутаетесь в моих вагонах? Проиграю — отдам большой барабан!",
+          "who": "hush",
+          "pose": "sneak"
+        },
+        {
+          "id": "R8-02",
+          "text": "Спорим! Капитан, покажем ей наш поезд?",
+          "who": "akk",
+          "pose": "guitar"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "R8-03",
+        "text": "Первая загадка: короткая, двое вместе, длинная."
+      },
+      "pattern": "ta ti-ti ta-a",
+      "meter": 4,
+      "tempo": 72,
+      "ways": [
+        "listen",
+        "string"
+      ],
+      "string": 2,
+      "rounds": 2
+    },
+    {
+      "type": "echo",
+      "block": "new",
+      "prompt": {
+        "id": "R8-04",
+        "text": "Вторая загадка. Повтори четыре ритма хлопками."
+      },
+      "patterns": [
+        "ta ta ti-ti ta",
+        "ta-a ti-ti ta",
+        "ta sh ti-ti ta",
+        "ti-ti ti-ti ta-a"
+      ],
+      "input": "clap",
+      "tempo": 72
+    },
+    {
+      "type": "mistake",
+      "block": "new",
+      "prompt": {
+        "id": "R8-05",
+        "text": "Третья загадка. Что длиннее: две восьмые или одна четверть?"
+      },
+      "options": [
+        {
+          "label": "Они одинаковые",
+          "correct": true
+        },
+        {
+          "label": "Восьмые длиннее",
+          "correct": false
+        }
+      ],
+      "explain": {
+        "id": "R8-06",
+        "text": "Верно! Две восьмые едут в одном вагоне. Значит, вместе они как одна четверть."
+      }
+    },
+    {
+      "type": "meteors",
+      "block": "game",
+      "prompt": {
+        "id": "R8-07",
+        "text": "Тишина сердится и кидает камни. Сбей их нотами!"
+      },
+      "targets": [
+        "1-0",
+        "1-3",
+        "2-0",
+        "2-1",
+        "2-3",
+        "3-0",
+        "3-2"
+      ],
+      "rounds": 10,
+      "fallSec": 11,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R8-08",
+        "text": "Это «Марш Тактика». В нём есть всё: та, ти-ти и та-а. Начало я подожду."
+      },
+      "song": "marsh",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "R8-09",
+        "text": "Теперь весь марш, главные ноты. Шагаем!"
+      },
+      "song": "marsh",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 70,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/ritmus.webp",
+      "frames": [
+        {
+          "id": "R8-10",
+          "text": "Сдаюсь! Держите большой барабан. Он всё равно не влезал в банку.",
+          "who": "hush",
+          "pose": "smile"
+        },
+        {
+          "id": "R8-11",
+          "text": "Все барабаны дома! Завтра мой концерт, и ты в нём главный!",
+          "who": "drums",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+{
+  "id": "N8",
+  "planet": "notia",
+  "title": "Ода целиком",
+  "kind": "new",
+  "dad": "Собираем песню из частей: начало, середина, снова начало. В середине есть восьмые. Полезно, чтобы ребёнок сам показал, где какая часть.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N8-01",
+          "text": "Помнишь песню о радости? У неё есть середина, я нашёл потерянный листок!",
+          "who": "violin",
+          "pose": "wave"
+        },
+        {
+          "id": "N8-02",
+          "text": "Значит, сегодня сыграем её всю!",
+          "who": "akk",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "N8-03",
+        "text": "Ритм середины: та, ти-ти, та, та. Хлопаем, потом играем на первой струне."
+      },
+      "pattern": "ta ti-ti ta ta",
+      "meter": 4,
+      "tempo": 68,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 1,
+      "rounds": 2
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "N8-04",
+      "text": "Песня построена как дом: начало, потом середина, а потом снова начало.",
+      "pose": "explain",
+      "show": {
+        "kind": "tab",
+        "song": "oda",
+        "level": "yellow",
+        "bars": [
+          8,
+          9
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "N8-05",
+        "text": "Середина. Ре, ре, ми, до. Потом ми и фа бегут вдвоём в одном вагоне."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        8,
+        11
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "N8-06",
+        "text": "Середина с оркестром. Последняя соль живёт на третьей струне, без пальцев."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        8,
+        11
+      ],
+      "tempo": 60,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "quiz",
+      "block": "game",
+      "id": "N8-07",
+      "text": "Передохнём. Где какая нота?",
+      "kind": "note",
+      "ask": "name",
+      "items": [
+        "C",
+        "E",
+        "G",
+        "D",
+        "F"
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N8-08",
+        "text": "Вся «Ода к радости»! Начало, середина и снова начало."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 72,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N8-09",
+          "text": "Вся песня целиком! Бетховен бы подпрыгнул от радости!",
+          "who": "violin",
+          "pose": "celebrate"
+        },
+        {
+          "id": "N8-10",
+          "text": "Завтра проверю, правда ли вы знаете все имена.",
+          "who": "hush",
+          "pose": "sneak"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "id": "P4",
+  "planet": "pesennaya",
+  "title": "Горка и сад",
+  "kind": "new",
+  "dad": "Две русские песни в размере две четверти. В них почти одни восьмые, поэтому правая рука работает двумя пальцами по очереди. Начинайте медленно.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P4-01",
+          "text": "На ярмарку приехали бабушки с пирогами. Они помнят только начало двух песен. Поможем вспомнить?",
+          "who": "bass",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "P4-02",
+        "text": "Общий ритм двух песен: ти-ти, ти-ти, ти-ти, та."
+      },
+      "pattern": "ti-ti ti-ti ti-ti ta",
+      "meter": 2,
+      "tempo": 62,
+      "ways": [
+        "clap",
+        "string"
+      ],
+      "string": 2,
+      "rounds": 2,
+      "dad": "Указательный и средний строго по очереди. Если сбивается — черепашка, и говорите «ти-ти» вслух."
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "P4-03",
+      "text": "Первая песня — «Как под горкой». До, до, ре, ре, ми, ми, фа. Опять лестница!",
+      "pose": "explain",
+      "show": {
+        "kind": "tab",
+        "song": "gorka",
+        "level": "yellow",
+        "bars": [
+          0,
+          1
+        ],
+        "labels": "notes"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P4-04",
+        "text": "Начало «Горки». Я подожду каждую ноту."
+      },
+      "song": "gorka",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "new",
+      "prompt": {
+        "id": "P4-05",
+        "text": "Теперь вся «Горка» с оркестром, не спеша."
+      },
+      "song": "gorka",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 60,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "melt",
+      "block": "game",
+      "prompt": {
+        "id": "P4-06",
+        "text": "Для второй песни нужны: фа, ми, ре, до, си, ля."
+      },
+      "targets": [
+        "1-1",
+        "1-0",
+        "2-3",
+        "2-1",
+        "2-0",
+        "3-2"
+      ],
+      "rounds": 9,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P4-07",
+        "text": "Вторая песня — «Во саду ли, в огороде». Мелодия спускается по лестнице. Я подожду."
+      },
+      "song": "sadu",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P4-08",
+        "text": "Весь «Сад», главные ноты. Мелодию ведёт скрипка!"
+      },
+      "song": "sadu",
+      "level": "green",
+      "repeats": 1,
+      "tempo": 56,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P4-09",
+          "text": "Бабушки пляшут! И тебе пирожок, капитан. С мелодией!",
+          "who": "bass",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "id": "C4",
+  "planet": "kristallia",
+  "title": "Аккорд с хвостиком",
+  "kind": "new",
+  "dad": "Соль септ: один палец, первый, на первой струне в первом ладу. Он тянет обратно в до мажор, и это слышно. Смена до — соль септ: палец просто перепрыгивает на соседнюю струну.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C4-01",
+          "text": "Третий кристалл какой-то беспокойный. Звенит и просится домой!",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C4-02",
+          "text": "Это соль септ. Он всегда хочет вернуться в до мажор.",
+          "who": "akk",
+          "pose": "explain"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C4-03",
+      "text": "Соль септ. Первый палец переезжает на первую струну, первый лад. Третья и вторая свободные.",
+      "pose": "explain",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-0"
+          },
+          {
+            "sf": "2-0"
+          },
+          {
+            "sf": "1-1",
+            "finger": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C4-04",
+        "text": "Ставим соль септ: поставь, проверь, ударь."
+      },
+      "chords": [
+        "G7"
+      ],
+      "parts": [
+        "shape",
+        "strings",
+        "strum"
+      ]
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C4-05",
+        "text": "Теперь смена: до мажор, соль септ. Палец прыгает на соседнюю струну и обратно."
+      },
+      "chords": [
+        "C",
+        "G7"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 10
+    },
+    {
+      "type": "quiz",
+      "block": "game",
+      "id": "C4-06",
+      "text": "Аккорды пишут буквами нот. Вспомним: где какая буква?",
+      "kind": "note",
+      "ask": "letter",
+      "items": [
+        "C",
+        "G",
+        "E",
+        "A"
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C4-07",
+        "text": "Весь «Ягнёнок» на аккордах! Один удар на такт. Мелодию ведёт оркестр."
+      },
+      "song": "yagnenok-ak",
+      "level": "green",
+      "repeats": 1,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C4-08",
+        "text": "И два удара в такте. Ты теперь целый ансамбль!"
+      },
+      "song": "yagnenok-ak",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 62,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C4-09",
+          "text": "Смотри, моя половинка клавиатуры оттаяла!",
+          "who": "keys",
+          "pose": "play"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

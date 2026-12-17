@@ -170,3 +170,29 @@ test('концерт с оркестром: в выступлении играю
   };
   assert.equal(await run({}), 0); assert.ok(await run({ guests: ['drums'] }) > 0);
 });
+
+// ---------- песня на аккордах: удар по трём струнам слышно без высоты ----------
+import { renderPluck } from '../app/js/audio/synth.js';
+import { EASY_CHORDS } from '../app/js/core/chords.js';
+const ringing = (name) => { const out = new Float32Array(9600); EASY_CHORDS[name].sf.forEach((sf) => { const p = renderPluck(freqOf(sf), 48000, 0.25); for (let i = 0; i < out.length; i++) out[i] += p[i] * 0.2; }); return { buf: out.slice(-4096), rate: 48000 }; };
+const CH = (c) => [{ sf: EASY_CHORDS[c].sf, d: 2 }], STRUMMED = { ...SONG, form: [0, 1], tempo: { green: 60, yellow: 60, red: 60 }, bars: Object.fromEntries(['green', 'yellow', 'red'].map((l) => [l, [CH('Em'), CH('C')]])) };
+test('«Жду» на аккордах: верный удар ведёт дальше, прошлый аккорд — ошибка, щелчок не считается', async () => {
+  const t = setup({ song: STRUMMED, step: { practice: 'wait' } }); let frame = null; t.app.mic.frame = () => frame;
+  const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; }); const hit = async (f) => { frame = f; t.play(null); t.play(null); await tick(260); };
+  try {
+    await until(() => document.body.dataset.scene === 'song' && t.sc()); await tick(300);
+    await hit({ buf: new Float32Array(4096).fill(0), rate: 48000 }); assert.equal(t.sc().hits, '0');
+    await hit(ringing('Em')); assert.equal(t.sc().hits, '1', 'двойное срабатывание — один удар');
+    await hit(ringing('Em')); assert.deepEqual([t.sc().hits, t.sc().wrongs], ['1', '1']);
+    await hit(ringing('C')); assert.equal(t.sc().hits, '2'); assert.equal(t.error, undefined);
+  } finally { t.cancel(); }
+});
+test('«Сам» на аккордах: удары вовремя дают попадания', async () => {
+  const t = setup({ song: STRUMMED, step: {}, settings: {} }); t.app.progress.update((s) => ({ ...s, songs: { [STRUMMED.id]: { green: { accuracy: 0.9, tempo: 60, stars: 3 } } } }));
+  let frame = ringing('Em'); t.app.mic.frame = () => frame; const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; });
+  try {
+    await until(() => document.body.dataset.run === '1', 5000); const t0 = performance.now() + 400 + 2000; // запас и такт счёта
+    await tick(t0 - performance.now()); t.play(null); await tick(1500); frame = ringing('C'); await tick(t0 + 2000 - performance.now()); t.play(null); await tick(300);
+    assert.equal(t.sc().hits, '2'); assert.equal(t.error, undefined);
+  } finally { t.cancel(); }
+});

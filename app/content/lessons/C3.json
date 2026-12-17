@@ -1,0 +1,157 @@
+{
+  "id": "C3",
+  "planet": "kristallia",
+  "title": "Хрустальный мост",
+  "kind": "new",
+  "dad": "Смена двух аккордов. Секрет: палец не улетает далеко, а зависает над своим местом. Сначала без ритма, потом на счёт. Глухой удар — не беда.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C3-01",
+          "text": "Через пропасть ведёт мост. Доски зажигаются от двух аккордов по очереди!",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C3-02",
+          "text": "Осторожно, там скользко. То есть… мне всё равно!",
+          "who": "hush",
+          "pose": "sneak"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "chord",
+      "block": "warmup",
+      "prompt": {
+        "id": "C3-03",
+        "text": "Вспомним оба: ми минор и до мажор."
+      },
+      "chords": [
+        "Em",
+        "C"
+      ],
+      "parts": [
+        "strum"
+      ]
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C3-04",
+      "text": "Секрет моста: палец не улетает. Он поднялся чуть-чуть и висит над своим домиком, как вертолёт.",
+      "pose": "guitar",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-0"
+          },
+          {
+            "sf": "2-1",
+            "finger": 1
+          },
+          {
+            "sf": "1-0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C3-05",
+        "text": "Меняй аккорды: ми минор, до мажор, ми минор, до мажор. Двенадцать досок!"
+      },
+      "chords": [
+        "Em",
+        "C"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 12
+    },
+    {
+      "type": "ear",
+      "block": "game",
+      "prompt": {
+        "id": "C3-06",
+        "text": "Отдохнём и послушаем: звуки одинаковые или разные?"
+      },
+      "game": "same-different",
+      "rounds": 4,
+      "strings": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C3-07",
+        "text": "«Песня кристаллов». Теперь два удара в такте."
+      },
+      "song": "kristally",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 60,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C3-08",
+        "text": "И мелодия, чтобы пальцы не заскучали: «Три огонька»!"
+      },
+      "song": "ogonki",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 76,
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C3-09",
+          "text": "Мы на той стороне! А Тишина, кажется, держала мост, чтобы ты не упал.",
+          "who": "keys",
+          "pose": "celebrate"
+        },
+        {
+          "id": "C3-10",
+          "text": "Вам показалось.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "id": "P9",
+  "planet": "pesennaya",
+  "title": "Концерт Басика",
+  "kind": "game",
+  "dad": "Третий концерт. Теперь на сцене трое музыкантов. Предложите ребёнку самому выбрать, что записать в альбом.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P9-01",
+          "text": "Вся ярмарка пришла на концерт! Даже пироги остыли.",
+          "who": "bass",
+          "pose": "wave"
+        },
+        {
+          "id": "P9-02",
+          "text": "Я только постою в уголке. Тихо-тихо.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "checklist",
+      "block": "warmup",
+      "prompt": {
+        "id": "P9-03",
+        "text": "Готов к концерту? Нажимай на картинки."
+      },
+      "items": [
+        {
+          "icon": "🎸",
+          "label": "Гитара настроена"
+        },
+        {
+          "icon": "😀",
+          "label": "Улыбка надета"
+        },
+        {
+          "icon": "👵",
+          "label": "Зрители сели"
+        }
+      ]
+    },
+    {
+      "type": "rhythm",
+      "block": "warmup",
+      "prompt": {
+        "id": "P9-04",
+        "text": "Разогрев: ритм вальса."
+      },
+      "pattern": "ta ta ta ta-a ta",
+      "meter": 3,
+      "tempo": 92,
+      "ways": [
+        "string"
+      ],
+      "string": 1,
+      "rounds": 2
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P9-05",
+        "text": "Первый номер: «Маленькая звезда». Басик держит ритм густым басом, ты поёшь струнами."
+      },
+      "song": "zvezda",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 76,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin",
+        "bass"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "song",
+      "id": "P9-06",
+      "text": "Поклон! А сейчас все встанут танцевать.",
+      "pose": "celebrate"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "P9-07",
+        "text": "Второй номер: «Космический рок»!"
+      },
+      "song": "rok",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 80,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin",
+        "bass"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "record",
+      "block": "song",
+      "prompt": {
+        "id": "P9-08",
+        "text": "Запиши в альбом свою любимую песню ярмарки."
+      },
+      "title": "Ярмарка песен",
+      "seconds": 60
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/pesennaya.webp",
+      "frames": [
+        {
+          "id": "P9-09",
+          "text": "Планета снова поёт! Я с вами. Только осторожно, я большой.",
+          "who": "bass",
+          "pose": "celebrate"
+        },
+        {
+          "id": "P9-10",
+          "text": "Мне пора. Последний музыкант у меня в пещере. Там холодно и красиво…",
+          "who": "hush",
+          "pose": "sneak"
+        },
+        {
+          "id": "P9-11",
+          "text": "По-моему, она хочет, чтобы мы прилетели.",
+          "who": "akk",
+          "pose": "think"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

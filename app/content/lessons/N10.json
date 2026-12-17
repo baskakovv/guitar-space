@@ -1,0 +1,166 @@
+{
+  "id": "N10",
+  "planet": "notia",
+  "title": "Концерт Смычка",
+  "kind": "game",
+  "dad": "Концерт со скрипкой. Порядок можно менять: зелёный уровень тоже считается выступлением. Запись попадёт в альбом.",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N10-01",
+          "text": "Сегодня концерт под звёздами! Скрипка поёт, а гитара ведёт.",
+          "who": "violin",
+          "pose": "wave"
+        },
+        {
+          "id": "N10-02",
+          "text": "Зови зрителей. И не забудь поклон!",
+          "who": "akk",
+          "pose": "wave"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "checklist",
+      "block": "warmup",
+      "prompt": {
+        "id": "N10-03",
+        "text": "Всё готово к концерту? Нажимай."
+      },
+      "items": [
+        {
+          "icon": "🎸",
+          "label": "Гитара настроена"
+        },
+        {
+          "icon": "✋",
+          "label": "Пальцы тёплые"
+        },
+        {
+          "icon": "👏",
+          "label": "Зрители сели"
+        }
+      ]
+    },
+    {
+      "type": "melt",
+      "block": "warmup",
+      "prompt": {
+        "id": "N10-04",
+        "text": "Разогреем пальцы: до, ре, ми, фа, соль."
+      },
+      "targets": [
+        "2-1",
+        "2-3",
+        "1-0",
+        "1-1",
+        "1-3"
+      ],
+      "rounds": 6,
+      "label": "note"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N10-05",
+        "text": "Первый номер: «Песня далёкой звезды». Скрипка поёт рядом с тобой."
+      },
+      "song": "largo",
+      "level": "yellow",
+      "repeats": 1,
+      "tempo": 56,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "violin"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "say",
+      "block": "song",
+      "id": "N10-06",
+      "text": "Поклон! А теперь громко и радостно.",
+      "pose": "celebrate"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "N10-07",
+        "text": "Второй номер: «Ода к радости», обе первые фразы."
+      },
+      "song": "oda",
+      "level": "yellow",
+      "repeats": 1,
+      "bars": [
+        0,
+        7
+      ],
+      "tempo": 72,
+      "perform": true,
+      "concert": true,
+      "guests": [
+        "drums",
+        "violin"
+      ],
+      "finger": {
+        "1": "im",
+        "2": "im",
+        "3": "p"
+      }
+    },
+    {
+      "type": "record",
+      "block": "song",
+      "prompt": {
+        "id": "N10-08",
+        "text": "Сыграй для альбома то, что любишь больше всего. Можно и спеть!"
+      },
+      "title": "Концерт на Нотии",
+      "seconds": 60
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/notia.webp",
+      "frames": [
+        {
+          "id": "N10-09",
+          "text": "Все имена дома, и планета снова синяя! Я лечу с вами!",
+          "who": "violin",
+          "pose": "celebrate"
+        },
+        {
+          "id": "N10-10",
+          "text": "А ослика Басика я спрятала далеко. Ну… не очень далеко.",
+          "who": "hush",
+          "pose": "listen"
+        },
+        {
+          "id": "N10-11",
+          "text": "Вперёд, на Песенную планету!",
+          "who": "akk",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}

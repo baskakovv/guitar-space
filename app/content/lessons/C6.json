@@ -1,0 +1,167 @@
+{
+  "id": "C6",
+  "planet": "kristallia",
+  "title": "Светлый и грустный",
+  "kind": "new",
+  "dad": "Ля минор — два пальца. И главное открытие: мажор звучит светло, минор грустно. Послушайте вместе любую песню и спросите: какая она?",
+  "steps": [
+    {
+      "type": "story",
+      "block": "ritual",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C6-01",
+          "text": "Тут два кристалла рядом. Один смеётся, а другой грустит. Почему?",
+          "who": "keys",
+          "pose": "wave"
+        },
+        {
+          "id": "C6-02",
+          "text": "Грустный мне нравится. Он меня понимает.",
+          "who": "hush",
+          "pose": "listen"
+        }
+      ]
+    },
+    {
+      "type": "checkStrings",
+      "block": "ritual"
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C6-03",
+      "text": "Ля минор. Второй палец на третьей струне, второй лад. Первый палец на второй струне, первый лад.",
+      "pose": "explain",
+      "show": {
+        "kind": "fretboard",
+        "labels": "notes",
+        "marks": [
+          {
+            "sf": "3-2",
+            "finger": 2
+          },
+          {
+            "sf": "2-1",
+            "finger": 1
+          },
+          {
+            "sf": "1-0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "chord",
+      "block": "new",
+      "prompt": {
+        "id": "C6-04",
+        "text": "Два пальца сразу! Поставь, проверь, ударь."
+      },
+      "chords": [
+        "Am"
+      ],
+      "parts": [
+        "shape",
+        "strings",
+        "strum"
+      ],
+      "dad": "До мажор и ля минор похожи: первый палец стоит на месте, второй то встаёт на третью струну, то уходит."
+    },
+    {
+      "type": "say",
+      "block": "new",
+      "id": "C6-05",
+      "text": "Есть мажор и минор. Мажор — светлый аккорд, как солнце. Минор — грустный, как луна.",
+      "pose": "think"
+    },
+    {
+      "type": "ear",
+      "block": "game",
+      "prompt": {
+        "id": "C6-06",
+        "text": "Слушай аккорд. Он светлый или грустный?"
+      },
+      "game": "major-minor",
+      "rounds": 6,
+      "chords": [
+        "C",
+        "Am",
+        "G",
+        "Em"
+      ]
+    },
+    {
+      "type": "chord",
+      "block": "game",
+      "prompt": {
+        "id": "C6-07",
+        "text": "Солнце и луна! До мажор, ля минор. Первый палец не поднимай."
+      },
+      "chords": [
+        "C",
+        "Am"
+      ],
+      "parts": [
+        "change"
+      ],
+      "changes": 10
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C6-08",
+        "text": "Песня «Тёплый свет». Один удар на такт, я подожду."
+      },
+      "song": "svet",
+      "level": "green",
+      "repeats": 1,
+      "bars": [
+        0,
+        3
+      ],
+      "practice": "wait",
+      "finger": "p"
+    },
+    {
+      "type": "song",
+      "block": "song",
+      "prompt": {
+        "id": "C6-09",
+        "text": "А теперь с оркестром, медленно."
+      },
+      "song": "svet",
+      "level": "green",
+      "repeats": 1,
+      "guests": [
+        "keys"
+      ],
+      "finger": "p"
+    },
+    {
+      "type": "story",
+      "block": "final",
+      "bg": "assets/bg/kristallia.webp",
+      "frames": [
+        {
+          "id": "C6-10",
+          "text": "Значит, грустить — это тоже музыка? Я думала, это просто так.",
+          "who": "hush",
+          "pose": "smile"
+        },
+        {
+          "id": "C6-11",
+          "text": "Ещё какая! Самая красивая музыка бывает грустной.",
+          "who": "keys",
+          "pose": "celebrate"
+        }
+      ]
+    },
+    {
+      "type": "finish",
+      "block": "final"
+    }
+  ]
+}
