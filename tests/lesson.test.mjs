@@ -121,3 +121,11 @@ test('validateLesson: аккорд', () => {
   assert.deepEqual(errs({}), []); assert.match(errs({ chords: ['H9'] })[0], /H9/); assert.match(errs({ parts: ['x'] })[0], /parts/); assert.match(errs({ chords: ['Em'] })[0], /change/); assert.match(errs({ changes: 1 })[0], /changes/);
   assert.ok(estimateSeconds({ steps: [good] }) > 30);
 });
+
+test('новое для уроков: гости песни, слух мажор и минор, ритм на две доли', () => {
+  const errs = (o) => validateLesson({ id: 'R1', planet: 'p', title: 't', kind: 'new', steps: [{ block: 'new', prompt: { id: 'R1-01', text: 'а' }, ...o }, { type: 'finish', block: 'final', id: 'R1-99', text: 'б' }] }, { sprites: null, songs: null });
+  const song = { type: 'song', song: 'x', level: 'green', repeats: 1 };
+  assert.deepEqual(errs({ ...song, guests: ['drums', 'keys'] }), []); assert.ok(errs({ ...song, guests: ['piano'] }).length); assert.ok(errs({ ...song, guests: [] }).length);
+  assert.deepEqual(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'Am'], rounds: 4 }), []); assert.ok(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'Hm'], rounds: 4 }).length); assert.ok(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'G'], rounds: 4 }).length, 'нужны и мажор, и минор');
+  assert.deepEqual(errs({ type: 'rhythm', pattern: 'ti-ti ti-ti ta ti-ti ta ta', meter: 2, tempo: 70, ways: ['clap'] }), []);
+});

@@ -1,5 +1,6 @@
 // Шаг ear: «Угадай на слух». Звук — через synth.pluck; ответ касанием, а в which-string можно сыграть эту струну.
 import { h } from '../ui/screens.js';
+import { chordMidis } from '../core/chords.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS } from '../ui/visuals/geometry.js';
 import { makeEarRounds, earMode, createThrottle, EAR_IDLE_MS } from './ear-logic.js';
@@ -8,13 +9,14 @@ import { stringFromOnset, listen, muteFor, voiceTalking, micOk } from './mic-uti
 const OPT = {
   high: { icon: '🦟', label: 'Высокий' }, low: { icon: '🐻', label: 'Низкий' },
   up: { icon: '⬆️', label: 'Выше' }, down: { icon: '⬇️', label: 'Ниже' },
+  major: { icon: '☀️', label: 'Светлый' }, minor: { icon: '🌙', label: 'Грустный' },
   same: { icon: '🟰', label: 'Одинаково' }, different: { icon: '↔️', label: 'Разные' },
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common;
-  const rounds = makeEarRounds(step.game, step.strings, step.rounds);
+  const rounds = makeEarRounds(step.game, step.chords ?? step.strings, step.rounds);
   ui.pose('think');
   ui.showDadTip('Игра на слух: Фёдор слушает звук и выбирает ответ. Можно закрыть глаза. В игре «какая струна» можно сыграть ответ на гитаре.');
   const info = h('div', { class: 'ear-info' });
@@ -27,8 +29,10 @@ export async function run(stage, step, app, ui) {
   function playRound(r) {
     app.audio?.synth?.cancel?.(); // повторное «Ещё раз» не накладывает раунды
     const base = app.audio.ctx.currentTime + 0.15;
-    muteFor(app, 150 + r.play.length * 1000 + 1400); // один общий таймер: повторное нажатие «Ещё раз» продлевает глушение
-    r.play.forEach((st, i) => app.audio.synth.pluck(OPEN_STRINGS[st - 1].midi, base + i * 1.0, { dur: 1.2 }));
+    muteFor(app, 150 + (step.chords ? 2 : r.play.length) * 1000 + 1400); // один общий таймер: повторное нажатие «Ещё раз» продлевает глушение
+    const ring = (midi, at) => app.audio.synth.pluck(midi, at, { dur: 1.2 });
+    // аккорд звучит перебором, потом весь сразу: так слышно, светлый он или грустный
+    r.play.forEach((x, i) => (step.chords ? chordMidis(x).forEach((m, k) => { ring(m, base + k * 0.28); ring(m, base + 1.1); }) : ring(OPEN_STRINGS[x - 1].midi, base + i * 1.0)));
     info.classList.remove('beat'); void info.offsetWidth; info.classList.add('beat');
     info.textContent = `${label} ${r.play.length === 2 ? '🎵 … 🎵' : '🎵'}`;
   }
@@ -41,7 +45,7 @@ export async function run(stage, step, app, ui) {
       card.classList.add('right');
       if (firstTry) correct++;
       app.audio.synth.chime('success');
-      const key = { high: 'high', low: 'low', up: 'up', down: 'down', same: 'same', different: 'different' }[cur.answer];
+      const key = { high: 'high', low: 'low', up: 'up', down: 'down', same: 'same', different: 'different', major: 'major', minor: 'minor' }[cur.answer];
       const line = common.ear[key];
       (async () => {
         if (line) await ui.say(line, 'celebrate'); else await ui.say(pick(common.praise), 'celebrate');

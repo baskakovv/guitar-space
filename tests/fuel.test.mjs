@@ -75,3 +75,15 @@ test('какие навыки показывает шаг', () => {
   assert.deepEqual(stepSkills({ type: 'rhythm', pattern: 'ta ta ta-a' }), ['r:ta ta ta-a']);
   assert.deepEqual(stepSkills({ type: 'say' }), []);
 });
+
+const NEW = { R6: { steps: [{ type: 'rhythm', pattern: 'ta ti-ti ta ta', meter: 4, tempo: 70, ways: ['listen', 'clap', 'string'], string: 1, strict: true, prompt: { id: 'R6-1', text: 'а' } }] }, N1: { steps: [{ type: 'meteors', targets: ['1-0', '1-1', '1-3'], rounds: 8, fallSec: 10, label: 'note', prompt: { id: 'N1-1', text: 'а' } }] }, C3: { steps: [{ type: 'chord', chords: ['Em', 'C'], parts: ['shape', 'change'], changes: 8, prompt: { id: 'C3-1', text: 'а' } }] } };
+test('новые игры приходят в топливо по мере учёбы: ритм вместо эха, метеориты вместо льда, смена аккордов', () => {
+  const all = { ...lessons, ...NEW }; let s = played(); for (const id of Object.keys(NEW)) s = completeLesson(s, id, 3, '2026-12-14');
+  const runs = Array.from({ length: 12 }, (_, seed) => buildFuelRun(s, { lessons: all, dateISO: D, seed, lines: common.fuel })), types = new Set(runs.flat().map((g) => g.type));
+  for (const t of ['melt', 'meteors', 'rhythm', 'echo', 'chord', 'song']) assert.ok(types.has(t), t);
+  for (const r of runs) { assert.ok(r.length >= 2 && r.length <= 3); assert.equal(r.at(-1).type, 'song'); assert.equal(new Set(r.map((g) => g.type)).size, r.length);
+    const id = 't99', steps = r.map(({ _fuel, ...x }, k) => ({ ...x, block: 'game', prompt: { id: `${id}-${k}`, text: x.prompt.text } })); assert.deepEqual(validateTrainings({ trainings: [{ id, title: 'Т', icon: '⛽', unlockAfter: null, minutes: 3, steps }] }), []); }
+  const rh = runs.flat().find((g) => g.type === 'rhythm'); assert.deepEqual(rh.ways, ['string']); assert.equal(rh.strict, undefined, 'в заправке без строгости');
+  const ch = runs.flat().find((g) => g.type === 'chord'); assert.deepEqual([ch.parts, ch.changes], [['change'], 8]);
+  const before = buildFuelRun(played(), { lessons: all, dateISO: D, seed: 1, lines: common.fuel }); assert.ok(before.every((g) => !['rhythm', 'meteors', 'chord'].includes(g.type)), 'чего не проходили — нет');
+});

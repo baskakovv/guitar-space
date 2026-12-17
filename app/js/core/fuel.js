@@ -42,14 +42,22 @@ export function buildFuelRun(s, { lessons, dateISO, seed = 0, lines }) {
   const steps = Object.keys(s.done ?? {}).flatMap((id) => lessons[id]?.steps ?? []);
   if (!steps.length) return [];
   const skills = s.skills ?? {};
-  const notes = [...new Set([...steps.filter((x) => x.type === 'melt').flatMap((x) => x.targets), ...OPEN])];
+  const notes = [...new Set([...steps.filter((x) => ['melt', 'meteors'].includes(x.type)).flatMap((x) => x.targets), ...OPEN])];
   const weakIds = new Set(weakest(skills, notes.map(skillId.note), dateISO, 4));
   const echoes = new Map(steps.filter((x) => x.type === 'echo' && x.input === 'string').flatMap((x) => x.patterns.map((p) => [skillId.rhythm(p), { ...x, patterns: [p] }])));
   const songs = new Map(steps.filter((x) => x.type === 'song' && x.perform && !x.concert).map((x) => [stepSkills(x)[0], x]));
 
-  const games = [{ type: 'melt', targets: notes.filter((n) => weakIds.has(skillId.note(n))), rounds: 6, label: 'note', hints: 'fade', prompt: lines.melt }];
-  const echoId = weakest(skills, [...echoes.keys()], dateISO, 1)[0];
-  if (echoId) { const { input, string, tempo, patterns } = echoes.get(echoId); games.push({ type: 'echo', input, string, tempo, patterns, prompt: lines.echo }); }
+  // первая игра — ноты: лёд, а когда метеориты уже знакомы — через раз они
+  const targets = notes.filter((n) => weakIds.has(skillId.note(n))), met = steps.some((x) => x.type === 'meteors');
+  const games = [met && seed % 2 ? { type: 'meteors', targets, rounds: 8, fallSec: 12, label: 'note', prompt: lines.meteors } : { type: 'melt', targets, rounds: 6, label: 'note', hints: 'fade', prompt: lines.melt }];
+  // вторая — ритм или смена аккордов, по кругу из того, что уже проходили
+  const rhythms = new Map(steps.filter((x) => x.type === 'rhythm').map((x) => [skillId.rhythm(x.pattern), x])), other = [];
+  const echoId = weakest(skills, [...echoes.keys()], dateISO, 1)[0], rhythmId = weakest(skills, [...rhythms.keys()], dateISO, 1)[0];
+  if (rhythmId) { const { pattern, meter, tempo } = rhythms.get(rhythmId); other.push({ type: 'rhythm', pattern, meter, tempo, ways: ['string'], string: 1, prompt: lines.rhythm }); }
+  if (echoId) { const { input, string, tempo, patterns } = echoes.get(echoId); other.push({ type: 'echo', input, string, tempo, patterns, prompt: lines.echo }); }
+  const change = steps.findLast((x) => x.type === 'chord' && x.parts.includes('change'));
+  if (change) other.unshift({ type: 'chord', chords: change.chords, parts: ['change'], changes: 8, prompt: lines.chord });
+  if (other.length) games.push(other[Math.floor(seed / 2) % other.length]);
   if (seed % 2) games.reverse();
 
   let song = null;

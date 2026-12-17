@@ -263,7 +263,7 @@ export async function run(stage, step, app, ui) {
   // ---------- звук ----------
   let passTempo = tempo; // темп текущего прогона: фиксируем в начале, им же считаем итог и рекорд
   // спасённые музыканты: записи качаются заранее, а не успели — песня играет прежним звуком
-  const band = app.audio.band, musicians = app.bandAll ? MUSICIANS : musiciansOf(app.progress.get(), app.content.planets ?? { planets: [] });
+  const band = app.audio.band, musicians = app.bandAll ? MUSICIANS : [...new Set([...musiciansOf(app.progress.get(), app.content.planets ?? { planets: [] }), ...(step.guests ?? [])])]; // guests — музыкант пришёл в гости на этот урок
   if (musicians.length) band?.load(musicians);
   const playItem = (it, when) => {
     const sec = (it.dur * 60) / passTempo;
@@ -318,11 +318,14 @@ export async function run(stage, step, app, ui) {
   function perfPass(kind, { judged = false } = {}) {
     const demo = kind === 'watch';
     const one = timeline(song, level, { bars: step.bars, countInBars: countIn(song.meter[0]).bars });
-    const n = one.events.filter((e) => e.beat >= one.countInBeats).length;
-    const tl = demo ? one : loopTimeline(one, loopsForMinNotes(n));
+    const n = one.events.filter((e) => e.beat >= one.countInBeats).length, loops = demo ? 1 : loopsForMinNotes(n);
+    const tl = demo ? one : loopTimeline(one, loops);
     passTempo = tempo;
     const count = countInSchedule(song.meter[0], demo ? null : common.countIn); // в «Смотри» — только цифры и щелчки
-    return runPass({ tl, items: perfItems({ tl, demo }), bars: step.bars, judged: judged && !demo, mute: demo, count, strict: true });
+    // концерт с гостями — единственное выступление, где оркестр играет: это праздник, а не проверка «Сам»
+    const parts = concert && step.guests && !demo && loops === 1 ? bandParts(song, level, { bars: step.bars, countInBars: countIn(song.meter[0]).bars }, musicians.filter((i) => band?.has(i))) : [];
+    const items = [...perfItems({ tl, demo }), ...scheduleItems({ band: parts })].sort((a, b) => a.beat - b.beat);
+    return runPass({ tl, items, bars: step.bars, judged: judged && !demo, mute: demo, count, strict: true });
   }
   // Один прогон по дорожке под транспорт (темп passTempo). items — звуки приложения; mute — глушить микрофон, пока приложение играет партию;
   // count — отсчёт [{beat, line, label}]: цифры на дорожке и голос на долях; strict — оценка выступления (judgePerform).

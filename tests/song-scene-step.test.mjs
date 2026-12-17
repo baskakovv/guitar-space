@@ -155,3 +155,18 @@ test('«Стоп» и уход сразу обрывают долгие ноты
   const t = await withBand({}); let cut = 0; t.app.audio.synth.cancel = () => cut++;
   try { await until(() => t.log.played.length > 0, 5000); byLabel(t.stage, 'Стоп').click(); await until(() => !document.body.dataset.run); assert.ok(cut >= 1, 'после «Стоп»'); const n = cut; t.cancel(); assert.ok(cut > n, 'после ухода'); } finally { t.cancel(); }
 });
+
+// ---------- гость урока и концерт с оркестром ----------
+const LONG = { ...BANDED, form: [0, 1, 0, 1, 0, 1], tempo: { green: 240, yellow: 240, red: 240 } };
+test('гость урока играет, хотя ещё не спасён; спасённый не удваивается', async () => {
+  const t = await withBand({ done: {}, step: { guests: ['drums'] } });
+  try { assert.deepEqual(t.log.loaded, ['drums']); await until(() => t.log.played.length > 2, 5000); assert.deepEqual([...new Set(t.log.played.map((x) => x.inst))], ['drums']); } finally { t.cancel(); }
+  const two = await withBand({ step: { guests: ['drums'] } }); try { assert.deepEqual(two.log.loaded, ['drums']); } finally { two.cancel(); }
+});
+test('концерт с оркестром: в выступлении играют музыканты, без гостей — только метроном', async () => {
+  const run = async (step) => {
+    const t = await withBand({ ready: ['drums', 'bass'], step: { songData: LONG, perform: true, concert: true, ...step } });
+    try { await until(() => t.log.clicks > 6, 8000); return t.log.played.length; } finally { t.cancel(); }
+  };
+  assert.equal(await run({}), 0); assert.ok(await run({ guests: ['drums'] }) > 0);
+});

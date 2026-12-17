@@ -1,4 +1,6 @@
 // Раунды игры «Угадай на слух». Чистая функция (rng подменяется в тестах).
+import { isMinor } from '../core/chords.js';
+
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function makeEarRounds(game, strings, rounds, rng = Math.random) {
@@ -9,6 +11,7 @@ export function makeEarRounds(game, strings, rounds, rng = Math.random) {
     'high-low': () => all.map((s) => ({ play: [s], answer: s <= 3 ? 'high' : 'low', options: ['high', 'low'] })),
     'up-down': () => pairs().map(([a, b]) => ({ play: [a, b], answer: b < a ? 'up' : 'down', options: ['up', 'down'] })),
     'which-string': () => all.map((s) => ({ play: [s], answer: String(s), options: all.map(String) })),
+    'major-minor': () => all.map((c) => ({ play: [c], answer: isMinor(c) ? 'minor' : 'major', options: ['major', 'minor'] })), // strings здесь — названия аккордов
     'same-different': () => {
       const wantSame = rng() < 0.5 || all.length < 2;
       return wantSame

@@ -2,13 +2,14 @@
 import { timeline } from './song.js';
 import { parseSF } from './notes.js';
 import { parseRhythm } from './rhythm.js';
-import { EASY_CHORDS, CHORD_PARTS } from './chords.js';
+import { EASY_CHORDS, CHORD_PARTS, isMinor } from './chords.js';
 import { quizAsks, quizItemError } from './quiz-logic.js';
 import { HEROES } from './heroes.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
 export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord', 'story'];
+const GUESTS = ['drums', 'bass', 'violin', 'keys']; // кто может прийти в песню гостем (как MUSICIANS в core/band.js)
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
@@ -167,8 +168,10 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!(s.seconds > 0)) err('seconds должно быть > 0');
         break;
       case 'ear':
-        if (!['high-low', 'up-down', 'which-string', 'same-different'].includes(s.game)) err('неизвестная game');
-        if (!stringList(s.strings)) err('strings: номера 1–6');
+        if (!['high-low', 'up-down', 'which-string', 'same-different', 'major-minor'].includes(s.game)) err('неизвестная game');
+        if (s.game === 'major-minor') {
+          if (!Array.isArray(s.chords) || !s.chords.every(c => c in EASY_CHORDS && c !== 'G7') || !s.chords.some(isMinor) || s.chords.every(isMinor)) err('chords: лёгкие аккорды, есть и мажор, и минор');
+        } else if (!stringList(s.strings)) err('strings: номера 1–6');
         if (!(isInt(s.rounds) && s.rounds > 0)) err('rounds должно быть > 0');
         line(s.prompt, 'prompt');
         break;
@@ -197,7 +200,7 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         break;
       case 'rhythm':
         line(s.prompt, 'prompt');
-        if (![3, 4].includes(s.meter)) err('meter должен быть 3|4');
+        if (![2, 3, 4].includes(s.meter)) err('meter должен быть 2|3|4');
         else try { if (parseRhythm(s.pattern, { meter: s.meter }).bars > 4) err('pattern: не больше 4 тактов'); } catch (e) { err(e.message); }
         if (!(s.tempo > 0)) err('tempo должно быть > 0');
         if (!Array.isArray(s.ways) || !s.ways.length || !s.ways.every(w => RHYTHM_WAYS.includes(w))) err(`ways: ${RHYTHM_WAYS.join(' ')}`);
@@ -255,6 +258,7 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (s.perform !== undefined && typeof s.perform !== 'boolean') err('perform должен быть true|false');
         if (s.concert !== undefined && typeof s.concert !== 'boolean') err('concert должен быть true|false');
         else if (s.concert && s.perform !== true) err('concert — только вместе с perform: true');
+        if (s.guests !== undefined && !(Array.isArray(s.guests) && s.guests.length > 0 && s.guests.every(g => GUESTS.includes(g)))) err(`guests: ${GUESTS.join(' ')}`);
         if (s.ladder !== undefined && !(Array.isArray(s.ladder) && s.ladder.length > 0 && s.ladder.every(v => isInt(v) && v >= LADDER_MIN) && s.ladder.every((v, k, a) => k === 0 || v > a[k - 1]))) err(`ladder: темпы по возрастанию, каждый ≥ ${LADDER_MIN}`);
         break;
       case 'checkStrings':

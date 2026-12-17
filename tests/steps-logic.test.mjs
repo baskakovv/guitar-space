@@ -274,3 +274,9 @@ test('мягкий ритм в «Повтори» и «Пульсе»: по ум
   assert.equal(judgePulse([0, 1250, 1750, 3250], 1000).steady, false);
   assert.equal(judgePulse([0, 1250, 1750, 3250], 1000, 0.3).steady, true);
 });
+
+test('ear «светлый или грустный»: играет аккорд целиком, ответ по мажору и минору', () => {
+  const r = makeEarRounds('major-minor', ['C', 'Am', 'Em', 'G'], 8, seeded(5));
+  assert.equal(r.length, 8); for (const x of r) { assert.deepEqual(x.options, ['major', 'minor']); assert.equal(x.play.length, 1); assert.equal(x.answer, /m$/.test(x.play[0]) ? 'minor' : 'major'); }
+  assert.ok(new Set(r.map((x) => x.answer)).size === 2); for (let i = 1; i < r.length; i++) assert.notEqual(r[i].play[0], r[i - 1].play[0]);
+});

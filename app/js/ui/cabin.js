@@ -83,7 +83,8 @@ export async function cabinGame(el, { mode, notes }, app, { signal, go = showScr
 export async function careNotes(app) {
   const st = app.progress.get(), lessons = {};
   await Promise.all(Object.keys(st.done ?? {}).map(async (id) => { try { lessons[id] = await app.content.lesson(id); } catch { /* урока больше нет */ } }));
-  const known = [...knownNotes(st, lessons)].filter((sf) => parseSF(sf).string <= 3);
+  const taught = Object.values(lessons).flatMap((l) => l.steps ?? []).filter((x) => ['melt', 'meteors'].includes(x.type)).flatMap((x) => x.targets);
+  const known = [...new Set([...knownNotes(st, lessons), ...taught])].filter((sf) => parseSF(sf).string <= 3);
   const order = weakest(st.skills ?? {}, known.map(skillId.note), app.today(), 6);
   const picked = known.filter((sf) => order.includes(skillId.note(sf)));
   return picked.length > 1 ? picked : known;

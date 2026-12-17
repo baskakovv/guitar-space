@@ -11,6 +11,7 @@ export const EASY_CHORDS = {
   Am: { sf: ['3-2', '2-1', '1-0'], fingers: { '3-2': 2, '2-1': 1 }, name: 'ля минор' },
   G: { sf: ['3-0', '2-0', '1-3'], fingers: { '1-3': 3 }, name: 'соль мажор' },
 };
+export const isMinor = (name) => /m$/.test(name);
 export const OPEN_SHAPE = ['3-0', '2-0', '1-0'];
 export const CHORD_PARTS = ['shape', 'strings', 'strum', 'change'];
 export const MAX_WRONG = 6;  // столько неверных на одном месте — и идём дальше, без оценки за это место

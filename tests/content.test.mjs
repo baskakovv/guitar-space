@@ -49,7 +49,7 @@ test('id реплик уникальны во всём контенте', () => 
 test('общие реплики: id с C-, ≤140 символов, нужное количество', () => {
   const want = { praise: 8, almost: 5, retry: 4, idle: 3, micOff: 1, wrongString: 6, stringNames: 6, guitarParts: 8, finish: 3, lessonStart: 3, planetDone: 2, levelUp: 2, meltDone: 2, tuned: 2, home: 3 };
   for (const [k, n] of Object.entries(want)) assert.equal(common[k].length, n, k);
-  assert.deepEqual(Object.keys(common.ear), ['high', 'low', 'up', 'down', 'same', 'different']);
+  assert.deepEqual(Object.keys(common.ear), ['high', 'low', 'up', 'down', 'same', 'major', 'minor', 'different']);
   assert.ok(common.tuneUp && common.tuneDown);
   for (const k of ['homeContinue', 'locked', 'allDone', 'namePlanet', 'checklistHow', 'mistakeStop', 'mistakeWatch', 'mistakeRetry', 'needInternet', 'finishAsk', 'finishThanks', 'stepFailed', 'soonStep']) assert.ok(common[k]?.id, k);
   for (const l of voiceLines(common)) {
