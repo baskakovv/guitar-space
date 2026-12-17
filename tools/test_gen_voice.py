@@ -1,3 +1,5 @@
+import array
+import subprocess
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_voice as g
@@ -80,6 +82,14 @@ class GenVoiceTests(unittest.TestCase):
             a = {'id': 'a', 'text': 'Один', 'tts': 'О-дин'}
             open(os.path.join(d, 'a.mp3'), 'wb').write(b'x')
             self.assertEqual(g.plan_jobs([a], {'a': g.text_hash('О-дин')}, d), [])
+
+    def test_louder_raises_quiet_voice(self):
+        def peak(mp3):
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-f', 's16le', 'pipe:1'], input=mp3, capture_output=True, check=True).stdout
+            return max(abs(v) for v in array.array('h', raw[:len(raw) // 2 * 2]))
+        quiet = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-af', 'volume=-12dB', '-f', 'mp3', 'pipe:1'], capture_output=True, check=True).stdout
+        self.assertIs(g.louder(quiet, 0), quiet)
+        self.assertGreater(peak(g.louder(quiet, 5)), 1.5 * peak(quiet))
 
 
 if __name__ == '__main__':

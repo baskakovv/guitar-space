@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Генерация голоса Аккордия через ElevenLabs. Инкрементально: берёт только новые/изменённые реплики."""
-import argparse, hashlib, json, os, sys, time, urllib.error, urllib.request
+import argparse, hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENT = os.path.join(ROOT, 'app', 'content')
@@ -115,6 +115,15 @@ def synth(text, voice, key):
             raise SystemExit(1)
 
 
+def louder(audio, db):
+    """Тихий голос (шёпот, звонкая сова) поднимаем до остальных: иначе рядом с Аккордием реплику не расслышать."""
+    if not db:
+        return audio
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-af', 'volume=%sdB,alimiter=limit=0.94:level=false' % db,
+                        '-b:a', '64k', '-f', 'mp3', 'pipe:1'], input=audio, capture_output=True, check=True)
+    return r.stdout
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
@@ -141,7 +150,8 @@ def main():
         voice_for(l, voices)  # все голоса есть — ещё до первой оплаченной реплики
     key = read_key()
     for i, l in enumerate(jobs, 1):
-        audio = synth(spoken(l), voice_for(l, voices), key)
+        voice = voice_for(l, voices)
+        audio = louder(synth(spoken(l), voice, key), voice.get('gain_db', 0))
         path = os.path.join(VOICE_DIR, l['id'] + '.mp3')
         tmp = path + '.tmp'
         with open(tmp, 'wb') as f:

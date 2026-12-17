@@ -52,7 +52,8 @@
       "similarity_boost": 0.8,
       "style": 0.4,
       "use_speaker_boost": true
-    }
+    },
+    "gain_db": 4
   },
   "hush": {
     "voice_id": "BrnpDCnOnCHzSA62k5jX",
@@ -63,6 +64,7 @@
       "similarity_boost": 0.8,
       "style": 0.3,
       "use_speaker_boost": true
-    }
+    },
+    "gain_db": 5
   }
 }
