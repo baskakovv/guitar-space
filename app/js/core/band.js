@@ -7,7 +7,8 @@ export { STYLES, bandStyle, chordTones };
 export const MUSICIANS = ['drums', 'bass', 'violin', 'keys'];
 /** Удары, которые звенят как нота (измерено по записям): микрофон может принять их за гитару, поэтому их высота известна защите. */
 export const RING = { triangle: 77, block: 78 };
-const GAIN = { kick: 0.34, snare: 0.2, hat: 0.07, tamb: 0.12, shaker: 0.08, triangle: 0.1, crash: 0.22, bass: 0.9, keys: 0.34, violin: 0.3 };
+/** Громкость: все тише партии ребёнка (измерено рендером). tune — скрипка, когда она ведёт мелодию. */
+export const GAIN = { kick: 0.34, snare: 0.2, hat: 0.07, tamb: 0.12, shaker: 0.08, triangle: 0.1, crash: 0.22, bass: 0.42, keys: 0.22, violin: 0.15, tune: 0.2 };
 
 /** Спасённые музыканты: планета с полем musician пройдена целиком. */
 export const musiciansOf = (state, planets) => planets.planets.filter((p) => p.musician && p.lessons.every((id) => state.done?.[id])).map((p) => p.musician);

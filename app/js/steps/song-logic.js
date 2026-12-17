@@ -1,6 +1,6 @@
 // Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков,
 // выступление (порог, лесенка темпа, отсчёт, строгая оценка).
-import { RING } from '../core/band.js';
+import { GAIN as BAND_GAIN, RING } from '../core/band.js';
 import { WINDOW_MS, judgeSong, estimateLatency } from '../core/judge.js';
 import { passesGate, resolveLatencyMs, countIn, failAdvice } from '../core/perform.js';
 import { kidPlayed } from '../core/match.js';
@@ -123,7 +123,7 @@ export function scheduleItems({ orch = [], events = [], kidPlays = false, double
   for (const o of orch) {
     if (silent && o.voice !== 'click') continue; // «Сам» без оркестра: слышен только тихий метроном
     if ((o.voice === 'click' && plays.has('drums') && o.beat >= countInBeats) || (o.voice === 'bass' && plays.has('bass'))) continue;
-    if (tune && o.voice === 'melody') { out.push({ beat: o.beat, kind: 'band', inst: 'violin', hit: null, midi: o.midi, dur: o.durBeats, gain: 0.42, accent: false }); continue; }
+    if (tune && o.voice === 'melody') { out.push({ beat: o.beat, kind: 'band', inst: 'violin', hit: null, midi: o.midi, dur: o.durBeats, gain: BAND_GAIN.tune, accent: false }); continue; }
     if (o.voice === 'click') out.push({ beat: o.beat, kind: 'click', midi: 0, dur: 0.1, gain: 0.2, accent: Boolean(o.accent) });
     else out.push({ beat: o.beat, kind: 'pluck', midi: o.midi, dur: Math.min(o.durBeats, 1.5), gain: GAIN[o.voice] ?? 0.2, accent: false });
   }
