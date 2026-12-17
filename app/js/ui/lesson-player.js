@@ -35,6 +35,7 @@ import { starsFromScores, navigate, blockSpans, resumeFrom, stepFingerprint, BLO
 import { afterTrainingRun } from './trainings-logic.js';
 import { needsFuel, stepSkills } from '../core/fuel.js';
 import { practiced } from '../steps/practice.js';
+import { cueOf, createCue } from './action-cue.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
@@ -118,6 +119,7 @@ async function run(lessonId, opts, app, hooks) {
   let dadTip = null;
   let ended = false;
   let nextShownAt = 0;
+  let cue = null;
 
   // ---------- каркас ----------
   const spans = blockSpans(steps);
@@ -130,7 +132,8 @@ async function run(lessonId, opts, app, hooks) {
   const stageBox = h('div', { class: 'lp-stage' });
   const nextBtn = h('button', { class: 'btn btn-gold btn-huge lp-next', hidden: true }, 'Дальше ▶');
   const dadPanel = h('div', { class: 'panel lp-dad', hidden: true });
-  const top = h('div', { class: 'lp-top' }, homeBtn, backBtn,
+  const cueSlot = h('div', { class: 'lp-cue' });
+  const top = h('div', { class: 'lp-top' }, homeBtn, backBtn, cueSlot,
     h('div', { class: 'lp-mid' }, strip, h('div', { class: 'lp-prog' }, prog)), againBtn, dadBtn);
   if (opts.inline) { // песня вне урока: «Назад» ведёт к списку песен, отдельной кнопки «Домой» нет
     homeBtn.hidden = true;
@@ -242,6 +245,8 @@ async function run(lessonId, opts, app, hooks) {
       /** Шаг сообщает, как встать на паузу на время объяснения и как продолжить: {pause(), resume()}. Микрофон и засчитывание общие. */
       onExplain(hooks) { app.explainHooks = hooks; c.onCancel(() => { if (app.explainHooks === hooks) app.explainHooks = null; }); },
       pose(p) { if (alive()) akk.pose(p); },
+      /** Знак «что делать» (action-cue.js): clap | tap | sing | guitar | null; шаг зовёт сам, если способ меняется по ходу. */
+      cue(kind, o) { if (alive()) cue?.show(kind, o); },
       /** Плавно меняет фон экрана на другую картинку (оттаявшая планета). Резолвится true, если картинка загрузилась. */
       /** keep — фон остаётся до конца этого урока (следующие шаги не возвращают зимний). Резолвится, когда смена закончилась. */
       crossfadeBg(url, ms = 2200, { keep = false } = {}) {
@@ -306,6 +311,8 @@ async function run(lessonId, opts, app, hooks) {
     stageBox.append(stage);
     const c = ctl = makeCtl();
     const ui = makeUi(c, stage, i);
+    cueSlot.replaceChildren();
+    if (common.cueLines) { cue = createCue({ host: stageBox, slot: cueSlot, lines: common.cueLines, say: (l) => ui.say(l), later: ui.later }); ui.cue(cueOf(step)); }
     // следующие реплики качаем заранее: в первые сеансы кэш ещё догружается, и голос не должен опаздывать
     try { app.voice?.prefetch?.([steps[i + 1]?.prompt, steps[i + 2]?.prompt, steps[i + 3]?.prompt].filter((l) => l?.id)); } catch { /* ignore */ }
     c.onCancel(() => { app.explainHooks = null; closeExplain(); }); // сначала снимаем хуки: умирающий шаг не получит resume()

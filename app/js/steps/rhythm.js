@@ -107,6 +107,7 @@ export async function run(stage, step, app, ui) {
   for (const w of step.ways) {
     if (!ui.alive()) return { score: null };
     way = w; chips.forEach((c) => c.classList.toggle('on', c.getAttribute('data-way') === w)); pad.hidden = w !== 'tap'; manual.hide();
+    ui.cue?.(w === 'string' ? 'guitar' : w === 'listen' ? null : w);
     await ui.say(L[w], w === 'listen' ? 'explain' : 'guitar');
     if (!ui.alive()) return { score: null };
     const r = await attempt();
