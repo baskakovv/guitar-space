@@ -2,9 +2,10 @@
 export function fakeDom() {
   const mk = (tag) => {
     const cl = new Set();
-    const e = { tag, children: [], dataset: {}, attrs: {}, listeners: {}, className: '', textContent: '', parent: null, style: { setProperty() {} }, disabled: false,
+    const e = { tag, children: [], dataset: {}, attrs: {}, listeners: {}, className: '', textContent: '', parent: null, style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }, disabled: false,
       classList: { add: (c) => cl.add(c), remove: (c) => cl.delete(c), toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: (c) => cl.has(c) },
       append(...k) { for (const x of k) { if (typeof x === 'object') x.parent = e; e.children.push(x); } },
+      prepend(...k) { for (const x of k) if (typeof x === 'object') x.parent = e; e.children.unshift(...k); },
       replaceChildren(...k) { e.children = []; e.append(...k); },
       remove() { if (e.parent) e.parent.children = e.parent.children.filter((c) => c !== e); e.parent = null; },
       setAttribute(k, v) { e.attrs[k] = v; if (k === 'disabled') e.disabled = true; }, getAttribute: (k) => e.attrs[k],

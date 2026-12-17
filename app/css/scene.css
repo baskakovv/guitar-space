@@ -15,3 +15,13 @@
 .sc-legend { position: absolute; display: flex; align-items: flex-end; }
 .sc-legend[hidden] { display: none; }
 .sc-fps { position: absolute; left: 16px; bottom: 8px; padding: 4px 12px; border-radius: 12px; background: rgba(8, 10, 34, .86); color: #fff; font-size: 18px; font-weight: 700; pointer-events: none; }
+
+/* ---------- фон оживает, Аккордий на сцене ---------- */
+.sc-thaw, .sc-sparks { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.screen > .sc-thaw, .screen > .sc-sparks { position: absolute; }
+.sc-thaw { background-position: center; background-size: cover; background-repeat: no-repeat; transition: opacity .6s linear; }
+.sc-spark { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, rgba(255, 226, 150, .85) 40%, rgba(255, 200, 90, 0) 72%); transform: scale(.4); opacity: 0; transition: opacity .6s, transform .6s; box-shadow: 0 0 18px 6px rgba(255, 214, 120, .45); }
+.sc-spark[data-on="1"] { opacity: .9; transform: scale(1); }
+body[data-scene=song][data-screen=lesson][data-layout=wide] { --lp-row: 0px; }
+body[data-scene=song][data-screen=lesson][data-layout=wide] #akk { left: var(--akk-x); top: var(--akk-y); bottom: auto; height: var(--akk-h); transition: left .4s, top .4s, height .4s; }
+@media (prefers-reduced-motion: reduce) { .sc-thaw, .sc-spark, body[data-scene=song] #akk { transition: none !important; } }
