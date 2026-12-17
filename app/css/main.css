@@ -60,7 +60,7 @@ h1 { margin: 0; font-size: 40px; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 
 body[data-screen=start] { --akk-h: 64vh; }
 body[data-screen=home] { --akk-h: 60vh; }
-body[data-screen=map] { --akk-h: 30vh; }
+body[data-screen=map] { --akk-h: 34vh; }
 body[data-screen=name-planet] { --akk-h: 30vh; }
 body[data-screen=dad] { --akk-h: 0; }
 
@@ -85,15 +85,21 @@ body[data-screen=dad] { --akk-h: 0; }
 .row3 .btn .ico { font-size: 34px; line-height: 1; }
 
 /* Карта */
-.planets { flex: 1; display: flex; gap: 22px; align-items: flex-start; justify-content: center; padding-top: 20px; }
-.planet { flex: 1; max-width: 640px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.route { flex: none; position: relative; display: flex; justify-content: space-around; padding: 14px 0 64px; }
+.route-line { position: absolute; left: 0; right: 0; top: 26px; height: 150px; background: center / 100% 100% no-repeat; opacity: .75; }
+.stop { position: relative; flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; } .stop.low { transform: translateY(44px); }
+.stop .planet-orb { width: 132px; height: 132px; transition: transform .2s; }
+.stop[aria-pressed=true] .planet-orb { transform: scale(1.14); border-color: #ffe27a; box-shadow: 0 0 34px 8px rgba(255, 215, 106, .75); }
+.stop-name { max-width: 100%; padding: 2px 10px 4px; border-radius: 18px; background: rgba(10, 16, 48, .82); font-size: 20px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; z-index: 1; }
+.stop-hero { position: absolute; right: 4%; bottom: 26px; height: 104px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); } .stop-hero.lost { filter: brightness(0) opacity(.7); }
+.planet { align-self: center; margin: auto 0 auto 12vw; width: max-content; min-width: 560px; max-width: 78vw; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.planet-rename { min-height: 60px; font-size: 24px; }
 .planet-head { display: flex; align-items: center; gap: 18px; }
 .planet-name { font-size: 34px; font-weight: 800; }
 .planet-name.big { font-size: 48px; color: #ffe27a; }
 .planet-orb { width: 96px; height: 96px; border-radius: 50%; border: 4px solid rgba(255,255,255,.6); background: center / cover; flex: none; box-shadow: 0 0 22px rgba(126, 240, 217, .6); }
 .planet-orb.big { width: 160px; height: 160px; }
 .planet-orb.unknown { display: flex; align-items: center; justify-content: center; font-size: 60px; font-weight: 800; background: #0a0d28; border-color: rgba(255,255,255,.25); box-shadow: none; color: rgba(255,255,255,.55); }
-.planet-unknown { opacity: .85; }
 .stars-grid { display: grid; grid-template-columns: repeat(5, 100px); gap: 14px; justify-content: center; }
 .star { width: 100px; height: 100px; border-radius: 50%; border: 0; color: #08112e; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; cursor: pointer; }
 .star-num { font-size: 36px; }
@@ -175,7 +181,7 @@ body[data-screen=name-planet] .center-wrap { padding-left: 14vw; }
   .plate { min-width: 200px; padding: 8px 18px; }
   .plate-title { font-size: 30px; }
   .panel-title { margin-bottom: 4px; }
-  .planets { padding-top: 10px; gap: 14px; }
+  .route { padding: 4px 0 34px; } .route-line { top: 8px; height: 104px; } .stop .planet-orb { width: 92px; height: 92px; } .stop { gap: 2px; } .stop.low { transform: translateY(26px); } .stop-name { font-size: 16px; } .stop-hero { height: 72px; }
   .planet { gap: 8px; padding: 12px 16px; }
   .planet-orb { width: 64px; height: 64px; }
   .planet-orb.big { width: 100px; height: 100px; }
