@@ -26,7 +26,7 @@ test('счёт вслух: «раз, два-и, три, четыре»', () => {
 const J = (taps, o = {}) => judgeRhythm([0, 1, 2, 3], taps, 1000, { startMs: 0, tol: 0.3, ...o });
 test('вовремя, рано, поздно, мимо; касания до счёта и вторым пальцем верных не портят', () => {
   const r = J([-900, 0, 12, 1150, 1840]);
-  assert.deepEqual(r.notes.map((n) => n.state), ['hit', 'late', 'early', 'miss']); assert.equal(r.extra, 2);
+  assert.deepEqual(r.notes.map((n) => n.state), ['hit', 'late', 'early', 'miss']); assert.equal(r.extra, 1, 'второй палец вместе с первым — одно касание');
   assert.equal(r.accuracy, (1 + 0.5 + 0.5) / 4); assert.equal(r.notes[1].errMs, 150); assert.equal(r.notes[3].errMs, null);
 });
 test('ровная игра — сто процентов, тишина — ноль, порядок касаний не важен', () => {
@@ -37,3 +37,7 @@ test('одно касание не закрывает две ноты, быст�
   assert.equal(judgeRhythm([0, 0.5, 1], [0, 250, 500], 500, { startMs: 0, tol: 0.3 }).accuracy, 1);
 });
 test('сбивчивое «молотилово» видно: лишние удары считаются', () => { const t = []; for (let x = 0; x < 3400; x += 100) t.push(x); assert.ok(J(t).extra > 20); });
+test('стук двумя пальцами сразу не делает верные касания ошибками', async () => {
+  const { judgeRhythm: j } = await import('../app/js/core/rhythm.js'); const on = [0, 1, 2, 3], taps = on.flatMap((b) => [b * 800, b * 800 + 15]);
+  const r = j(on, taps, 800); assert.equal(r.accuracy, 1); assert.equal(r.extra, 0);
+});

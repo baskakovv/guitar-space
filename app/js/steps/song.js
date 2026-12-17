@@ -55,6 +55,8 @@ export async function run(stage, step, app, ui) {
   const concert = perform && Boolean(step.concert); // концерт: сразу выступление, без порога
   const training = ui.info?.training ?? null; // id тренировки: экран «Тренировки» передаёт его через inline-урок
   const gated = songGate({ training, lessonId: ui.lesson?.id, listenOnly }); // порог «Дальше» ≥ 2★ — только в уроке
+  // песня на аккордах: удар по трём струнам микрофон слышит не так уверенно, как ноту, — порог звёзд такую песню не держит
+  const strums = Object.values(song.bars ?? {}).flat(2).some((n) => Array.isArray(n?.sf) && n.sf.length >= 3);
   const settingsNow = () => app.progress.get().settings;
   const synth = app.audio.synth, ctx = app.audio.ctx;
   const nForm = formLength(song, level);
@@ -575,7 +577,9 @@ export async function run(stage, step, app, ui) {
   };
   const afterAbort = async () => { if (gate) await gate; return waitAction(); }; // после объяснения ждём «Играть», сами не стартуем
   let rec = null, runs = 0, greenPath = false; // rec — лучшее за шаг {score, stars, tempo} (stepBest); greenPath — перешли на зелёный
-  const stepResult = () => ({ score: rec?.score ?? null, stars: rec?.stars ?? null, tempo: rec?.tempo ?? null, ...(greenPath ? { level: 'green' } : {}) });
+  let tried = false; // ребёнок сам прошёл пьесу целиком («Репетиция», «Жду», «Вместе» с верными нотами)
+  // заправка засчитывает и такую игру: оценки выступления нет, но топливо он заработал
+  const stepResult = () => ({ score: rec?.score ?? (step._fuel && tried ? 0.5 : null), stars: rec?.stars ?? null, tempo: rec?.tempo ?? null, ...(greenPath ? { level: 'green' } : {}) });
   const speak = (lines, pose) => speaker.speak(lines, pose); // реплики итога: новый прогон их обрывает (runPass/waitPass)
   showStatic();
   if (perform) app.voice?.preload?.(Object.values(common.countIn ?? {})); // слова отсчёта — заранее, чтобы встать точно на доли
@@ -596,6 +600,7 @@ export async function run(stage, step, app, ui) {
       setRunning(false);
       if (out.aborted) { action = await afterAbort(); continue; }
       if (!solo) { // тренировка: метки на дорожке есть, итога нет
+        if (out.verdict?.accuracy >= 0.3) tried = true;
         const c = await Promise.race([(say(settingsNow().orchestraSolo ? common.song.nowSoloBand : common.song.nowSolo), showTogetherDone()), finished]);
         if (c === 'solo') { setTogether(false); action = 'play'; } else if (c === 'again') action = 'play'; else if (c === 'stop' || !ui.alive()) break; else action = 'finish';
         continue;
@@ -614,13 +619,13 @@ export async function run(stage, step, app, ui) {
         if (adv.action) { tempo = adv.tempo; tempoCtl.set(tempo); tempoCtl.hint(adv.action === 'slower'); }
         speak(lines, v.accuracy >= 0.6 ? 'celebrate' : 'oops');
         // порог урока: «Дальше» — только когда хоть один прогон «Сам» был на ≥ 2★ (rec.tempo — темп такого прогона)
-        if (songNextAllowed({ gated, fin, best: rec })) showNext();
+        if (songNextAllowed({ gated: gated && !strums, fin, best: rec })) showNext();
         choice = await Promise.race([done, finished]);
       } else if (!listenOnly) { // без микрофона оценки нет: честно говорим, что звёзды ждут микрофон
         say(common.song.noMic);
-        const plan = noStarsPlan(runs, repeats, { gated });
+        const plan = noStarsPlan(runs, repeats, { gated: gated && !strums });
         if (plan.showNext) showNext(); // как на пути с оценкой: «Дальше» урока доступно, пока карточка открыта
-        choice = await Promise.race([showNoStars(plan.more, gated), finished]);
+        choice = await Promise.race([showNoStars(plan.more, gated && !strums), finished]);
       } else if (runs >= repeats) showNext();
       if (choice === 'again') { runs = Math.max(0, runs - 1); action = 'play'; continue; }
       if (choice === 'stop' || !ui.alive()) break;
@@ -631,6 +636,7 @@ export async function run(stage, step, app, ui) {
       setRunning(false);
       // Полный проход «Жду» — настоящая практика (ребёнок сам играл каждую ноту), он идёт в счёт прогонов; «Дальше» он открывает
       // только без порога («Мои песни»): в уроке порог — «Сам» на ≥ 2★. Проход «Вместе» в счёт не идёт: оркестр играет за ребёнка.
+      if (out === 'done') tried = true;
       const aw = afterWaitPass(out, runs, repeats, { gated: gated && step.practice !== 'wait' }); // шаг «в Жду» засчитывает проход «Жду», как «Мои песни»
       if (aw.leaveWait) { runs = aw.runs; setPractice('song'); if (aw.showNext) showNext(); await say(common.song.waitDone, 'celebrate'); }
       action = await waitAction();
@@ -689,7 +695,7 @@ export async function run(stage, step, app, ui) {
         setRunning(false);
         if (out !== 'done') { next = await afterStop(); continue; }
         const first = !rehearsed;
-        rehearsed = true;
+        rehearsed = tried = true;
         speak([first ? common.perf.ready : pick(common.praise)], 'celebrate');
         next = await waitChoice();
         continue;
@@ -744,7 +750,7 @@ export async function run(stage, step, app, ui) {
       } else {
         app.progress.update((s) => addDay(applySongResult(s, { songId: song.id, level, solo: true, fullSong, verdict: v, tempo: out.tempo }, recordSong), app.today()));
       }
-      if (gated && perfNextAllowed({ inTraining: false, concert, stars: v.stars, tempo: out.tempo })) showNext(); // порог пройден (концерт — без порога)
+      if (gated && perfNextAllowed({ inTraining: false, concert: concert || strums, stars: v.stars, tempo: out.tempo })) showNext(); // порог пройден (концерт — без порога)
       const lines = [passed ? (lad.offerFaster ? common.perf.faster : common.perf.pass) : opts.advice ? common.perf.slow : pick(common.almost)];
       const albumNow = app.album ?? sharedAlbum;
       const takeRes = perfTakeAction({ aborted: false, stars: v.stars, take }) === 'save'

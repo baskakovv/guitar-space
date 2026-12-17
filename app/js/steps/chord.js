@@ -1,7 +1,7 @@
 // Шаг chord «Лёгкий аккорд»: поставить пальцы, проверить каждую струну, ударить, сменить. Логика — core/chords.js.
 import { h } from '../ui/screens.js';
 import { renderFretboard } from '../ui/visuals/fretboard.js';
-import { EASY_CHORDS, createChordDrill, judgeStrum, chordMidis } from '../core/chords.js';
+import { EASY_CHORDS, createChordDrill, judgeStrum, chordMidis, ringsLikeStrings } from '../core/chords.js';
 import { skillId } from '../core/skills.js';
 import { practiced } from './practice.js';
 import { ensureMic, micOk, listen, voiceTalking, muteFor, createManual } from './mic-util.js';
@@ -64,7 +64,10 @@ export async function run(stage, step, app, ui) {
     checking = true; // даём струнам зазвенеть и смотрим, какие ноты слышно
     ui.later(Math.max(0, RING_MS - (performance.now() - (ev.tMs ?? performance.now()))), () => {
       checking = false;
-      if (open && drill.phase() === p) react(p, drill.strum(judgeStrum({ frame: app.mic.frame?.() ?? null, freq: ev.freq, chord: p.chord, other: p.other })));
+      if (!open || drill.phase() !== p) return;
+      const frame = app.mic.frame?.() ?? null;
+      if (frame && !ringsLikeStrings(frame, chordMidis(p.chord))) return; // хлопок, стук или голос, а не струны
+      react(p, drill.strum(judgeStrum({ frame, freq: ev.freq, chord: p.chord, other: p.other })));
     });
   });
   ui.onCancel(() => { fb.destroy(); app.audio.synth.cancel?.(); });

@@ -1,4 +1,5 @@
 // Папина панель: вход через умножение, настройки, сохранение/загрузка прогресса.
+import { SESSION_MIN } from '../core/session.js';
 import { micEnableButton } from './mic-enable.js';
 import { h, registerScreen, showScreen } from './screens.js';
 import { nextLesson, parse, serialize } from '../store/progress.js';
@@ -114,6 +115,11 @@ function panelScreen(el, app, note = '') {
   const orchRow = mkSwitch('orchestraSolo', 'Оркестр в режиме «Сам»', false);
   const rhythmRow = mkSwitch('rhythmStrict', 'Ритм построже', false); // выключено: главное — нота, окно по времени широкое
 
+  // сколько длится занятие: потом Аккордий предложит отдохнуть (на границе частей урока)
+  const sessBtns = SESSION_MIN.map((m) => h('button', { class: 'btn btn-teal sess-btn', 'aria-pressed': 'false', onclick: () => { setSetting({ sessionMin: m }); paintSess(); } }, `${m} мин`));
+  const paintSess = () => sessBtns.forEach((b, i) => { const on = get().settings.sessionMin === SESSION_MIN[i]; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('btn-gold', on); b.classList.toggle('btn-teal', !on); });
+  paintSess();
+
   // подсказка к следующему уроку
   const hint = h('p', { class: 'hint' }, 'Загружаю…');
   const next = nextLesson(get(), app.content.planets.order);
@@ -171,6 +177,9 @@ function panelScreen(el, app, note = '') {
       h('div', { class: 'panel dad-card' },
         h('div', { class: 'panel-title' }, 'Уроки'),
         h('div', { class: 'switch-row' }, sw, lbl),
+        h('div', { class: 'panel-title' }, 'Занятие длится'),
+        h('div', { class: 'switch-row sess-row' }, sessBtns),
+        h('p', { class: 'hint' }, 'Потом Аккордий предложит отдохнуть. Фёдор может выбрать «Ещё немного», а урок продолжится с того же места.'),
         h('div', { class: 'panel-title' }, 'Для папы: следующий урок'),
         hint),
       h('div', { class: 'panel dad-card' },
@@ -218,7 +227,7 @@ function updateRow(el, versionLine) {
   const msg = h('span', { class: 'hint upd-msg', role: 'status' }, '');
   const hard = h('button', {
     class: 'btn btn-ghost', hidden: true,
-    onclick: () => confirmDialog(el, 'Скачать приложение заново? Нужен Wi-Fi, около 30 МБ. Прогресс и записи Фёдора останутся.', 'Скачать заново', () => {
+    onclick: () => confirmDialog(el, 'Скачать приложение заново? Нужен Wi-Fi, около 60 МБ. Прогресс и записи Фёдора останутся.', 'Скачать заново', () => {
       msg.textContent = 'Скачиваю заново…';
       hardRefresh().catch((e) => { msg.textContent = `Не получилось: ${e?.message ?? e}`; });
     }),

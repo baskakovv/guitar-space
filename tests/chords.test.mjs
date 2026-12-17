@@ -94,3 +94,13 @@ test('удар в песне: свой аккорд узнан, чужой и п
   for (let k = 0; k < 20; k++) for (const f of [noise(0.01, 1e9), noise(0.4, 600)]) assert.equal(hearStrum({ events: seq('Em', 'C'), idx: 0, frame: f }), null);
   assert.ok(kidPlayed(hearStrum({ events: seq('Em', 'Em'), idx: 1, frame: null, freq: null }), M.Em), 'кадра нет — верим удару');
 });
+test('шаг: хлопок, стук и голос ударом по струнам не считаются — ни верно, ни ошибкой', async () => {
+  const t = setup({ type: 'chord', prompt: { id: 'x', text: 'x' }, chords: ['Em'], parts: ['strum'] }), { run } = await import('../app/js/steps/chord.js');
+  const noise = new Float32Array(4096); let z = 7; for (let i = 0; i < noise.length; i++) { z = (z * 16807) % 2147483647; noise[i] = (z / 2147483647 - 0.5) * 0.4 * Math.exp(-i / 900); }
+  let frame = { buf: noise, rate: 48000 }; t.app.mic.frame = () => frame;
+  const p = run(t.stage, t.step, t.app, t.ui), host = () => findAll(t.stage, (e) => e.className === 'ch')[0]?.dataset ?? {};
+  await until(() => host().open === '1' && host().part === 'strum');
+  for (let i = 0; i < 8; i++) { t.play(null); await tick(40); } assert.ok(!t.waiting(), 'хлопки не закрывают шаг'); assert.deepEqual(t.skills(), {});
+  frame = strumFrame(EASY_CHORDS.Em.sf, 3); const t0 = performance.now(); while (!t.waiting() && performance.now() - t0 < 6000) { await tick(20); if (host().open === '1') t.play(null); }
+  assert.ok(t.waiting()); t.waiting()(); assert.equal((await p).score, 1); t.cancel();
+});

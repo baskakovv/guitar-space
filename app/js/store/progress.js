@@ -1,6 +1,7 @@
 // Прогресс Аккордия. Чистые функции; только load/save трогают хранилище.
 import { starsForAccuracy } from '../core/judge.js';
 import { cleanSkills, recordSkill } from '../core/skills.js';
+import { SESSION_MIN } from '../core/session.js';
 const KEY = 'akkordiy:progress';
 const clampStars = (n) => Math.min(3, Math.max(1, Math.round(Number(n) || 1)));
 
@@ -23,7 +24,7 @@ export function emptyState() {
     care: { day: '', done: [] }, // уход за Аккордием сегодня
     stringsCheckedDay: null,
     dayPick: null,
-    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
+    settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, rhythmStrict: false, sessionMin: 15, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
   };
 }
 
@@ -292,6 +293,8 @@ function normalize(o) {
       fingerLegend: typeof st.fingerLegend === 'boolean' ? st.fingerLegend : true,
       explainTaps: typeof st.explainTaps === 'boolean' ? st.explainTaps : true,
       orchestraSolo: st.orchestraSolo === true, // «Сам» под оркестр (по умолчанию тихий метроном)
+      rhythmStrict: st.rhythmStrict === true, // «Ритм построже»: прежние узкие окна по времени
+      sessionMin: SESSION_MIN.includes(st.sessionMin) ? st.sessionMin : 15, // через сколько минут предложить отдых (core/session.js)
       headphones: st.headphones === true, // играем в наушниках: эхоподавление и его гейты выключены
       aec: cleanAec(st.aec), // итог последней проверки звука
       measuredLatencyMs: isNum(st.measuredLatencyMs) && st.measuredLatencyMs >= 0 && st.measuredLatencyMs <= 1000 ? st.measuredLatencyMs : null, // измеренная задержка микрофона

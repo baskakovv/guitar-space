@@ -37,6 +37,7 @@ import { needsFuel, stepSkills } from '../core/fuel.js';
 import { practiced } from '../steps/practice.js';
 import { cueOf, createCue } from './action-cue.js';
 import { news } from '../core/ship.js';
+import { touchSession, restDue } from '../core/session.js';
 import { HEROES, heroSrc, playPhrase } from '../core/heroes.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
@@ -167,12 +168,12 @@ async function run(lessonId, opts, app, hooks) {
     const show = force ?? dadPanel.hidden;
     if (!show) { dadPanel.hidden = true; return; }
     const st = steps[state.i];
-    dadPanel.replaceChildren(
+    dadPanel.replaceChildren(...[
       h('div', { class: 'panel-title' }, '👨 Для папы'),
       lesson.dad ? h('p', { class: 'hint' }, lesson.dad) : null,
       (dadTip ?? st.dad) ? h('p', { class: 'hint hint-step' }, h('b', {}, 'Сейчас: '), dadTip ?? st.dad) : null,
-      opts.inline ? null : h('button', { class: 'btn btn-gold', onclick: () => askSkip() }, '⏭ Пропустить шаг'),
-      h('button', { class: 'btn btn-teal', onclick: () => { dadPanel.hidden = true; } }, '✕ Закрыть'));
+      opts.inline && !opts.dadSkip ? null : h('button', { class: 'btn btn-gold', onclick: () => askSkip() }, '⏭ Пропустить шаг'),
+      h('button', { class: 'btn btn-teal', onclick: () => { dadPanel.hidden = true; } }, '✕ Закрыть')].filter(Boolean)); // пустых мест не передаём: браузер напечатал бы «null»
     dadPanel.hidden = false;
   }
 
@@ -306,16 +307,43 @@ async function run(lessonId, opts, app, hooks) {
 
   // ---------- внешняя отмена (уход с экрана): showScreen сам остановит голос и уберёт Аккордия ----------
   signal?.addEventListener('abort', () => ctl?.trigger('exit'));
+  opts.quit?.addEventListener('abort', () => ctl?.trigger('exit')); // «Другая игра» в заправке: выйти, но остаться на своём экране
+
+  /** Занятие длится столько, сколько выбрал папа: предлагаем отдохнуть. true — на сегодня всё (урок продолжится с этого места). */
+  async function offerRest() {
+    const L = common.rest; if (!L) return false;
+    const c = ctl = makeCtl(), stage = h('div', { class: 'lp-step' }); stageBox.replaceChildren(stage); cueSlot.replaceChildren();
+    const ui = makeUi(c, stage, state.i); ui.layout('normal');
+    const stop = await Promise.race([
+      new Promise((r) => {
+        stage.append(h('div', { class: 'lp-rest' },
+          h('button', { class: 'btn btn-teal btn-huge', onclick: () => r(true) }, '🌙 На сегодня всё'),
+          h('button', { class: 'btn btn-gold btn-huge', onclick: () => r(false) }, '🚀 Ещё немного')));
+        ui.say(L.offer, 'celebrate');
+      }),
+      c.interrupt.then((x) => (x.ev === 'exit' ? 'exit' : false)),
+    ]);
+    if (!signal?.aborted) { app.voice.stop(); if (stop === true) await ui.say(L.bye, 'wave'); }
+    c.cancel(); if (!signal?.aborted) akk.clear();
+    stage.remove(); ctl = null;
+    return Boolean(stop);
+  }
 
   // ---------- основной цикл ----------
   let result = null;
-  let tuneTries = 0; // «Аккордий настраивает уши» за этот урок
+  let tuneTries = opts.tuned ? 1 : 0; // «Аккордий настраивает уши» за этот урок; в заправке игры идут подряд — уши уже настроены
   while (!ended) {
     if (signal?.aborted) { result = LEFT; break; }
     const i = state.i;
     const step = steps[i];
     if (!opts.inline) app.progress.update((s) => setCurrent(s, lessonId, i, scores.slice(0, i), stepFingerprint(steps, i))); // до шага: перезагрузка вернёт сюда
     renderStrip(i);
+    app.session = touchSession(app.session, Date.now());
+    if (!opts.inline && !opts.dev && i > resume.i && restDue(app.session, { nowMs: Date.now(), limitMin: app.progress.get().settings?.sessionMin ?? 15, from: steps[i - 1].block, to: step.block })) {
+      app.session.asked = true;
+      if (await offerRest()) { result = LEFT; break; }
+      if (signal?.aborted) { result = LEFT; break; }
+    }
     dadTip = null;
     dadPanel.hidden = true;
     dadBtn.hidden = !(lesson.dad || step.dad);

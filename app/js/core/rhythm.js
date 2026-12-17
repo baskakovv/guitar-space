@@ -65,5 +65,5 @@ export function judgeRhythm(onsets, tapsMs, msPerBeat, { startMs = 0, tol = 0.3 
     return { state: Math.abs(errMs) <= win / 3 ? 'hit' : errMs < 0 ? 'early' : 'late', errMs };
   });
   const sum = notes.reduce((a, n) => a + (n.state === 'hit' ? 1 : n.state === 'miss' ? 0 : 0.5), 0);
-  return { notes, extra: tapsMs.length - used.size, accuracy: notes.length ? sum / notes.length : 0 };
+  return { notes, extra: taps.length - used.size, accuracy: notes.length ? sum / notes.length : 0 };
 }

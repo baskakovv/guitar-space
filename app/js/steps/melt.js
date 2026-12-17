@@ -5,7 +5,7 @@ import { h } from '../ui/screens.js';
 import { s } from '../ui/visuals/svg.js';
 import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { freqToMidi, sfToMidi, parseSF, midiToName } from '../core/notes.js';
-import { createMelt, meltMarks, meltBoard } from './melt-logic.js';
+import { createMelt, meltMarks, meltBoard, meltFrets } from './melt-logic.js';
 import { practiced } from './practice.js';
 import { skillId, hintFor } from '../core/skills.js';
 import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
@@ -51,7 +51,7 @@ export async function run(stage, step, app, ui) {
   const fbHost = h('div', { class: 'mt-fb', hidden: true });
   floeBox.append(floeHost);
   // крупный гриф «куда прижать»: если среди целей есть нота с ладом — во всех раундах (у открытой метка у порожка), иначе его нет
-  const board = meltBoard(step.targets);
+  const board = meltBoard(step.targets, step.hints);
   const glow = h('div', { class: 'mt-glow' });
   fx.append(glow);
   const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => { const c = melt.current(); if (c) feedMidi(sfToMidi(c)); } });
@@ -123,7 +123,7 @@ export async function run(stage, step, app, ui) {
     // нота с ладом: показываем, куда прижать и каким пальцем левой руки
     fbHost.hidden = !board;
     if (board) {
-      fb ??= renderFretboard(fbHost, { frets: 4, labels: 'none', compact: true, namePill: false, neckOnly: true });
+      fb ??= renderFretboard(fbHost, { frets: meltFrets(step.targets), labels: 'none', compact: true, namePill: false, neckOnly: true });
       fb.setMarks(marksFor(sf));
     }
     // реплика зовёт смотреть на квадратик — говорим её, только пока он на грифе есть

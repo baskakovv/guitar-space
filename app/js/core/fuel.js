@@ -4,7 +4,7 @@ import { skillId, weakest } from './skills.js';
 const NEED = [150, 300, 480]; // секунд игры: первый, второй, третий и следующие новые уроки дня
 const FREE_LESSONS = 3;       // в самом начале повторять ещё нечего
 export const FUEL_STEP_MAX = 120;
-const OPEN = ['1-0', '2-0', '3-0', '4-0', '5-0', '6-0'];
+const OPEN = ['1-0', '2-0', '3-0']; // толстые струны ребёнок знает по номерам, а не по именам — «вспомни сам» про них не спрашиваем
 
 export function fuelNeed(s, dateISO) {
   const done = Object.values(s.done ?? {});
@@ -42,10 +42,10 @@ export function buildFuelRun(s, { lessons, dateISO, seed = 0, lines }) {
   const steps = Object.keys(s.done ?? {}).flatMap((id) => lessons[id]?.steps ?? []);
   if (!steps.length) return [];
   const skills = s.skills ?? {};
-  const notes = [...new Set([...steps.filter((x) => ['melt', 'meteors'].includes(x.type)).flatMap((x) => x.targets), ...OPEN])];
+  const notes = [...new Set([...steps.filter((x) => ['melt', 'meteors'].includes(x.type)).flatMap((x) => x.targets), ...OPEN])].filter((sf) => /^[123]-/.test(sf));
   const weakIds = new Set(weakest(skills, notes.map(skillId.note), dateISO, 4));
   const echoes = new Map(steps.filter((x) => x.type === 'echo' && x.input === 'string').flatMap((x) => x.patterns.map((p) => [skillId.rhythm(p), { ...x, patterns: [p] }])));
-  const songs = new Map(steps.filter((x) => x.type === 'song' && x.perform && !x.concert).map((x) => [stepSkills(x)[0], x]));
+  const songs = new Map(steps.filter((x) => x.type === 'song' && !x.concert && !x.listenOnly && x.practice !== 'wait').map((x) => [stepSkills(x)[0], x]));
 
   // первая игра — ноты: лёд, а когда метеориты уже знакомы — через раз они
   const targets = notes.filter((n) => weakIds.has(skillId.note(n))), met = steps.some((x) => x.type === 'meteors');
@@ -61,8 +61,9 @@ export function buildFuelRun(s, { lessons, dateISO, seed = 0, lines }) {
   if (seed % 2) games.reverse();
 
   let song = null;
-  if (seed % 2) song = songs.get(weakest(skills, [...songs.keys()], dateISO, 1)[0]);
-  else for (const x of songs.values()) if (!song || songStars(s, x.song) >= songStars(s, song.song)) song = x; // при равенстве — выученная позже
+  const ids = [...songs.keys()].reverse(), best = Math.max(0, ...ids.map((id) => songStars(s, songs.get(id).song))); // новые раньше старых
+  const liked = ids.filter((id) => songStars(s, songs.get(id).song) === best); // любимых несколько — по очереди, какую давно не играли
+  if (ids.length) song = songs.get(weakest(skills, seed % 2 ? ids : liked, dateISO, 1)[0]);
   if (song) { const { id, text, dad, block, ...rest } = song; games.push({ ...rest, repeats: 1, prompt: lines.song }); }
   return games.map((g) => ({ block: 'game', ...g, _fuel: true }));
 }

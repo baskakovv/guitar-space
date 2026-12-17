@@ -5,7 +5,7 @@ import { renderStaff } from '../ui/staff.js';
 import { createMeteors } from '../core/meteors.js';
 import { parseSF, sfToMidi, midiToName } from '../core/notes.js';
 import { skillId, hintFor } from '../core/skills.js';
-import { meltMarks } from './melt-logic.js';
+import { meltMarks, meltFrets } from './melt-logic.js';
 import { practiced } from './practice.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
 
@@ -30,7 +30,7 @@ export async function run(stage, step, app, ui) {
   let shotByHand = false;
   const manual = createManual({ app, ui, onClick: () => { shotByHand = true; const m = game.hitLowest(performance.now()); if (m) boom(m); } });
   stage.append(h('div', { class: 'me' }, sky, count, fbHost, h('div', { class: 'pl-ctl' }, manual.el)));
-  const fb = renderFretboard(fbHost, { frets: 4, labels: 'none', compact: true, namePill: false, neckOnly: true });
+  const fb = renderFretboard(fbHost, { frets: meltFrets(step.targets), labels: 'none', compact: true, namePill: false, neckOnly: true });
   if (!micOk(app)) { manual.show(); manual.note(true); }
 
   const rocks = new Map(), wrongs = new Map(); // id метеорита → узел; id → промахов

@@ -353,3 +353,19 @@ test('планета пройдена — новость о музыканте �
 test('повтор пройденного урока новостей не даёт; без данных корабля урок кончается как раньше', async () => {
   const { app } = shipApp({ id: 'k', lessons: ['X1', 'X9'] }); await finishLesson(app, 'X1'); assert.equal(shown().length, 1); await finishLesson(app, 'X1'); assert.equal(shown().length, 0);
 });
+
+// ---------- длительность занятия ----------
+const blocks = (list) => ({ id: 'X1', planet: 'pl', title: 't', kind: 'new', steps: list.map((b, i) => ({ type: `s${i}`, block: b })) });
+const restApp = (sessionMin) => { const app = makeApp(blocks(['ritual', 'new', 'new', 'game', 'final'])); app.said = []; app.akkordiy.say = async (l) => { app.said.push(l.id); }; app.content.common.rest = { offer: { id: 'C-rest-offer', text: 'a' }, bye: { id: 'C-rest-bye', text: 'b' } }; app.progress.update((s) => ({ ...s, settings: { ...s.settings, sessionMin } })); return app; };
+const button = (text) => made.filter((e) => e.tag === 'button' && e.children.flat().some((c) => String(c?.textContent ?? c).includes(text))).at(-1);
+test('время занятия вышло: на границе частей урока предлагаем отдых, «на сегодня всё» сохраняет место', async () => {
+  for (const go of [false, true]) {
+    made.length = 0; const app = restApp(5), ran = []; app.session = { startMs: Date.now() - 6 * 60000, lastMs: Date.now(), asked: false };
+    const p = playLesson('X1', { el: new FakeEl('div'), fromStep: 0, loadStep: (type) => ({ run: async () => { ran.push(type); return { score: 1 }; } }) }, app);
+    const t0 = Date.now(); while (!button('На сегодня всё') && Date.now() - t0 < 2000) await tick(10);
+    assert.deepEqual(ran, ['s0'], 'первая часть сыграна, вторая ждёт'); button(go ? 'Ещё немного' : 'На сегодня всё').listeners.click[0](); const res = await p;
+    if (go) { assert.equal(res.left, false); assert.equal(ran.length, 5, 'второй раз за занятие не спрашиваем'); }
+    else { assert.equal(res.left, true); const cur = app.progress.get().current; assert.deepEqual([cur.lessonId, cur.step, cur.scores], ['X1', 1, [1]]); assert.deepEqual(app.said, ['C-rest-offer', 'C-rest-bye']); }
+  }
+});
+test('время не вышло — не мешаем', async () => { made.length = 0; const app = restApp(15); await playLesson('X1', { el: new FakeEl('div'), fromStep: 0, loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app); assert.equal(button('На сегодня всё'), undefined); });

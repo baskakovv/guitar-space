@@ -52,3 +52,9 @@ test('льдина З2: все цели открытые → грифа нет',
   const t = await setup({ targets: ['1-0', '3-0'], rounds: 2 });
   assert.equal(isHidden(t.fbHost()), true);
 });
+import { meltMarks as mm, meltLeftFinger as mf, meltFrets, meltBoard } from '../app/js/steps/melt-logic.js';
+test('ля на пятом ладу: гриф дорисован до пятого лада, палец — мизинец', () => {
+  assert.equal(meltFrets(['1-1', '1-3', '1-5']), 5); assert.equal(meltFrets(['1-0', '2-3']), 4);
+  assert.equal(mf('1-5'), 4); assert.deepEqual(mm('1-5'), [{ sf: '1-5', finger: 4 }]);
+});
+test('заправка всегда рисует гриф: после двух ошибок подсказке нужно место', () => { assert.equal(meltBoard(['1-0', '2-0'], 'fade'), true); assert.equal(meltBoard(['1-0', '2-0']), false); });

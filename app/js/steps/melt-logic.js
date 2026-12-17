@@ -31,10 +31,10 @@ export function createMelt({ targets, rounds, rng = Math.random }) {
   };
 }
 
-/** Каким пальцем левой руки прижать цель: лад 1–4 → палец 1–4; открытая струна и далёкие лады — никаким. */
+/** Каким пальцем левой руки прижать цель: лад 1–4 → палец 1–4, пятый берёт мизинец (как в песнях); открытая струна и далёкие лады — никаким. */
 export function meltLeftFinger(sf) {
   const { fret } = parseSF(sf);
-  return fret >= 1 && fret <= 4 ? fret : null;
+  return fret >= 1 && fret <= 5 ? Math.min(4, fret) : null;
 }
 
 /** Метка на грифе по уровню подсказки (core/skills.js): 0 — палец и лад, 1 — только лад, 2–3 — вспоминай сам; после двух ошибок подсказка возвращается. */
@@ -43,5 +43,7 @@ export function meltMarks(sf, hint = 0, wrongs = 0) {
   return hint === 1 ? [{ sf }] : [];
 }
 
-/** Показывать ли гриф в шаге льдины: да, если хоть одна цель — нота с ладом (тогда во всех раундах). */
-export const meltBoard = (targets) => targets.some((sf) => parseSF(sf).fret > 0);
+/** Показывать ли гриф в шаге льдины: если хоть одна цель — нота с ладом (тогда во всех раундах) и всегда в заправке (hints: 'fade'), где подсказка возвращается после ошибок. */
+export const meltBoard = (targets, hints) => hints === 'fade' || targets.some((sf) => parseSF(sf).fret > 0);
+/** Сколько ладов рисовать: обычно четыре, но не меньше самого дальнего лада целей. */
+export const meltFrets = (targets) => Math.max(4, ...targets.map((sf) => parseSF(sf).fret));

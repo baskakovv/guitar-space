@@ -47,6 +47,12 @@ export function judgeStrum({ frame = null, freq = null, chord, other }) {
 }
 
 const TONAL = 0.028; // доля нот аккорда в громкости кадра: удар по струнам ≥ 0,048, шум и хлопок ≤ 0,018
+/** Звенят ли в кадре струны: слышна хоть одна нота аккорда (midis) или открытая струна. Хлопок, стук и шум — нет. */
+export function ringsLikeStrings(frame, midis) {
+  let sum = 0; for (const v of frame.buf) sum += v * v;
+  const loud = Math.sqrt(sum / frame.buf.length) + 1e-6;
+  return Math.max(...[...midis, ...chordMidis('open')].map((m) => noteLevel(frame, m))) / loud >= TONAL;
+}
 const nameOf = (midis) => Object.keys(EASY_CHORDS).find((c) => chordMidis(c).join() === [...midis].sort((a, b) => a - b).join()) ?? null;
 /** Удар сразу по нескольким струнам: высоты у него нет, его слушает hearStrum. */
 export const isStrum = (ev) => (ev?.midis?.length ?? 0) >= 3;
@@ -56,11 +62,7 @@ export const isStrum = (ev) => (ev?.midis?.length ?? 0) >= 3;
  */
 export function hearStrum({ events, idx, frame = null, freq = null }) {
   const mine = [...events[idx].midis].sort((a, b) => a - b), chord = nameOf(mine);
-  if (frame) {
-    let sum = 0; for (const v of frame.buf) sum += v * v;
-    const loud = Math.sqrt(sum / frame.buf.length) + 1e-6;
-    if (Math.max(...[...mine, ...chordMidis('open')].map((m) => noteLevel(frame, m))) / loud < TONAL) return null;
-  }
+  if (frame && !ringsLikeStrings(frame, mine)) return null;
   if (!chord) return midiToFreq(mine[0]);
   const names = events.map((e) => (isStrum(e) ? nameOf(e.midis) : null)), differs = (c) => c && c !== chord;
   const other = names.slice(0, idx).findLast(differs) ?? names.slice(idx + 1).find(differs) ?? 'open';

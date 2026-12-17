@@ -196,3 +196,17 @@ test('«Сам» на аккордах: удары вовремя дают по�
     assert.equal(t.sc().hits, '2'); assert.equal(t.error, undefined);
   } finally { t.cancel(); }
 });
+// ---------- урок с порогом и заправка ----------
+const lessonStart = async (opts) => { const t = setup(opts); let next = false; t.app.progress.update((s) => ({ ...s, songs: { [opts.song.id]: { green: { accuracy: 0.9, tempo: 60, stars: 3 } } } })); // уже играл — сразу «Сам»
+  t.ui.lesson = { id: 'C5' }; t.ui.setNext = () => { next = true; return new Promise(() => {}); }; t.next = () => next; const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; }); await tick(20); if (t.error) throw t.error; return t; };
+test('песня на аккордах в уроке: после первого целого «Сам» можно дальше, хотя удары не засчитаны; с нотами порог остаётся', async () => {
+  const seen = async (song) => { const t = await lessonStart({ song: { ...song, tempo: { green: 240, yellow: 240, red: 240 } }, step: { tempo: 240 } });
+    try { await until(() => document.body.dataset.run === '1', 5000); await until(() => document.body.dataset.run !== '1' || t.error, 15000); await tick(500); assert.equal(t.error, undefined); return t.next(); } finally { t.cancel(); } };
+  assert.equal(await seen(STRUMMED), true); assert.equal(await seen(SONG), false);
+});
+test('заправка: песня, пройденная в «Жду», приносит топливо, а сразу нажатое «Дальше» — нет', async () => {
+  const play = async (doIt) => { const t = setup({ step: doIt ? { practice: 'wait', _fuel: true } : { perform: true, _fuel: true } }); let go = null; t.ui.setNext = () => new Promise((r) => { go = r; });
+    const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui);
+    try { if (doIt) { await until(() => t.sc()?.now === '1-0'); for (const n of ['1-0', '2-1', '2-3', '1-0']) t.play(freqOf(n)); await until(() => t.sc().view === 'song'); } await until(() => go, 5000); go(); return (await t.done).score; } finally { t.cancel(); } };
+  assert.equal(await play(true), 0.5); assert.equal(await play(false), null);
+});

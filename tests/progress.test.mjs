@@ -62,7 +62,7 @@ test('parse приводит поля неверного типа к безоп�
   }));
   assert.deepEqual(s.done, {}); assert.deepEqual(s.days, []); assert.deepEqual(s.rewards, []);
   assert.equal(s.xp, 0); assert.deepEqual(s.planetNames, {}); assert.equal(s.current, null);
-  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null });
+  assert.deepEqual(s.settings, { unlockAll: false, latencyMs: 0, voiceVolume: 0.5, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, rhythmStrict: false, sessionMin: 15, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null });
   assert.doesNotThrow(() => completeLesson(s, 'K1', 2, '2026-12-14'));
 });
 test('parse: days только YYYY-MM-DD, звёзды в done зажаты в 1..3, мусорные записи отброшены', () => {
@@ -294,4 +294,9 @@ test('навыки в прогрессе: старый файл цел, мусо
   assert.deepEqual(P.parse('{"schemaVersion":1,"skills":[1,2]}').skills, {});
   const s = P.practice(P.emptyState(), 'n:2-1', true, '2026-12-17');
   assert.deepEqual(P.parse(P.serialize(s)).skills, { 'n:2-1': { ok: 1, miss: 0, run: 1, hint: 0, last: '2026-12-17' } });
+});
+test('настройки папы «Ритм построже» и длительность занятия переживают перезапуск', async () => {
+  const { parse: p, serialize: s, emptyState: e } = await import('../app/js/store/progress.js'); const st = e(); st.settings = { ...st.settings, rhythmStrict: true, sessionMin: 10 };
+  const back = p(s(st)).settings; assert.equal(back.rhythmStrict, true); assert.equal(back.sessionMin, 10);
+  assert.deepEqual([undefined, 7, 'x', 5].map((v) => p(JSON.stringify({ schemaVersion: 1, settings: { sessionMin: v } })).settings.sessionMin), [15, 15, 15, 5]);
 });

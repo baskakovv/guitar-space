@@ -87,3 +87,15 @@ test('новые игры приходят в топливо по мере уч�
   const ch = runs.flat().find((g) => g.type === 'chord'); assert.deepEqual([ch.parts, ch.changes], [['change'], 8]);
   const before = buildFuelRun(played(), { lessons: all, dateISO: D, seed: 1, lines: common.fuel }); assert.ok(before.every((g) => !['rhythm', 'meteors', 'chord'].includes(g.type)), 'чего не проходили — нет');
 });
+
+// ---------- независимая проверка 17.12 ----------
+const ALL = JSON.parse(readFileSync(new URL('../app/content/planets.json', import.meta.url), 'utf8')).order;
+const upTo = (id) => { const ids = ALL.slice(0, ALL.indexOf(id)); let s = emptyState(); for (const x of ids) s = completeLesson(s, x, 3, '2026-12-13'); return { s, lessons: Object.fromEntries(ids.map((x) => [x, lesson(x)])) }; };
+test('толстые струны по именам не спрашиваем: их имён в игре «вспомни сам» ребёнок не учил', () => {
+  for (const at of ['Z5', 'R4', 'P2']) { let { s, lessons } = upTo(at); for (let seed = 0; seed < 8; seed++) for (const g of buildFuelRun(s, { lessons, dateISO: D, seed, lines: common.fuel }).filter((x) => ['melt', 'meteors'].includes(x.type))) { assert.ok(g.targets.length && g.targets.every((t) => /^[123]-/.test(t)), `${at}: ${g.targets}`); for (const t of g.targets) s = practice(s, `n:${t}`, true, D); } }
+});
+test('песни новых планет приходят в заправку, без концертов и «Жду»', () => {
+  let { s, lessons } = upTo('P5'); const seen = new Set();
+  for (let seed = 0; seed < 24; seed++) { const g = buildFuelRun(s, { lessons, dateISO: D, seed, lines: common.fuel }).at(-1); assert.equal(g.type, 'song'); assert.ok(!g.concert && !g.listenOnly && g.practice !== 'wait'); seen.add(g.song); for (const id of stepSkills(g)) s = practice(s, id, true, D); }
+  assert.ok(['luna', 'oda', 'zvezda', 'saints', 'ogonki'].filter((x) => seen.has(x)).length >= 3, [...seen].join());
+});

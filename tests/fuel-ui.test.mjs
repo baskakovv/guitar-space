@@ -76,3 +76,26 @@ test('игра внутри другого экрана выглядит как 
   assert.equal(during[0], 'lesson'); assert.equal(during[1], true); assert.notEqual(during[2], 'url(ship)'); assert.deepEqual([document.body.dataset.screen, a.el.classList.has('screen-lesson'), a.el.style.backgroundImage], ['fuel', false, 'url(ship)']);
   const ac = new AbortController(), b = play(() => new Promise(() => {}), ac.signal); await tick(20); document.body.dataset.screen = 'home'; ac.abort(); await b.p; assert.equal(document.body.dataset.screen, 'home');
 });
+
+// ---------- независимая проверка 17.12: заправка не должна запирать ребёнка ----------
+test('ноту не слышно: через минуту без верной ноты появляется «Другая игра», после нескольких замен корабль летит', async () => {
+  const app = makeApp(), el = document.createElement('section'), went = [], opts = [];
+  const play = (id, o) => { opts.push(o); if (o.inline.steps[0].type === 'song') return Promise.resolve({ left: true, finished: true, scores: [null] }); return new Promise((r) => o.quit.addEventListener('abort', () => r({ left: true }))); }; // глухой микрофон: игра сама не кончится
+  const p = fuelRun(el, { then: 'Z5' }, app, { play, go: (...a) => went.push(a), pause: 0, stuckMs: 40 });
+  await until(() => byLabel(el, 'Заправить')); byLabel(el, 'Заправить').click();
+  let swaps = 0; while (!went.length) { const b = byLabel(el, 'Другая игра'); if (b) { swaps++; b.click(); } await tick(10); assert.ok(opts.length < 8); }
+  await p; assert.equal(swaps, 3); assert.equal(opts.length, 4); assert.deepEqual(went, [['lesson', { lessonId: 'Z5' }]]);
+  assert.deepEqual(opts.map((o) => o.tuned), [false, true, true, true], 'уши настраиваем один раз за заправку'); assert.ok(opts.every((o) => o.dadSkip));
+});
+test('ребёнок играет верно — «Другая игра» не мешает; уход на другой экран её не показывает', async () => {
+  const app = makeApp(), el = document.createElement('section'), ac = new AbortController(); let n = 0;
+  const play = (id, o) => new Promise((r) => { const iv = setInterval(() => { n++; app.progress.update((s) => P.practice(s, 'n:1-0', true, D)); if (n === 8) { clearInterval(iv); r({ left: true, finished: true, scores: [1] }); } }, 15); o.signal.addEventListener('abort', () => { clearInterval(iv); r({ left: true }); }); });
+  const p = fuelRun(el, { then: 'Z5' }, app, { play, go() {}, pause: 0, stuckMs: 60, signal: ac.signal, clock: () => n * 1e4 });
+  await until(() => byLabel(el, 'Заправить')); byLabel(el, 'Заправить').click(); let seen = false;
+  while (n < 7) { seen ||= Boolean(byLabel(el, 'Другая игра')); await tick(5); } assert.equal(seen, false); ac.abort(); await p;
+});
+test('в заправке папа может пропустить шаг, в песнях вне урока — нет', async () => {
+  const { playLesson } = await import('../app/js/ui/lesson-player.js');
+  const open = async (dadSkip) => { const app = makeApp(), el = document.createElement('section'); const p = playLesson('FUEL', { el, inline: { id: 'FUEL', steps: [{ type: 'pulse', prompt: { id: 'x', text: 'x' } }] }, dadSkip, loadStep: async () => ({ run: (st, s, a, ui) => { ui.showDadTip('подсказка'); return new Promise(() => {}); } }), backLabel: '◀ Домой' }, app); await until(() => byLabel(el, 'Папе')); await tick(20); byLabel(el, 'Папе').click(); const has = Boolean(byLabel(el, 'Пропустить шаг')); byLabel(el, 'Домой').click(); await p; return has; };
+  assert.equal(await open(true), true); assert.equal(await open(false), false);
+});
