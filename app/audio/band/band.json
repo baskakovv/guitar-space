@@ -1,0 +1,146 @@
+{
+ "v": 1,
+ "bass": {
+  "sustain": false,
+  "notes": [
+   {
+    "midi": 28,
+    "file": "bass-28.mp3"
+   },
+   {
+    "midi": 32,
+    "file": "bass-32.mp3"
+   },
+   {
+    "midi": 36,
+    "file": "bass-36.mp3"
+   },
+   {
+    "midi": 41,
+    "file": "bass-41.mp3"
+   },
+   {
+    "midi": 46,
+    "file": "bass-46.mp3"
+   },
+   {
+    "midi": 50,
+    "file": "bass-50.mp3"
+   }
+  ]
+ },
+ "violin": {
+  "sustain": true,
+  "notes": [
+   {
+    "midi": 59,
+    "file": "violin-59.mp3"
+   },
+   {
+    "midi": 62,
+    "file": "violin-62.mp3"
+   },
+   {
+    "midi": 65,
+    "file": "violin-65.mp3"
+   },
+   {
+    "midi": 68,
+    "file": "violin-68.mp3"
+   },
+   {
+    "midi": 71,
+    "file": "violin-71.mp3"
+   },
+   {
+    "midi": 74,
+    "file": "violin-74.mp3"
+   },
+   {
+    "midi": 77,
+    "file": "violin-77.mp3"
+   },
+   {
+    "midi": 80,
+    "file": "violin-80.mp3"
+   },
+   {
+    "midi": 83,
+    "file": "violin-83.mp3"
+   },
+   {
+    "midi": 86,
+    "file": "violin-86.mp3"
+   },
+   {
+    "midi": 89,
+    "file": "violin-89.mp3"
+   },
+   {
+    "midi": 92,
+    "file": "violin-92.mp3"
+   }
+  ]
+ },
+ "keys": {
+  "sustain": false,
+  "notes": [
+   {
+    "midi": 48,
+    "file": "keys-48.mp3"
+   },
+   {
+    "midi": 52,
+    "file": "keys-52.mp3"
+   },
+   {
+    "midi": 57,
+    "file": "keys-57.mp3"
+   },
+   {
+    "midi": 60,
+    "file": "keys-60.mp3"
+   },
+   {
+    "midi": 64,
+    "file": "keys-64.mp3"
+   },
+   {
+    "midi": 67,
+    "file": "keys-67.mp3"
+   },
+   {
+    "midi": 72,
+    "file": "keys-72.mp3"
+   },
+   {
+    "midi": 76,
+    "file": "keys-76.mp3"
+   },
+   {
+    "midi": 80,
+    "file": "keys-80.mp3"
+   },
+   {
+    "midi": 85,
+    "file": "keys-85.mp3"
+   },
+   {
+    "midi": 89,
+    "file": "keys-89.mp3"
+   }
+  ]
+ },
+ "drums": {
+  "kick": "drum-kick.mp3",
+  "snare": "drum-snare.mp3",
+  "rim": "drum-rim.mp3",
+  "hat": "drum-hat.mp3",
+  "open": "drum-open.mp3",
+  "crash": "drum-crash.mp3",
+  "tamb": "drum-tamb.mp3",
+  "shaker": "drum-shaker.mp3",
+  "block": "drum-block.mp3",
+  "triangle": "drum-triangle.mp3"
+ }
+}
