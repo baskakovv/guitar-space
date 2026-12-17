@@ -214,12 +214,15 @@ export async function run(stage, step, app, ui) {
   // пока идёт прогон или открыт итог, режимы и темп не меняются
   function refreshCtl() {
     const overlay = !result.hidden;
+    // «Получилось ✓» (без микрофона) нужна, только пока дорожка ждёт ноту: в остальное время она ничего не делает и теснит ряд
+    const waiting = running && (perform ? phase === 'rehearse' : practice === 'wait');
+    ctl.classList.toggle('no-manual', !waiting);
     if (perform) { refreshPerformCtl(overlay); return; }
     waitBtn.disabled = loopBtn.disabled = modeBtn.disabled = running || overlay;
     tempoCtl.setDisabled(running);
     // под итогом кнопки внизу прячем: они закрыты карточкой или выключены, а слова на них мешают «Дальше»
     // «Дальше» урока занимает правый нижний угол: «Играть» уступает ему место, а во время прогона уступают переключатели (они выключены)
-    const tight = overlay || (nextShown && running);
+    const tight = overlay || (running && (nextShown || (waiting && !micOk(app))));
     for (const b of [waitBtn, loopBtn]) b.hidden = tight;
     modeBtn.hidden = tight || listenOnly;
     goBtn.hidden = overlay || (nextShown && !running);
@@ -317,6 +320,7 @@ export async function run(stage, step, app, ui) {
   // count — отсчёт [{beat, line, label}]: цифры на дорожке и голос на долях; strict — оценка выступления (judgePerform).
   function runPass({ tl, items, bars, judged, mute = false, count = null, strict = false }) {
     loadScene(tl, true, bars, count?.map((c) => c.label));
+    ui.pose('guitar');
     speaker.cancel(); app.voice?.stop?.(); // реплики итога и совета не накладываются на счёт нового прогона (и не договариваются после)
     const msPerBeat = 60000 / passTempo;
     const lead = 0.4;
@@ -408,6 +412,7 @@ export async function run(stage, step, app, ui) {
     const tl = timeline(song, level, opts);
     speaker.cancel(); // недосказанные реплики итога не звучат поверх репетиции
     loadScene(tl, false, opts.bars);
+    ui.pose('guitar');
     waitLogic = createWaitLogic(tl.events);
     cur = { kind: 'wait', events: tl.events, fing: songFingers(tl.events, fingerSpec) };
     waitBeat = waitLogic.beat(); scene.update(waitBeat); lastFinger = undefined; waitFinger();

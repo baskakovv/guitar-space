@@ -84,6 +84,15 @@ test('без микрофона пропусков и ошибок нет', asyn
   const t = await start({ mic: 'denied' });
   try { await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 4000); assert.deepEqual([t.sc().misses, t.sc().wrongs], ['0', '0']); } finally { t.cancel(); }
 });
+test('без микрофона: «Получилось ✓» видна, только пока дорожка ждёт, и не теснится с выключенными переключателями', async () => {
+  const t = await start({ mic: 'denied', step: { practice: 'wait' } }), ctl = () => findAll(t.stage, (e) => e.className === 'sg-ctl')[0], hidden = (l) => Boolean(byLabel(t.stage, l).hidden);
+  try {
+    await until(() => t.sc()?.now === '1-0'); assert.equal(Boolean(ctl().classList.has('no-manual')), false); assert.deepEqual(['Жду', 'Кусочек'].map(hidden), [true, true]);
+    byLabel(t.stage, 'Получилось').click(); assert.equal(t.sc().hits, '1');
+    byLabel(t.stage, 'Стоп').click(); await until(() => !byLabel(t.stage, 'Жду').disabled);
+    assert.equal(ctl().classList.has('no-manual'), true); assert.deepEqual(['Жду', 'Кусочек'].map(hidden), [false, false]);
+  } finally { t.cancel(); }
+});
 test('остановили и выбрали «Жду» или «Кусочек»: гриф растёт и сразу показывает первую ноту', async () => {
   const t = await start({ step: { practice: 'wait' } });
   try {
@@ -100,6 +109,10 @@ test('десять верных подряд: Аккордий радуется 
     for (let i = 0; i < 9; i++) t.play(freqOf(order[i % 4])); assert.equal(t.poses.includes('celebrate'), false);
     t.play(freqOf(order[1])); assert.equal(t.poses.at(-1), 'celebrate'); await tick(1600); assert.equal(t.poses.at(-1), 'guitar');
   } finally { t.cancel(); }
+});
+test('во время игры Аккордий с гитарой, даже если до этого объяснял или радовался', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try { await until(() => t.sc()?.now === '1-0'); assert.ok(t.poses.includes('explain')); assert.equal(t.poses.at(-1), 'guitar'); } finally { t.cancel(); }
 });
 test('папа выключил подсказку пальцев: нет ни ряда p i m a, ни букв', async () => {
   const on = await start(), legend = (t) => findAll(t.stage, (e) => /fl-chip/.test(e.className)).length;

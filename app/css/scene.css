@@ -14,6 +14,8 @@
 .sc-count { position: absolute; left: 60px; transform: translateY(-50%); text-align: center; font-size: 112px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 24px #4cc9f0, 0 4px 0 rgba(0, 0, 0, .4); pointer-events: none; }
 .sc-legend { position: absolute; display: flex; align-items: flex-end; }
 .sc-legend[hidden] { display: none; }
+.sc-legend.col .fl-chip::before { inset: -3px -2px; } /* столбиком зоны нажатия не накрывают соседний палец */
+@media (max-height: 700px) { .sc-legend .fl-row { gap: 3px 8px; } .sc-legend .fl-chip { min-height: 30px; padding-top: 0; padding-bottom: 0; font-size: 20px; } .sc-legend .fl-badge { width: 27px; height: 27px; font-size: 19px; } } /* четыре пальца столбиком — под шапкой, а не поверх неё */
 .sc-fps { position: absolute; left: 16px; bottom: 8px; padding: 4px 12px; border-radius: 12px; background: rgba(8, 10, 34, .86); color: #fff; font-size: 18px; font-weight: 700; pointer-events: none; }
 
 /* ---------- фон оживает, Аккордий на сцене ---------- */

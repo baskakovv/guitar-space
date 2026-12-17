@@ -34,7 +34,7 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
   const { canvas, ctx } = env.canvas();
   canvas.className = 'sc-canvas'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Гриф и дорожка нот');
 
-  const el = mk('sc'), head = mk('sc-head'), bars = mk('sc-bars'), phaseEl = mk('sc-phase'), run = mk('sc-run'), runNum = mk('sc-run-num', '0'), countEl = mk('sc-count', ''), legendHost = mk('sc-legend');
+  const el = mk('sc'), head = mk('sc-head'), bars = mk('sc-bars'), phaseEl = mk('sc-phase'), run = mk('sc-run'), runNum = mk('sc-run-num', '0'), countEl = mk('sc-count', ''), legendHost = mk(neck ? 'sc-legend col' : 'sc-legend'); // col — пальцы столбиком справа от грифа
   run.append(runNum, mk('sc-run-cap', 'подряд')); run.hidden = true;
   head.append(bars, phaseEl, run);
   el.append(canvas, head, legendHost, countEl);

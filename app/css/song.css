@@ -12,14 +12,18 @@
 .sg-chip { min-width: 72px; height: 72px; padding: 0; border: 3px solid var(--edge, #3b5b78); border-radius: 22px; background: rgba(10, 16, 48, .85); color: #fff; font: inherit; font-size: 32px; font-weight: 900; cursor: pointer; }
 .sg-chip.in { background: linear-gradient(180deg, #ffe27a, #ffb21e); color: #08112e; border-color: #fff; }
 .sg-ctl { flex: none; padding: 0 20px; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-.sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 14px; gap: 6px; }
+.sg-ctl .btn { min-height: 72px; font-size: 26px; padding: 0 14px; gap: 6px; flex: none; } /* кнопки не сжимаются: тесно — уступает подпись про микрофон */
+.sg-ctl .pl-micoff { flex: 0 1 290px; min-width: 0; font-size: 20px; }
+.sg-ctl .mic-enable-note:empty { display: none; }
 .sg-ctl .btn[hidden], .sg-mode-btn[hidden] { display: none; }
-.sg-ctl.has-result .pl-manual { display: none; } /* под итогом заметка про микрофон не должна налезать на «Дальше» */
+.sg-ctl.has-result .pl-manual, .sg-ctl.no-manual .pl-manual { display: none; } /* под итогом заметка про микрофон не должна налезать на «Дальше» */
 .sg-mode-btn.on, .sg-toggle.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); border-color: #fff; }
 .sg-go { min-width: 150px; }
 .sg-ctl { gap: 8px; }
+@media (max-width: 1100px) { .sg-ctl .btn { font-size: 22px; padding: 0 10px; } .sg-go { min-width: 128px; } .sg-ctl:has(.mic-enable) .pl-micoff { display: none; } } /* рядом с ползунком темпа слова на кнопках помещаются целиком */
 .sg-result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(8, 12, 44, .82); border-radius: 28px; z-index: 5; animation: sg-pop .35s ease-out; }
 .sg-result[hidden] { display: none; }
+@media (max-height: 700px) { .sg-result { gap: 8px; } .sg-result > .sg-stars { font-size: 60px; } } /* низкий экран: кнопки итога выше «Дальше» урока */
 .sg-stars { font-size: 84px; letter-spacing: 8px; line-height: 1; }
 .sg-stars .off { filter: grayscale(1) brightness(.5); }
 .sg-pct { font-size: 32px; font-weight: 800; color: #cfe0ff; }
@@ -102,7 +106,7 @@
 .my-lv-red.on { border-color: #ff6b5e; box-shadow: 0 0 18px rgba(255, 107, 94, .5); background: rgba(255, 107, 94, .18); }
 .my-act.dim { opacity: .5; filter: grayscale(.5); }
 
-.sg-ctl.has-next { padding-right: 290px; } /* место под «Дальше» урока в правом нижнем углу */
+.sg-ctl.has-next { padding-right: 300px; } /* место под «Дальше» урока в правом нижнем углу */
 
 /* Тренировки */
 .tr-wrap { width: 100%; display: flex; flex-direction: column; gap: 14px; align-content: start; }
