@@ -82,6 +82,7 @@ async function boot() {
     if (errs.length) { console.warn('trainings.json отклонён', errs); return { trainings: [] }; }
     return d;
   }).catch(() => ({ trainings: [] }));
+  const ship = await getJson('content/ship.json').catch(() => ({ parts: [], decor: [] })); // детали корабля и вещи каюты
   const rhythms = await getJson('content/rhythms.json').catch(() => ({ kid: [], dad: [] })); // уровни Репетиционной
   const cache = new Map();
   const cached = (key, make) => {
@@ -98,6 +99,7 @@ async function boot() {
       terms,
       trainings,
       rhythms,
+      ship,
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },

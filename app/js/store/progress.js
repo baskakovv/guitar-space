@@ -19,6 +19,8 @@ export function emptyState() {
     skills: {}, // что выходит, а что нет: core/skills.js
     fuel: { sec: 0 }, // набранное топливо: core/fuel.js
     rhythm: { kid: {}, dad: {} }, // Репетиционная: {id уровня: {best, stars}}; папины рекорды ни на что больше не влияют
+    look: { cap: null, decor: {} }, // кепка на Аккордии и вещи каюты: core/ship.js
+    care: { day: '', done: [] }, // уход за Аккордием сегодня
     stringsCheckedDay: null,
     dayPick: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
@@ -275,6 +277,9 @@ function normalize(o) {
     skills: cleanSkills(o.skills),
     rhythm: { kid: cleanRhythm(o.rhythm?.kid), dad: cleanRhythm(o.rhythm?.dad) },
     fuel: { sec: isObj(o.fuel) && isNum(o.fuel.sec) ? Math.max(0, o.fuel.sec) : 0 },
+    look: cleanLook(o.look, o.rewards),
+    care: isObj(o.care) && typeof o.care.day === 'string' && DAY.test(o.care.day) && Array.isArray(o.care.done)
+      ? { day: o.care.day, done: o.care.done.filter((x) => typeof x === 'string').slice(0, 10) } : { day: '', done: [] },
     dayPick: isObj(o.dayPick) && typeof o.dayPick.date === 'string' && DAY.test(o.dayPick.date) && Array.isArray(o.dayPick.ids)
       ? { date: o.dayPick.date, ids: o.dayPick.ids.filter((x) => typeof x === 'string').slice(0, 3) } : null,
     stringsCheckedDay: typeof o.stringsCheckedDay === 'string' && DAY.test(o.stringsCheckedDay) ? o.stringsCheckedDay : null,
@@ -294,6 +299,13 @@ function normalize(o) {
       inputLabel: shortStr(st.inputLabel),
     },
   };
+}
+
+/** Облик: кепка — только из полученных наград, вещи — строки по местам. */
+function cleanLook(v, rewards) {
+  const cap = isObj(v) && typeof v.cap === 'string' && Array.isArray(rewards) && rewards.includes(v.cap) ? v.cap : null, decor = {};
+  for (const slot of ['wall', 'floor', 'lamp', 'pal']) if (isObj(v?.decor) && typeof v.decor[slot] === 'string') decor[slot] = v.decor[slot];
+  return { cap, decor };
 }
 
 const shortStr = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : null);

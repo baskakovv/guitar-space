@@ -1,0 +1,30 @@
+{
+ "parts": [
+  { "id": "bell", "title": "Бортовой колокол" },
+  { "id": "wheel", "title": "Штурвал" },
+  { "id": "lamps", "title": "Носовые огни" },
+  { "id": "drum", "title": "Барабан двигателя" },
+  { "id": "pump", "title": "Насос топлива" },
+  { "id": "antenna", "title": "Антенна-камертон" },
+  { "id": "wing", "title": "Левое крыло" },
+  { "id": "wing2", "title": "Правое крыло" },
+  { "id": "strings", "title": "Струнный привод" },
+  { "id": "shield", "title": "Защитный купол" },
+  { "id": "turbine", "title": "Певучая турбина" },
+  { "id": "heart", "title": "Сердце корабля" }
+ ],
+ "decor": [
+  { "id": "wall-poster", "slot": "wall", "title": "Рок-постер", "need": 3 },
+  { "id": "rug-vinyl", "slot": "floor", "title": "Ковёр-пластинка", "need": 6 },
+  { "id": "lamp-planet", "slot": "lamp", "title": "Лампа-планета", "need": 9 },
+  { "id": "pal-cactus", "slot": "pal", "title": "Поющий кактус", "need": 13 },
+  { "id": "wall-map", "slot": "wall", "title": "Звёздная карта", "need": 17 },
+  { "id": "rug-moon", "slot": "floor", "title": "Лунный коврик", "need": 21 },
+  { "id": "lamp-lava", "slot": "lamp", "title": "Лавовая лампа", "need": 25 },
+  { "id": "pal-fish", "slot": "pal", "title": "Рыбка Ре", "need": 29 },
+  { "id": "wall-lights", "slot": "wall", "title": "Гирлянда из нот", "need": 34 },
+  { "id": "rug-keys", "slot": "floor", "title": "Ковёр-клавиши", "need": 39 },
+  { "id": "lamp-pick", "slot": "lamp", "title": "Лампа-медиатор", "need": 45 },
+  { "id": "pal-robot", "slot": "pal", "title": "Робот-пылинка", "need": 51 }
+ ]
+}
