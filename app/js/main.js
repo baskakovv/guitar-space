@@ -27,6 +27,7 @@ import { registerFuel } from './ui/fuel.js';
 import { registerRhythmHall } from './ui/rhythm-hall.js';
 import { explain } from './ui/explain.js';
 import { createBand } from './audio/band.js';
+import { registerCabin } from './ui/cabin.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
 import { installMicDebug } from './ui/mic-debug.js';
@@ -122,6 +123,7 @@ async function boot() {
   app.akkordiy.wear(store.get().look?.cap ?? null);
   initScreens(document.getElementById('app'), app);
   registerHome();
+  registerCabin();
   registerMap();
   registerDad();
   registerNamePlanet();

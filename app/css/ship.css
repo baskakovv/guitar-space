@@ -49,3 +49,10 @@ body[data-room=cabin] .screen-home { background-image: url(../assets/rooms/cabin
   .room-side { gap: 10px; } .screen-home { padding-top: 12px; gap: 8px; } .eng-fuel .fuel-tank { height: 130px; width: 90px; } .eng-part { height: 42px; } .eng-next { font-size: 20px; } .room-grid .room-btn { min-height: 92px; font-size: 22px; } .room-grid .room-btn:last-child { min-height: 64px; }
   .cab-card { min-height: 92px; } .cab-pic { height: 42px; } .cab-title { font-size: 16px; } .cab-list { max-height: 208px; } .room-cabin .row3 .btn, .room-cabin .row2 .btn { min-height: 64px; } .eng-col .btn { font-size: 24px; min-height: 76px; }
 }
+/* игра в каюте (ui/cabin.js): Аккордий посередине, нота над ним */
+.screen-cabin { background-image: url(../assets/rooms/cabin.webp); } body[data-screen=cabin] { --akk-h: 44vh; } body[data-screen=cabin] #akk { left: 50%; translate: -50% 0; bottom: 12px; }
+.cab-stage { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 10px 4vw 0; }
+.cab-note { min-width: 240px; padding: 4px 34px 12px; border-radius: 34px; background: rgba(10, 16, 48, .85); font-size: 112px; line-height: 1.1; font-weight: 900; text-align: center; } .cab-note:empty, .cab-hint:empty { visibility: hidden; }
+.cab-hint { max-width: 420px; padding: 12px 24px; border-radius: 24px; background: rgba(10, 16, 48, .85); font-size: 34px; font-weight: 800; color: #ffe27a; }
+.cab-jar { min-width: 300px; min-height: 84px; display: flex; gap: 6px; justify-content: flex-end; font-size: 52px; } .cab-thing { animation: pop .3s ease-out; }
+body[data-screen=cabin] .bubble { left: calc(100% + 8px); bottom: 45%; max-width: 30vw; font-size: 26px; } body[data-screen=cabin] .bubble::after { left: -24px; bottom: 26px; top: auto; border: 14px solid transparent; border-right-color: #fffdf4; border-left: 0; }

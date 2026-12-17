@@ -103,9 +103,16 @@ export function createAkkordiy(el, voice, { base = 'assets/akkordiy/', matcher =
     hideTimer = setTimeout(() => { if (my === sayToken) bubble.hidden = true; }, bubbleHoldMs({ wide, terms: hasTerms }));
   }
 
+  /** Прыжок на высоту k от 0 до 1: чем выше нота, тем выше Аккордий. */
+  function jump(k) {
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    body.animate?.([{ transform: 'translateY(0) scale(1.04, .94)' }, { transform: `translateY(${-(6 + k * 62)}%) rotate(${k * 8 - 4}deg)`, easing: 'ease-in', offset: 0.45 }, { transform: 'translateY(0) scale(1.05, .93)', offset: 0.88 }, { transform: 'none' }], { duration: 380 + k * 260, easing: 'ease-out' });
+  }
+
   return {
     pose,
     wear,
+    jump,
     say,
     clear,
     hide() { clear(); el.hidden = true; },
