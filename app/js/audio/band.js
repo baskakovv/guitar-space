@@ -1,5 +1,6 @@
 // Музыканты оркестра: записи из audio/band (собраны tools/build_band.py). Играют через общий синтезатор: та же шина, лимитер и отмена.
 import { midiToFreq } from '../core/notes.js';
+import { RING } from '../core/band.js';
 
 const QUIET = 0.02; // тише двух сотых пика — ещё тишина перед звуком
 
@@ -49,7 +50,8 @@ export function createBand({ ctx, synth, playlog = null, getJson, getBytes, base
       const rate = inst === 'drums' ? 1 : 2 ** ((midi - note.midi) / 12), room = (note.buffer.duration - note.lead) / rate;
       const len = inst === 'drums' ? room : Math.min(dur, room);
       synth.sample(note.buffer, when, { rate, gain, dur: len, offset: note.lead });
-      if (inst !== 'drums') playlog?.note(midiToFreq(midi), when, len);
+      const pitch = inst === 'drums' ? RING[hit] : midi;
+      if (pitch) playlog?.note(midiToFreq(pitch), when, len);
       return true;
     },
   };

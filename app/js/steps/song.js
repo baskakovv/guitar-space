@@ -4,6 +4,7 @@
 // строгая оценка, лесенка темпа. Порог: в уроке «Дальше» открывается только после ≥ 2★ (и у обычных песен урока), в тренировке — всегда.
 // concert: true — сразу отсчёт и выступление (без «Смотри» и обязательной репетиции), «Дальше» — после первого выступления.
 // Жёлтый/красный уровень после трёх неудач подряд: «🟢 Сыграть зелёным» — те же такты на зелёном уровне, своя лесенка.
+import { MUSICIANS, bandParts, musiciansOf } from '../core/band.js';
 import { h } from '../ui/screens.js';
 import { createSongScene } from '../ui/scene/scene.js';
 import { createBackdrop, placeAkkordiy } from '../ui/scene/backdrop.js';
@@ -261,9 +262,13 @@ export async function run(stage, step, app, ui) {
 
   // ---------- звук ----------
   let passTempo = tempo; // темп текущего прогона: фиксируем в начале, им же считаем итог и рекорд
+  // спасённые музыканты: записи качаются заранее, а не успели — песня играет прежним звуком
+  const band = app.audio.band, musicians = app.bandAll ? MUSICIANS : musiciansOf(app.progress.get(), app.content.planets ?? { planets: [] });
+  if (musicians.length) band?.load(musicians);
   const playItem = (it, when) => {
     const sec = (it.dur * 60) / passTempo;
     if (it.kind === 'click') synth.click(when, it.accent);
+    else if (it.kind === 'band') band.play({ inst: it.inst, hit: it.hit, midi: it.midi, when, dur: Math.max(0.2, sec), gain: it.gain });
     else if (it.kind === 'bell') synth.bell(it.midi, when, { gain: it.gain, dur: Math.max(0.5, sec) });
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
@@ -304,7 +309,8 @@ export async function run(stage, step, app, ui) {
     passTempo = tempo;
     // «Сам»: приложение молчит, слышен только тихий метроном (если папа не включил «Оркестр в режиме «Сам»»)
     const silent = !listenOnly && !double && !settingsNow().orchestraSolo;
-    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double), silent });
+    const parts = silent ? [] : bandParts(song, level, opts, musicians.filter((i) => band?.has(i)));
+    const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double), silent, band: parts, countInBeats: tl.countInBeats });
     return runPass({ tl, items, bars: opts.bars, judged, mute: listenOnly });
   }
   // Выступление и «Смотри»: счёт по размеру (2/4 — два такта), метроном весь проход, оркестра нет. «Смотри» — приложение играет

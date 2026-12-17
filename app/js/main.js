@@ -106,6 +106,7 @@ async function boot() {
     mic,
     akkordiy: null,
     dev,
+    bandAll: dev && params.get('band') === 'all', // проверка: играют все музыканты
     silent,
     applyVolume,
     today: () => todayISO(),

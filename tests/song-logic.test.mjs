@@ -11,6 +11,7 @@ import {
   songFingers, defaultFinger, scheduleItems, matchOnset,
   dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from '../app/js/steps/song-logic.js';
+import { bandParts, RING } from '../app/js/core/band.js';
 
 const song = id => loadSong(JSON.parse(fs.readFileSync(new URL(`../app/content/songs/${id}.json`, import.meta.url))));
 const eloc = song('elochka');
@@ -685,4 +686,26 @@ test('scheduleItems: подыгрывание из файла (extra) тихо, 
   assert.equal(ex.length, 1);
   assert.equal(ex[0].gain, 0.1);
   assert.deepEqual(scheduleItems({ orch, silent: true }).filter((i) => i.midi === 45), []);
+});
+
+// ---------- музыканты оркестра ----------
+const bandOf = (musicians, opts = { countInBars: 1 }, level = 'green') => { const tl = timeline(eloc, level, opts); return { tl, orch: orchestra(eloc, level, opts), band: bandParts(eloc, level, opts, musicians) }; };
+test('музыкантов нет — расписание прежнее, нота в ноту', () => {
+  const { tl, orch, band } = bandOf([]); assert.deepEqual(scheduleItems({ orch, events: tl.events, band, countInBeats: tl.countInBeats }), scheduleItems({ orch, events: tl.events }));
+});
+test('барабаны вместо щелчков, но счёт перед песней щёлкает', () => {
+  const { tl, orch, band } = bandOf(['drums']), it = scheduleItems({ orch, events: tl.events, band, countInBeats: tl.countInBeats });
+  assert.deepEqual(it.filter((i) => i.kind === 'click').map((i) => i.beat), [0, 1]); assert.ok(it.some((i) => i.kind === 'band' && i.hit === 'kick')); assert.ok(it.some((i) => i.kind === 'pluck' && i.midi < 50), 'контрабаса ещё нет — бас прежний');
+});
+test('контрабас вместо прежнего баса, скрипка ведёт мелодию вместо щипков', () => {
+  const { tl, orch, band } = bandOf(['bass', 'violin']), it = scheduleItems({ orch, events: tl.events, band, countInBeats: tl.countInBeats });
+  assert.equal(it.filter((i) => i.kind === 'pluck').length, 0); assert.ok(it.some((i) => i.inst === 'bass')); const tune = orch.filter((o) => o.voice === 'melody'); assert.deepEqual(it.filter((i) => i.inst === 'violin').map((i) => i.midi), tune.map((o) => o.midi)); assert.ok(it.some((i) => i.kind === 'click'), 'барабанов нет — щелчки остались');
+});
+test('«Сам» без оркестра: музыканты молчат, слышен только метроном', () => {
+  const { tl, orch, band } = bandOf(['drums', 'bass', 'violin', 'keys']), it = scheduleItems({ orch, events: tl.events, band, silent: true, countInBeats: tl.countInBeats }); assert.ok(it.every((i) => i.kind === 'click')); assert.equal(it.length, tl.totalBeats);
+});
+test('ноты музыкантов — в списке утечек, удары — нет, кроме звенящего треугольника', () => {
+  const items = [{ beat: 0, kind: 'band', inst: 'drums', hit: 'kick', midi: 0 }, { beat: 1, kind: 'band', inst: 'drums', hit: 'triangle', midi: RING.triangle }, { beat: 2, kind: 'band', inst: 'bass', hit: null, midi: 36 }];
+  assert.deepEqual(leakItems(items, 0, 1000), [{ tSec: 1, midi: 77 }, { tSec: 2, midi: 36 }]);
+  const { tl, orch } = bandOf([]), band = [{ beat: 2, durBeats: 1, inst: 'drums', hit: 'triangle', gain: 0.1 }, { beat: 2, durBeats: 1, inst: 'drums', hit: 'kick', gain: 0.3 }]; assert.deepEqual(scheduleItems({ orch: [], events: tl.events, band }).map((i) => i.midi), [77, 0]); assert.ok(orch.length);
 });

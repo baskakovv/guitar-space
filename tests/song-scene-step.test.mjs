@@ -128,3 +128,26 @@ test('папа выключил подсказку пальцев: нет ни �
   assert.ok(legend(on) >= 4); on.cancel();
   const off = await start({ settings: { fingerLegend: false } }); assert.equal(legend(off), 0); off.cancel();
 });
+
+// ---------- музыканты оркестра ----------
+const BANDED = { ...SONG, chords: ['C', 'G'], accompaniment: { bass: true } };
+const PLANETS = { planets: [{ id: 'a', lessons: ['K1'], musician: 'drums' }, { id: 'b', lessons: ['Z1'], musician: 'bass' }] };
+async function withBand({ step = {}, ready = ['drums', 'bass'], done = { K1: { stars: 3 } }, settings = {} }) {
+  const t = setup({ song: BANDED, step, settings }), log = { loaded: [], played: [], clicks: 0, plucks: 0 };
+  t.app.content.planets = PLANETS; t.app.progress.update((s) => ({ ...s, done }));
+  t.app.audio.synth = { click: () => log.clicks++, bell() {}, pluck: () => log.plucks++, cancel() {}, chime() {} };
+  t.app.audio.band = { load: async (i) => { log.loaded.push(...i); return new Set(i); }, has: (i) => ready.includes(i), play: (x) => { log.played.push(x); return true; } };
+  const clock = performance.now(); Object.defineProperty(t.app.audio.ctx, 'currentTime', { get: () => (performance.now() - clock) / 1000 });
+  const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; }); await tick(20); t.log = log; return t;
+}
+test('спасённый музыкант играет во «Вместе», неспасённый — нет', async () => {
+  const t = await withBand({});
+  try {
+    assert.deepEqual(t.log.loaded, ['drums']); await until(() => t.log.played.length > 3, 5000);
+    assert.deepEqual([...new Set(t.log.played.map((x) => x.inst))], ['drums']); assert.ok(t.log.played.every((x) => x.hit && x.when >= 0 && x.gain > 0)); assert.ok(t.log.plucks > 0, 'бас пока прежний'); assert.equal(t.error, undefined);
+  } finally { t.cancel(); }
+});
+test('записи ещё не загрузились — песня начинается сразу, прежним звуком', async () => {
+  const t = await withBand({ ready: [] });
+  try { await until(() => t.log.plucks > 0, 5000); assert.equal(t.log.played.length, 0); assert.ok(t.log.clicks > 2); } finally { t.cancel(); }
+});

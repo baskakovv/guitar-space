@@ -5,7 +5,7 @@ import { createBand } from '../app/js/audio/band.js';
 import { createSynth } from '../app/js/audio/synth.js';
 import { midiToFreq } from '../app/js/core/notes.js';
 
-const MAP = { v: 1, bass: { sustain: false, notes: [{ midi: 36, file: 'b36' }, { midi: 41, file: 'b41' }] }, violin: { sustain: true, notes: [{ midi: 74, file: 'v74' }] }, drums: { kick: 'k', snare: 's' } };
+const MAP = { v: 1, bass: { sustain: false, notes: [{ midi: 36, file: 'b36' }, { midi: 41, file: 'b41' }] }, violin: { sustain: true, notes: [{ midi: 74, file: 'v74' }] }, drums: { kick: 'k', snare: 's', triangle: 't' } };
 const SR = 1000;
 function make({ fail = () => false, quiet = 20 } = {}) {
   const got = [], srcs = [], log = [];
@@ -27,7 +27,7 @@ test('тишина в начале записи срезана: нота зву�
   const t = make({ quiet: 37 }); await t.band.load(['drums']); t.band.play({ inst: 'drums', hit: 'kick', when: 7 }); assert.ok(Math.abs(t.srcs[0].off - 0.037) < 0.003, String(t.srcs[0].off));
 });
 test('повторная загрузка ничего не качает, одновременные — качают один раз', async () => {
-  const t = make(); await Promise.all([t.band.load(['bass', 'drums']), t.band.load(['bass'])]); await t.band.load(['drums']); assert.equal(t.got.length, 4); assert.equal(new Set(t.got).size, 4);
+  const t = make(); await Promise.all([t.band.load(['bass', 'drums']), t.band.load(['bass'])]); await t.band.load(['drums']); assert.equal(t.got.length, 5); assert.equal(new Set(t.got).size, 5);
 });
 test('запись не загрузилась: музыканта нет, остальные играют; потом можно попробовать снова', async () => {
   let broken = true; const t = make({ fail: (u) => broken && /b41$/.test(u) }); const r = await t.band.load(['bass', 'violin']); assert.deepEqual([...r], ['violin']); assert.equal(t.band.has('bass'), false);
@@ -39,4 +39,7 @@ test('нота записана в журнал для микрофона, уд�
 });
 test('долгая нота не длиннее записи; «Стоп» обрывает и музыкантов', async () => {
   const t = make(); await t.band.load(['violin']); t.band.play({ inst: 'violin', midi: 74, when: 6, dur: 99 }); assert.ok(t.srcs[0].stops[0] <= 6 + 2.01); t.synth.cancel(); assert.equal(t.srcs[0].stops.length, 2);
+});
+test('треугольник звенит как нота: он в журнале для микрофона', async () => {
+  const t = make(); await t.band.load(['drums']); t.band.play({ inst: 'drums', hit: 'triangle', when: 6 }); assert.equal(t.log.length, 1); assert.ok(Math.abs(t.log[0][0] - midiToFreq(77)) < 1);
 });

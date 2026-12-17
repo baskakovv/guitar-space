@@ -1,5 +1,6 @@
 // Чистая логика шага «песня»: метки времени, ждущий режим, повтор кусочка, советы по темпу, рекорд, пальцы, расписание звуков,
 // выступление (порог, лесенка темпа, отсчёт, строгая оценка).
+import { RING } from '../core/band.js';
 import { WINDOW_MS, judgeSong, estimateLatency } from '../core/judge.js';
 import { passesGate, resolveLatencyMs, countIn, failAdvice } from '../core/perform.js';
 import { kidPlayed } from '../core/match.js';
@@ -111,13 +112,18 @@ const GAIN = { melody: 0.22, bass: 0.28, pad: 0.1, extra: 0.1 };
 /**
  * Что играет приложение: оркестр (клики, мелодия, бас, пэд), при kidPlays — ещё партия ребёнка (щипок),
  * при double — удвоение партии колокольчиком на октаву выше. Ждущий режим молчит целиком.
- * → [{beat, kind:'click'|'pluck'|'bell', midi, dur, gain, accent}] — всё уйдёт через synth и транспорт.
+ * band — партии спасённых музыкантов (core/band.js): барабаны заменяют щелчки (кроме счёта), контрабас — прежний бас,
+ * скрипка сама ведёт мелодию, если она есть в песне.
+ * → [{beat, kind:'click'|'pluck'|'bell'|'band', midi, dur, gain, accent, inst?, hit?}] — всё уйдёт через synth и транспорт.
  */
-export function scheduleItems({ orch = [], events = [], kidPlays = false, double = false, wait = false, silent = false }) {
+export function scheduleItems({ orch = [], events = [], kidPlays = false, double = false, wait = false, silent = false, band = [], countInBeats = 0 }) {
   if (wait) return [];
-  const out = [];
+  const out = [], plays = new Set(silent ? [] : band.map((b) => b.inst)), tune = plays.has('violin') && orch.some((o) => o.voice === 'melody');
+  if (!silent) for (const b of band) if (!(tune && b.inst === 'violin')) out.push({ beat: b.beat, kind: 'band', inst: b.inst, hit: b.hit ?? null, midi: b.midi ?? RING[b.hit] ?? 0, dur: b.durBeats, gain: b.gain, accent: false });
   for (const o of orch) {
     if (silent && o.voice !== 'click') continue; // «Сам» без оркестра: слышен только тихий метроном
+    if ((o.voice === 'click' && plays.has('drums') && o.beat >= countInBeats) || (o.voice === 'bass' && plays.has('bass'))) continue;
+    if (tune && o.voice === 'melody') { out.push({ beat: o.beat, kind: 'band', inst: 'violin', hit: null, midi: o.midi, dur: o.durBeats, gain: 0.42, accent: false }); continue; }
     if (o.voice === 'click') out.push({ beat: o.beat, kind: 'click', midi: 0, dur: 0.1, gain: 0.2, accent: Boolean(o.accent) });
     else out.push({ beat: o.beat, kind: 'pluck', midi: o.midi, dur: Math.min(o.durBeats, 1.5), gain: GAIN[o.voice] ?? 0.2, accent: false });
   }

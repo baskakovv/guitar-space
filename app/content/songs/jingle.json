@@ -3,6 +3,7 @@
  "title": "Jingle Bells",
  "meter": [ 4, 4 ],
  "key": "C",
+ "band": { "style": "dance" },
  "tempo": {
   "green": 60,
   "yellow": 70,
