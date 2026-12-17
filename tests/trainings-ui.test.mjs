@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { daysWord, dayBadge, lockText, recordText, trainingCards, trainingParams, dayParams, recordParams, settleTrainings, afterTrainingRun, shelfCaps } from '../app/js/ui/trainings-logic.js';
-import { emptyState, recordTraining, TRAINING_CAPS } from '../app/js/store/progress.js';
+import { daysWord, dayBadge, lockText, recordText, trainingCards, trainingParams, dayParams, recordParams, settleTrainings, afterTrainingRun } from '../app/js/ui/trainings-logic.js';
+import { emptyState, recordTraining } from '../app/js/store/progress.js';
 
 const T = (id, unlockAfter = null, steps = [{ type: 'pulse', block: 'game' }]) => ({ id, title: `Т ${id}`, icon: '🎸', unlockAfter, minutes: 2, steps });
 const trainings = [T('t01', 'K3'), T('t02', 'K3'), T('t03', 'K4'), T('t04', 'K3')];
@@ -105,10 +105,6 @@ test('день: все три дошли до конца — dayDone и кепк
   const o2 = afterTrainingRun(half, { day: ['t01', 't02', 't03'], inline: { steps } }, { left: true, finished: false, scores: [1, undefined, undefined] }, {});
   assert.deepEqual(o2, { dayDone: false, capNew: false });
   assert.deepEqual(half.progress.get().trainings ?? {}, {});
-});
-test('полка: подписи всех четырёх кепок тренировок из TRAINING_CAPS, не сырой id', () => {
-  const caps = shelfCaps([{ id: 'cap-red', label: 'Красная кепка' }], TRAINING_CAPS.map((c) => c[1]), TRAINING_CAPS);
-  assert.deepEqual(caps.map((c) => c.label), ['Красная кепка', 'Зелёная кепка', 'Бирюзовая кепка', 'Фиолетовая кепка', 'Радужная кепка']);
 });
 
 test('день без настоящих оценок (одни «Дальше»): dayDone нет, звона нет', () => {

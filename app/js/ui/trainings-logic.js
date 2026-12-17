@@ -105,10 +105,3 @@ export function afterTrainingRun(app, params, res, playsBefore) {
   const played = ids.some((id) => (app.progress.get().trainings?.[id]?.plays ?? 0) > (playsBefore[id] ?? 0));
   return { dayDone: Boolean(res.finished && params.day && played), capNew: granted.length > 0 };
 }
-
-/** Полка кепок: кепки планет + заработанные за тренировки (подпись из TRAINING_CAPS, не сырой id). */
-export function shelfCaps(planetCaps, rewards, trainingCaps) {
-  const caps = [...planetCaps];
-  for (const id of rewards) if (!caps.some((c) => c.id === id)) caps.push({ id, label: trainingCaps.find((c) => c[1] === id)?.[2] ?? id });
-  return caps;
-}

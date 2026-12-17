@@ -80,21 +80,9 @@ body[data-screen=dad] { --akk-h: 0; }
 .bar { height: 16px; border-radius: 8px; background: rgba(255, 255, 255, .18); overflow: hidden; margin: 6px 0; }
 .bar-fill { height: 100%; background: linear-gradient(90deg, #7ef0d9, #ffe27a); border-radius: 8px; min-width: 6px; }
 .dad-btn { font-size: 24px; align-self: center; margin-left: 8px; }
-.home-main { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 22px; padding-bottom: 8px; }
-.home-buttons { display: flex; flex-direction: column; gap: 18px; align-items: stretch; width: min(560px, 52vw); }
 .row3 { display: flex; gap: 14px; }
 .row3 .btn { flex: 1; min-width: 0; min-height: 84px; padding: 4px 2px; font-size: 22px; flex-direction: column; gap: 2px; line-height: 1.1; }
 .row3 .btn .ico { font-size: 34px; line-height: 1; }
-.shelf { width: min(560px, 52vw); }
-.shelf-row { display: flex; gap: 12px; align-items: center; }
-.cap { width: 210px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.cap-pic { height: 76px; display: flex; align-items: center; justify-content: center; }
-.cap-label { font-size: 22px; font-weight: 700; line-height: 1.1; }
-.cap.locked { opacity: .5; }
-.cap.locked .cap-emoji { filter: grayscale(1) brightness(.35); }
-.cap img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
-.cap.locked img { filter: brightness(0) opacity(.35); }
-.cap-emoji { font-size: 54px; }
 
 /* Карта */
 .planets { flex: 1; display: flex; gap: 22px; align-items: flex-start; justify-content: center; padding-top: 20px; }
@@ -186,12 +174,7 @@ body[data-screen=name-planet] .center-wrap { padding-left: 14vw; }
   .screen-start { gap: 20px; }
   .plate { min-width: 200px; padding: 8px 18px; }
   .plate-title { font-size: 30px; }
-  .home-main { gap: 12px; }
-  .home-buttons { gap: 12px; }
-  .shelf { padding: 10px 20px; }
   .panel-title { margin-bottom: 4px; }
-  .cap-pic { height: 56px; }
-  .cap { width: 190px; }
   .planets { padding-top: 10px; gap: 14px; }
   .planet { gap: 8px; padding: 12px 16px; }
   .planet-orb { width: 64px; height: 64px; }
