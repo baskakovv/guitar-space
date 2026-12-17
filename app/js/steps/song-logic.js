@@ -75,9 +75,10 @@ export function loopPass(pass, range, song) {
 
 // ---------- темп ----------
 /** Совет по итогам прогона: suggest получает base, иначе «вернуться» не сработает никогда. */
-export function tempoAdvice({ accuracy, tempo, base }) {
+export function tempoAdvice({ accuracy, tempo, base, min = 0 }) {
   const action = suggest(accuracy, tempo, base);
-  if (action === 'slower') return { action, tempo: slower(tempo), line: 'tempoSlower' };
+  const less = Math.max(min, slower(tempo)); // min — нижний предел ползунка (50 % темпа песни)
+  if (action === 'slower') return less < tempo ? { action, tempo: less, line: 'tempoSlower' } : { action: null, tempo, line: null };
   if (action === 'back') return { action, tempo: base, line: 'tempoBack' };
   return { action: null, tempo, line: null };
 }

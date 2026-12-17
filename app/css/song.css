@@ -167,3 +167,11 @@
 .sg.has-hint .sg-lane-box, .sg.has-hint .sg-lane-slot { height: 100%; }
 .sg.has-hint .sg-lane .lane { height: 100%; box-sizing: border-box; }
 .sg.has-hint .sg-lane .lane-svg { height: 100%; }
+
+/* ---------- темп песни: удары и проценты ---------- */
+.song-tempo .st-mid { min-width: 116px; text-align: center; line-height: 1.05; white-space: nowrap; }
+.song-tempo .st-big { font-size: 30px; font-weight: 900; color: #ffe27a; font-variant-numeric: tabular-nums; }
+.song-tempo .st-note { display: inline-block; animation: heartbeat 1s ease-in-out infinite; transform-origin: 50% 80%; }
+.song-tempo .st-pct { font-size: 17px; font-weight: 700; color: #cfe0ff; font-variant-numeric: tabular-nums; }
+.song-tempo .st-range { width: 128px; height: 72px; margin: 0 8px 0 4px; accent-color: #7ef0d9; cursor: pointer; touch-action: pan-y; }
+.song-tempo .st-range:disabled { opacity: .35; }

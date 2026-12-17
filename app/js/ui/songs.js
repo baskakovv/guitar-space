@@ -2,6 +2,7 @@
 // «🎧 Послушать» и «🎸 Играть». Играет тот же шаг `song`, что и в уроках, через плеер без урока.
 import { h, registerScreen, showScreen } from './screens.js';
 import { buildRepertoire } from '../core/repertoire.js';
+import { tempoText } from '../core/song-tempo.js';
 import { isUnlocked, knownNotes } from '../store/progress.js';
 import { songbook } from '../store/songbook.js';
 import { shelfCards } from './songbook-logic.js';
@@ -128,7 +129,7 @@ async function songsScreen(el, params, app) {
       for (const [lv, b] of chipEls) b.classList.toggle('on', lv === sel);
       const l = c.levels.find((x) => x.level === sel);
       playBtn.classList.toggle('dim', !l.playable);
-      best.textContent = l.stars ? `Лучшее: ${starsText(l.stars)} · темп ♩ = ${l.tempo}` : 'Ещё не играли';
+      best.textContent = l.stars ? `Лучшее: ${starsText(l.stars)} · темп ${tempoText(l.tempo, tempos[l.level])}` : 'Ещё не играли';
     };
     const chips = c.levels.map((l) => {
       const name = `${LEVEL_NAME[l.level]}${tempos[l.level] ? ` ♩ = ${tempos[l.level]}` : ''}`;
