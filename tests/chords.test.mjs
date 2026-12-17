@@ -17,6 +17,8 @@ function strumFrame(sfs, seed = 1) {
   for (let k = 0; k < out.length; k++) out[k] += (rnd() - 0.5) * 0.004;
   return { buf: out.slice(-4096), rate: SR };
 }
+// щипок начинается с шума: делаем его одинаковым от запуска к запуску, иначе проверка порога мигает
+{ let x = 20261217; Math.random = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; }; }
 test('состав аккордов', () => {
   const names = (c) => chordMidis(c).map((m) => midiToName(m).letter).join(' ');
   assert.deepEqual(Object.fromEntries(Object.keys(EASY_CHORDS).map((c) => [c, names(c)])), { Em: 'G B E', C: 'G C E', G7: 'G B F', Am: 'A C E', G: 'G B G' });
@@ -26,9 +28,9 @@ test('удар: свой аккорд отличается от чужого п�
   let wrong = 0, n = 0;
   for (const a of Object.keys(EASY_CHORDS)) for (const b of Object.keys(EASY_CHORDS)) {
     if (a === b) continue;
-    for (let seed = 1; seed <= 6; seed++) { const frame = strumFrame(EASY_CHORDS[a].sf, seed); n += 2; if (judgeStrum({ frame, chord: a, other: b }) === 'no') wrong++; if (judgeStrum({ frame, chord: b, other: a }) === 'yes') wrong++; }
+    for (let seed = 1; seed <= 20; seed++) { const frame = strumFrame(EASY_CHORDS[a].sf, seed); n += 2; if (judgeStrum({ frame, chord: a, other: b }) === 'no') wrong++; if (judgeStrum({ frame, chord: b, other: a }) === 'yes') wrong++; }
   }
-  assert.ok(wrong / n <= 0.03, `${wrong} из ${n}`);
+  assert.ok(wrong / n <= 0.01, `${wrong} из ${n}`);
 });
 test('палец не прижал струну: слышно, что звенит открытая', () => {
   let caught = 0; for (let seed = 1; seed <= 10; seed++) if (judgeStrum({ frame: strumFrame(OPEN_SHAPE, seed), chord: 'C', other: 'open' }) === 'no') caught++;

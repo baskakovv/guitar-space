@@ -14,14 +14,14 @@ function tone(buf, rate, freq) {
 
 /**
  * Сила ноты midi в кадре. masks — ноты, которые звучат в любом случае: обертоны, общие с ними, не считаем
- * (соль первой струны — это и второй обертон открытой третьей).
+ * (соль первой струны — это и второй обертон открытой третьей). Своих обертонов не осталось — null: такую ноту не измерить.
  */
 export function noteLevel({ buf, rate }, midi, masks = []) {
-  const f = midiToFreq(midi), taken = masks.flatMap((m) => [1, 2, 3, 4].map((h) => midiToFreq(m) * h));
+  const f = midiToFreq(midi), taken = masks.flatMap((m) => [1, 2, 3, 4, 5, 6].map((h) => midiToFreq(m) * h));
   let sum = 0, weight = 0;
   for (const [h, w] of PARTIALS) {
     if (taken.some((t) => Math.abs(t / (f * h) - 1) < CLASH)) continue;
     sum += w * tone(buf, rate, f * h); weight += w;
   }
-  return weight ? sum / weight : 0;
+  return weight ? sum / weight : null;
 }

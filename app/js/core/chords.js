@@ -16,6 +16,7 @@ export const CHORD_PARTS = ['shape', 'strings', 'strum', 'change'];
 export const MAX_WRONG = 6;  // столько неверных на одном месте — и идём дальше, без оценки за это место
 const STRUMS = 4;            // ударов подряд на один аккорд
 const SURE = 1.35;           // во столько раз своя нота громче чужой — уверены
+const HEARD = 0.2, SILENT = 0.08; // доля громкости общих струн: нота точно звенит / точно молчит
 
 const shape = (name) => (name === 'open' ? OPEN_SHAPE : EASY_CHORDS[name].sf);
 export const chordMidis = (name) => shape(name).map(sfToMidi);
@@ -32,7 +33,10 @@ export function judgeStrum({ frame = null, freq = null, chord, other }) {
     mine.forEach((m, i) => {
       if (his[i] === m) return;
       const a = noteLevel(frame, m, shared), b = noteLevel(frame, his[i], shared);
-      if (a > b * SURE) yes++; else if (b > a * SURE) no++;
+      if (a !== null && b !== null) { if (a > b * SURE) yes++; else if (b > a * SURE) no++; return; }
+      // одну из двух нот не измерить (она прячется в обертонах общей струны): решаем по тому, звенит ли другая
+      const loud = shared.reduce((s, x) => s + noteLevel(frame, x), 0) / (shared.length || 1), share = (a ?? b ?? 0) / (loud || 1);
+      if (share > HEARD) { if (a !== null) yes++; else no++; } else if (share < SILENT) { if (a !== null) no++; else yes++; }
     });
     return yes > no ? 'yes' : no > yes ? 'no' : 'unsure';
   }
