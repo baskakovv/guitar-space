@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStreak, createMissTracker } from '../app/js/ui/visuals/lane-fx.js';
+import { createStreak } from '../app/js/ui/visuals/lane-fx.js';
 
 test('серия: плашка на 5, 10; неверная нота и пропуск обнуляют', () => {
   const s = createStreak();
@@ -15,13 +15,4 @@ test('серия: плашка на 5, 10; неверная нота и проп
   assert.equal(s.hit(), 5, 'после неверной ноты счёт заново');
   s.miss();
   assert.equal(s.count, 0, 'пропуск тоже обнуляет');
-});
-
-test('просроченные ноты: без отметки, старше grace; каждая выдаётся один раз', () => {
-  const evs = [0, 1, 2, 3].map((beat) => ({ beat }));
-  const states = new Map([[1, 'hit']]);
-  const t = createMissTracker();
-  assert.deepEqual(t.since(evs, states, 3.5, 1), [0, 2]);
-  assert.deepEqual(t.since(evs, states, 3.5, 1), []);
-  assert.deepEqual(t.since(evs, states, 5, 1), [3]);
 });

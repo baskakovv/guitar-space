@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, clampTagX, fingerFor, fingersUsed, ANIMALS } from '../app/js/ui/visuals/geometry.js';
+import { fretX, noteCenterX, stringY, sequenceToEvents, rhythmSyllable, restString, fingerFor, fingersUsed, ANIMALS } from '../app/js/ui/visuals/geometry.js';
 import { validateLesson } from '../app/js/core/lesson.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -177,12 +177,6 @@ test('рука: большой палец рядом с указательным
   assert.deepEqual(Object.keys(handLayout('right').fingers), ['k', 'a', 'm', 'i']);
 });
 
-test('clampTagX: метка рано/вовремя/поздно не вылезает за дорожку', () => {
-  assert.equal(clampTagX(500, 100, 64, 640), 500);
-  assert.equal(clampTagX(70, 100, 64, 640), 114);       // CLIP_X + w/2
-  assert.equal(clampTagX(630, 100, 64, 640), 590);      // VB_W − w/2
-});
-
 import { bubbleLines, bubbleMode } from '../app/js/ui/bubble-pos.js';
 test('реплика: центр, пока влезает в три строки; иначе широкая полоса, но не во время прогона', () => {
   assert.equal(bubbleLines(32, 32), 1);
@@ -227,19 +221,4 @@ test('палец аккорда стоит над верхней нотой', ()
   const ch = { sf: ['3-0', '1-0'] };
   assert.equal(noteChips(ch, 1, 'i').right, 'i');
   assert.equal(noteChips(ch, 0, 'i').right, null);
-});
-
-test('дорожка aspect: viewBox шире по заданному отношению, высота прежняя; без aspect — 1000', async () => {
-  const { fakeDom, findAll } = await import('./fixtures/fake-dom.mjs');
-  const mk = fakeDom();
-  globalThis.document.createElementNS = (_ns, tag) => mk(tag);
-  globalThis.requestAnimationFrame ??= () => 0;
-  const ev = { sf: ['2-1'], beat: 0, durBeats: 1 };
-  const box = (opts) => { const host = mk('div'); createLane(host, { events: [ev], beatsPerBar: 4, ...opts }); const svg = findAll(host, (e) => e.tag === 'svg')[0]; return svg.attrs.viewBox.split(' ').map(Number).slice(2); };
-  const [wA, hA] = box({});
-  const [wB, hB] = box({ aspect: 4 });
-  assert.equal(wA, 1000);
-  assert.equal(hB, hA);
-  assert.equal(wB, Math.round(hA * 4));
-  assert.equal(box({ aspect: 1 })[0], 1000);
 });

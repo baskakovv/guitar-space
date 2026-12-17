@@ -96,8 +96,6 @@ export function bestRecord(prev, { accuracy, tempo }) {
 const stringOf = (e) => parseSF(e.sf[0]).string;
 /** Карта пальцев по струнам. Только открытые «в/н» (1-я и 3-я) → {3:'p', 1:'im'}; иначе по струне, как в R3. */
 export const defaultFinger = defaultFingerMap; // одна карта пальцев для песни и для дорожки (geometry.js)
-/** Подписи кружков дорожки у песен: номер лада с пальцами (стандарт табулатуры + подсказки поверх). */
-export const SONG_LABELS = 'fingers';
 /** Палец на каждой ноте партии (im чередуется непрерывно по всем нотам струны). */
 export function songFingers(events, spec) { return fingerFor(spec, events.map(stringOf), 1); }
 // ---------- расписание звуков ----------

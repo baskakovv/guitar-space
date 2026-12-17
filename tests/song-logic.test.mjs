@@ -8,7 +8,7 @@ import { midiToFreq } from '../app/js/core/notes.js';
 import { emptyState, parse, recordSong } from '../app/js/store/progress.js';
 import {
   classifyTiming, createWaitLogic, toggleLoopBar, loopPass, tempoAdvice, bestRecord,
-  songFingers, defaultFinger, SONG_LABELS, scheduleItems, matchOnset,
+  songFingers, defaultFinger, scheduleItems, matchOnset,
   dropLeaks, leakItems, firstBarNo, isFullSong, defaultTogether,
 } from '../app/js/steps/song-logic.js';
 

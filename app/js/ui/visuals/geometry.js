@@ -104,8 +104,6 @@ export function fitScale(contentW, contentH, hostW, hostH) {
   return Math.min(1, hostH / contentH, hostW / contentW);
 }
 
-/** Центр метки шириной w, зажатый в видимую часть дорожки [clipX + w/2, vbW − w/2]. */
-export function clampTagX(x, w, clipX, vbW) { return Math.min(vbW - w / 2, Math.max(clipX + w / 2, x)); }
 
 // ---------- пальцы на нотах дорожки ----------
 const evString = (e) => parseInt(String(e.sf[0]).split('-')[0], 10);

@@ -62,13 +62,10 @@
 .lane-note[data-state="wrong"] .lane-note-text { fill: #fff; }
 .lane-note[data-state="wrong"] .cross { display: inline; }
 .lane-note[data-state="wrong"] .body { animation: lane-shake .4s ease-in-out; }
-.lane-note.fx-quiet .body { animation: none; }
-.lane-streak { font-size: 40px; font-weight: 900; fill: #3ddc84; stroke: #0a1030; stroke-width: 6px; paint-order: stroke; text-anchor: middle; }
 .lane-note[data-state="miss"] { opacity: .4; }
 .lane-note[data-state="miss"] .dot { fill: #8a8fa3; stroke: #aab; }
 .lane-note[data-state="miss"] .lane-note-text { fill: #2b2f44; }
 .lane-nowline { stroke: #ffe27a; stroke-width: 4; }
-.lane-count { position: absolute; left: 6%; top: 50%; transform: translateY(-50%); width: 18%; text-align: center; font-size: 120px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 24px #4cc9f0, 0 4px 0 rgba(0, 0, 0, .4); pointer-events: none; opacity: 0; }
 @keyframes lane-next { 0%, 100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.12); opacity: 1; } }
 @keyframes lane-hit { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes lane-shake { 0%, 100% { translate: 0; } 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
