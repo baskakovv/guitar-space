@@ -1,5 +1,6 @@
 // Модель песен: загрузка и проверка, временная шкала, виртуальный оркестр.
 import { sfToMidi } from './notes.js';
+import { checkHarmony } from './harmony.js';
 
 export const LEVELS = ['green', 'yellow', 'red'];
 /** Приёмы левой руки у ноты: h — молоточек, p — сдёргивание, b — подтяжка (semis — на сколько полутонов). */
@@ -27,6 +28,7 @@ export function loadSong(json) {
   const need = song.meter[0];
   const etude = song.kind === 'etude';
   if (song.kind !== undefined && !etude) throw new Error(`Песня ${song.id}: неизвестный kind «${song.kind}»`);
+  checkHarmony(song);
   let levels = LEVELS;
   if (etude) { // этюд: один или три уровня, оркестра нет — звучат только щелчки
     levels = LEVELS.filter(l => song.bars?.[l] !== undefined);
@@ -57,6 +59,7 @@ export function loadSong(json) {
   return song;
 }
 
+export const formLengthOf = (song, level) => formOf(song, level).length;
 function formOf(song, level) {
   const f = song.form;
   if (Array.isArray(f)) return f;
@@ -67,8 +70,8 @@ function formOf(song, level) {
 const SYLLABLES = { 0.5: 'ти', 1: 'та', 1.5: 'та·', 2: 'та-а', 3: 'та-а-а', 4: 'та-а-а-а' };
 export function syllable(d) { return SYLLABLES[d] ?? 'та'; }
 
-// Раскладка тактов формы по долям (внутренняя): [{bar, formIdx, start, len, pickup}]
-function layout(song, level, opts = {}) {
+/** Раскладка тактов формы по долям: {placed: [{bar, formIdx, start, len, pickup}], countInBeats, beatsPerBar, totalBeats}. */
+export function layout(song, level, opts = {}) {
   const countInBars = opts.countInBars ?? 1;
   const beatsPerBar = song.meter[0];
   const countInBeats = countInBars * beatsPerBar;
