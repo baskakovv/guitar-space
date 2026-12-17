@@ -5,7 +5,9 @@ import { h } from '../ui/screens.js';
 import { s } from '../ui/visuals/svg.js';
 import { renderFretboard } from '../ui/visuals/fretboard.js';
 import { freqToMidi, sfToMidi, parseSF, midiToName } from '../core/notes.js';
-import { createMelt, meltLeftFinger, meltBoard } from './melt-logic.js';
+import { createMelt, meltMarks, meltBoard } from './melt-logic.js';
+import { practiced } from './practice.js';
+import { skillId, hintFor } from '../core/skills.js';
 import { IMG_W, IMG_H, ICE_BOX, TREE_BOX, coverMap, imageToScreen, treeLightPoints } from './melt-fx.js';
 import { kidPlayed } from '../core/match.js';
 import { ensureMic, micOk, listen, voiceTalking, createManual } from './mic-util.js';
@@ -103,6 +105,8 @@ export async function run(stage, step, app, ui) {
   // пока открыта карточка «нажми — объясню», отсчёт стоит; после «Понятно» — заново 20 с
   ui.onExplain?.({ pause: stopIdle, resume: () => { if (!busy && !melt.isDone()) armIdle(); } });
   let saidFretted = false;
+  // заправка (hints: 'fade'): знакомую ноту ребёнок вспоминает сам, в уроках подсказка всегда полная
+  const marksFor = (sf) => meltMarks(sf, step.hints === 'fade' ? hintFor(app.progress.get().skills, skillId.note(sf)) : 0, wrongs);
   function showTarget() {
     wrongs = 0; armIdle();
     const sf = melt.current();
@@ -117,13 +121,13 @@ export async function run(stage, step, app, ui) {
     floeHost.replaceChildren(f, lab);
     floeHost.className = 'mt-floe appear';
     // нота с ладом: показываем, куда прижать и каким пальцем левой руки
-    const finger = meltLeftFinger(sf);
     fbHost.hidden = !board;
     if (board) {
       fb ??= renderFretboard(fbHost, { frets: 4, labels: 'none', compact: true, namePill: false, neckOnly: true });
-      fb.setMarks([{ sf, finger }]);
+      fb.setMarks(marksFor(sf));
     }
-    if (fret > 0 && !saidFretted && common.melt?.fretted) { saidFretted = true; ui.say(common.melt.fretted); }
+    // реплика зовёт смотреть на квадратик — говорим её, только пока он на грифе есть
+    if (fret > 0 && !saidFretted && common.melt?.fretted && marksFor(sf)[0]?.finger) { saidFretted = true; ui.say(common.melt.fretted); }
   }
   function drops(host, n = 6) {
     for (let i = 0; i < n; i++) {
@@ -144,13 +148,15 @@ export async function run(stage, step, app, ui) {
   const done = new Promise((r) => { finished = r; });
   function feedMidi(midi) {
     if (busy || melt.isDone()) return;
-    const r = melt.feed(midi);
+    const cur = melt.current(), r = melt.feed(midi);
     if (r === 'wrong') {
       floeHost.classList.remove('shake'); void floeHost.offsetWidth; floeHost.classList.add('shake');
       if (++wrongs >= 3 && !micOk(app)) manual.show();
+      if (wrongs === 2) fb?.setMarks(marksFor(cur));
     } else if (r === 'melt') {
       busy = true;
       stopIdle();
+      practiced(app, skillId.note(cur), wrongs < 2);
       app.audio.synth.chime('melt');
       floeHost.className = 'mt-floe melting';
       drops(floeHost); iceDrops();

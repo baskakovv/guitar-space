@@ -1,0 +1,64 @@
+// Машинное отделение: новый урок ждёт топлива, знакомые игры наполняют бак (app/js/ui/fuel.js, вход в урок в lesson-player.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fakeDom, textOf, byLabel } from './fixtures/fake-dom.mjs';
+fakeDom();
+const { initScreens, showScreen, registerScreen } = await import('../app/js/ui/screens.js');
+const { registerLesson } = await import('../app/js/ui/lesson-player.js');
+const { registerFuel, fuelRun } = await import('../app/js/ui/fuel.js');
+const P = await import('../app/js/store/progress.js');
+
+const D = '2026-12-17', IDS = ['K4', 'K5', 'K6', 'Z1', 'Z2', 'Z3', 'Z4'];
+const read = (f) => JSON.parse(readFileSync(new URL(`../app/content/${f}`, import.meta.url), 'utf8'));
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms = 1500) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('не дождались'); await tick(5); } };
+function makeApp({ micState = 'ok' } = {}) {
+  let s = P.emptyState(); for (const id of IDS) s = P.completeLesson(s, id, 3, '2026-12-13');
+  const said = [];
+  return { said, dev: false, silent: true, today: () => D, mic: { state: micState, on: () => () => {}, start() {} }, voice: { stop() {}, prefetch() {} },
+    akkordiy: { pose() {}, say: async (l) => { said.push(l.id); }, clear() {}, show() {}, hide() {} }, audio: { synth: { chime() {}, cancel() {} } },
+    progress: { get: () => s, update: (f) => { s = f(s); } },
+    content: { common: read('common.json'), planets: read('planets.json'), lesson: async (id) => read(`lessons/${id}.json`), song: async (id) => read(`songs/${id}.json`) } };
+}
+/** Прогон заправки: каждая игра длится `sec` и даёт оценку `score`. */
+function runWith(app, { sec = 100, score = 1, left = null } = {}) {
+  let t = 0; const games = [], went = [];
+  const el = document.createElement('section');
+  const play = async (id, o) => { games.push(o.inline.steps[0]); t += sec * 1000; return { left: games.length === left, scores: [score] }; };
+  const p = fuelRun(el, { then: 'Z5' }, app, { play, clock: () => t, go: (...a) => went.push(a), pause: 0 });
+  return { el, games, went, p, start: async () => { await until(() => byLabel(el, 'Заправить')); byLabel(el, 'Заправить').click(); await p; } };
+}
+
+test('новый урок с пустым баком открывает машинное отделение, с полным — сам урок', async () => {
+  const app = makeApp(), root = document.createElement('div'); let fuel = null;
+  initScreens(root, app); registerLesson(); registerScreen('fuel', { mount: (el, params) => { fuel = params; } });
+  await showScreen('lesson', { lessonId: 'Z5' });
+  assert.equal(document.body.dataset.screen, 'fuel'); assert.deepEqual(fuel, { then: 'Z5' });
+  fuel = null; showScreen('lesson', { lessonId: 'Z2' }); await tick(60); assert.equal(fuel, null, 'повтор — без топлива');
+  app.progress.update((s) => P.addFuel(s, 150)); showScreen('lesson', { lessonId: 'Z5' }); await tick(60); assert.equal(fuel, null); assert.equal(document.body.dataset.screen, 'lesson');
+  await showScreen('home');
+});
+test('знакомые игры наполняют бак, и корабль летит к уроку', async () => {
+  const app = makeApp(), r = runWith(app, { sec: 80 }); await r.start();
+  assert.equal(r.games.length, 2); assert.deepEqual(r.went, [['lesson', { lessonId: 'Z5' }]]);
+  assert.equal(app.progress.get().fuel.sec, 160); assert.ok(app.said.includes('C-fuel-full'));
+  assert.ok(r.games.every((g) => g._fuel));
+});
+test('набор кончился, а бак не полон — собирается новый, другой', async () => {
+  const app = makeApp(), r = runWith(app, { sec: 30 }); await r.start();
+  assert.equal(r.games.length, 5); assert.notDeepEqual(r.games.slice(0, 3).map((g) => g.type), r.games.slice(3).map((g) => g.type));
+});
+test('ушёл домой — набранное осталось', async () => {
+  const app = makeApp(), r = runWith(app, { sec: 80, left: 2 }); await r.start();
+  assert.deepEqual(r.went, [['home', {}]]); assert.equal(app.progress.get().fuel.sec, 80);
+});
+test('оценок нет вообще (шаги падают) — ребёнок не застревает', async () => {
+  const app = makeApp(), r = runWith(app, { score: null }); await r.start();
+  assert.ok(r.games.length <= 8); assert.deepEqual(r.went, [['lesson', { lessonId: 'Z5' }]]);
+});
+test('без микрофона засчитывается время игры', async () => {
+  const app = makeApp({ micState: 'denied' }), r = runWith(app, { score: null, sec: 100 }); await r.start();
+  assert.equal(r.games.length, 2);
+});
+test('регистрация экрана', () => { registerFuel(); assert.ok(textOf(document.createElement('div')) === ''); });

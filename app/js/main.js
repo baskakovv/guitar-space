@@ -23,6 +23,7 @@ import { registerTrainings } from './ui/trainings.js';
 import { validateTrainings } from './core/lesson.js';
 import { registerSoundcheck } from './ui/soundcheck.js';
 import { registerSongbook } from './ui/songbook.js';
+import { registerFuel } from './ui/fuel.js';
 import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
@@ -123,6 +124,7 @@ async function boot() {
   registerTrainings();
   registerSoundcheck();
   registerSongbook();
+  registerFuel();
   globalThis.app = app; // для отладки и проверок в консоли
   keepAwake(); // экран не гаснет во время занятия (15 мин без касаний — отпускаем)
   installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)

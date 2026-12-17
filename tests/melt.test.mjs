@@ -58,3 +58,11 @@ test('meltBoard: гриф в льдине, если есть хоть одна �
   assert.equal(meltBoard(['1-0', '3-0']), false);
   assert.equal(meltBoard(['1-0', '2-1']), true);
 });
+
+test('подсказка на льду исчезает по мере успеха и возвращается после двух ошибок', async () => {
+  const { meltMarks } = await import('../app/js/steps/melt-logic.js');
+  assert.deepEqual(meltMarks('2-1', 0, 0), [{ sf: '2-1', finger: 1 }]);
+  assert.deepEqual(meltMarks('2-1', 1, 0), [{ sf: '2-1' }]);
+  assert.deepEqual(meltMarks('2-1', 2, 0), []); assert.deepEqual(meltMarks('2-1', 3, 1), []);
+  assert.deepEqual(meltMarks('2-1', 3, 2), [{ sf: '2-1', finger: 1 }]);
+});

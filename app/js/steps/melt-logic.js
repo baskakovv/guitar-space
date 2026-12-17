@@ -37,5 +37,11 @@ export function meltLeftFinger(sf) {
   return fret >= 1 && fret <= 4 ? fret : null;
 }
 
+/** Метка на грифе по уровню подсказки (core/skills.js): 0 — палец и лад, 1 — только лад, 2–3 — вспоминай сам; после двух ошибок подсказка возвращается. */
+export function meltMarks(sf, hint = 0, wrongs = 0) {
+  if (wrongs >= 2 || hint <= 0) return [{ sf, finger: meltLeftFinger(sf) }];
+  return hint === 1 ? [{ sf }] : [];
+}
+
 /** Показывать ли гриф в шаге льдины: да, если хоть одна цель — нота с ладом (тогда во всех раундах). */
 export const meltBoard = (targets) => targets.some((sf) => parseSF(sf).fret > 0);

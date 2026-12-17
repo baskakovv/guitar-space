@@ -17,6 +17,7 @@ export function emptyState() {
     songs: {},
     trainings: {},
     skills: {}, // что выходит, а что нет: core/skills.js
+    fuel: { sec: 0 }, // набранное топливо: core/fuel.js
     stringsCheckedDay: null,
     dayPick: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
@@ -73,6 +74,9 @@ export function recordTraining(s, id, { stars, accuracy, tempo, dateISO }) {
 
 /** Попытка сыграть знакомое (нота, ритм, кусочек, аккорд): id — из skillId. */
 export const practice = (s, id, ok, dateISO) => ({ ...s, skills: recordSkill(s.skills ?? {}, id, ok, dateISO) });
+
+/** Заправка: сколько секунд знакомого сыграно. */
+export const addFuel = (s, sec) => ({ ...s, fuel: { sec: Math.max(0, (s.fuel?.sec ?? 0) + (Number.isFinite(sec) ? sec : 0)) } });
 
 /** День в копилку (уникально, не убывает). */
 export function addDay(s, dateISO) {
@@ -154,6 +158,7 @@ export function completeLesson(s, lessonId, stars, dateISO) {
     done: { ...s.done, [lessonId]: entry },
     days: s.days.includes(dateISO) ? [...s.days] : [...s.days, dateISO],
     xp: s.xp + gain,
+    fuel: old ? (s.fuel ?? { sec: 0 }) : { sec: 0 }, // новый урок сжигает бак, повтор — нет
     current: null,
   };
 }
@@ -250,6 +255,7 @@ function normalize(o) {
     songs: cleanSongs(o.songs),
     trainings: cleanTrainings(o.trainings),
     skills: cleanSkills(o.skills),
+    fuel: { sec: isObj(o.fuel) && isNum(o.fuel.sec) ? Math.max(0, o.fuel.sec) : 0 },
     dayPick: isObj(o.dayPick) && typeof o.dayPick.date === 'string' && DAY.test(o.dayPick.date) && Array.isArray(o.dayPick.ids)
       ? { date: o.dayPick.date, ids: o.dayPick.ids.filter((x) => typeof x === 'string').slice(0, 3) } : null,
     stringsCheckedDay: typeof o.stringsCheckedDay === 'string' && DAY.test(o.stringsCheckedDay) ? o.stringsCheckedDay : null,

@@ -33,6 +33,8 @@ import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
 import { starsFromScores, navigate, blockSpans, resumeFrom, stepFingerprint, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { afterTrainingRun } from './trainings-logic.js';
+import { needsFuel, stepSkills } from '../core/fuel.js';
+import { practiced } from '../steps/practice.js';
 import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/progress.js';
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
@@ -329,7 +331,10 @@ async function run(lessonId, opts, app, hooks) {
       }
       if (out.kind === 'interrupt') ev = out.ev;
       else if (out.kind === 'error') { console.error(`Шаг ${i + 1} (${step.type}) упал`, out.e); crashed = true; }
-      else scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
+      else {
+        scores[i] = typeof out.r?.score === 'number' ? out.r.score : null;
+        if (scores[i] !== null) for (const id of stepSkills(step)) practiced(app, id, scores[i] >= 0.7);
+      }
     } catch (e) {
       console.error('Плеер: шаг не запустился', e);
       crashed = true;
@@ -421,6 +426,8 @@ async function lessonScreen(el, params, app) {
     return;
   }
   if (mine.signal.aborted) return; // экран сменился, пока грузился файл урока: не запускаем плеер на чужом экране
+  // новый урок ждёт топлива: сначала знакомые игры (ui/fuel.js)
+  if (!dev && app.content.planets.order.includes(lessonId) && needsFuel(app.progress.get(), lessonId, app.today())) { abort = null; return showScreen('fuel', { then: lessonId }); }
   app.akkordiy.pose('wave');
   const res = await playLesson(lessonId, { fromStep: params.step, el, file, dev, signal: mine.signal }, app);
   if (mine.signal.aborted) return; // экран уже сменился (например, уход через unmount)

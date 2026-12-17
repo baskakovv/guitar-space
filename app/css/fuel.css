@@ -1,0 +1,8 @@
+/* Машинное отделение: бак с топливом */
+.fuel-room { position: absolute; inset: 96px 48px 24px min(46%, 600px); /* слева стоит Аккордий со своим облачком */ display: flex; align-items: center; justify-content: center; gap: 40px; }
+.fuel-tank { flex: none; position: relative; width: 200px; height: min(440px, 62vh); border-radius: 40px; overflow: hidden; border: 6px solid #cfe6ff; background: rgba(6, 12, 44, .8); box-shadow: inset 0 0 40px rgba(76, 201, 240, .35), 0 12px 40px rgba(0, 0, 0, .45); }
+.fuel-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(180deg, #ffe27a, #ff9f1c 60%, #ff5d3b); transition: height 1.2s cubic-bezier(.3, 1.2, .5, 1); }
+.fuel-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.fuel-tank.full { border-color: #ffe27a; box-shadow: 0 0 46px rgba(255, 190, 60, .75); }
+.fuel-start { min-height: 96px; }
+@media (prefers-reduced-motion: reduce) { .fuel-fill { transition: none; } }
