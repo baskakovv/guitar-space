@@ -137,8 +137,10 @@ export async function run(stage, step, app, ui) {
       youBox.replaceChildren(h('div', { class: 'echo-who' }, '🧒 Ты'), you.el);
       youBox.classList.remove('good', 'bad');
       if (attempt === 1 && p === 0) ui.say(L.listen);
+      ui.cue?.('listen', { big: false });
       await playSample(pattern, cs, sample.nodes, totalBeats);
       if (!ui.alive()) return { score: null };
+      ui.cue?.(isString ? 'guitar' : 'clap', { big: p === 0 && attempt === 1 });
       await ui.say(L.turn, 'guitar'); // окно ребёнка открываем, когда Аккордий договорил: иначе первые хлопки теряются
       if (!ui.alive()) return { score: null };
       phase = 'you';

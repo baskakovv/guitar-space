@@ -10,15 +10,16 @@ const cls = (root, c) => findAll(root, (e) => String(e.className).split(' ').inc
 
 test('у каждого шага свой знак', () => {
   for (const type of ['play', 'song', 'melt', 'meteors', 'chord', 'checkStrings', 'record', 'tune']) assert.equal(cueOf({ type }), 'guitar', type);
-  assert.equal(cueOf({ type: 'echo', input: 'string' }), 'guitar'); assert.equal(cueOf({ type: 'echo', input: 'clap' }), 'clap');
+  for (const input of ['string', 'clap']) assert.equal(cueOf({ type: 'echo', input }), 'listen', 'первым играет Аккордий');
   assert.equal(cueOf({ type: 'pulse', action: 'clap' }), 'clap'); assert.equal(cueOf({ type: 'pulse', action: 'tap' }), 'tap'); assert.equal(cueOf({ type: 'pulse', action: 'step' }), null);
   assert.equal(cueOf({ type: 'sing' }), 'sing'); for (const type of ['say', 'quiz', 'finish', 'video', 'ear', 'checklist', 'mistake', 'soon']) assert.equal(cueOf({ type }), null, type);
+  assert.equal(cueOf({ type: 'song', perform: true }), 'listen', 'сначала «Смотри»'); assert.equal(cueOf({ type: 'song', perform: true, concert: true }), 'guitar'); assert.equal(cueOf({ type: 'song', listenOnly: true }), 'listen');
   assert.equal(cueOf({ type: 'rhythm', ways: ['listen', 'clap'] }), null); // поезд сам говорит, когда что
 });
 test('ни один шаг готовых уроков не остался без решения', () => {
   for (const f of readdirSync('app/content/lessons')) for (const s of JSON.parse(readFileSync(`app/content/lessons/${f}`, 'utf8')).steps) { const c = cueOf(s); assert.ok(c === null || CUES[c], `${f} ${s.type}`); }
 });
-test('для каждого знака есть слово и реплика', () => { for (const k of ['clap', 'tap', 'sing', 'guitar']) { assert.equal(CUES[k].length, 2); assert.ok(common.cueLines[k].id); } });
+test('для каждого знака есть слово и реплика', () => { for (const k of ['listen', 'clap', 'tap', 'sing', 'guitar']) { assert.equal(CUES[k].length, 2); assert.ok(common.cueLines[k].id); } });
 function make() { const timers = [], said = [], host = document.createElement('div'), slot = document.createElement('div'); const cue = createCue({ host, slot, lines: common.cueLines, say: (l) => said.push(l.id), later: (ms, fn) => timers.push([ms, fn]) }); return { cue, host, slot, timers, said }; }
 test('сначала крупно, через две секунды — маленький в углу; нажатие повторяет голосом', () => {
   const t = make(); t.cue.show('guitar'); assert.match(textOf(t.host), /Играем на гитаре/); assert.equal(cls(t.host, 'cue-big').length, 1);
@@ -29,4 +30,7 @@ test('смена способа меняет знак, шаг без знака 
   const t = make(); t.cue.show('clap'); t.cue.show('sing'); assert.equal(cls(t.host, 'cue-big').length, 1); assert.match(textOf(t.host), /Поём/);
   t.timers[0][1](); assert.equal(cls(t.host, 'cue-big').length, 1, 'таймер прошлого знака новый не гасит');
   t.cue.show(null); assert.equal(cls(t.host, 'cue-big').length, 0); assert.equal(cls(t.slot, 'cue-small')[0].hidden, true); t.cue.show('sing', { big: false }); assert.equal(cls(t.host, 'cue-big').length, 0); assert.equal(cls(t.slot, 'cue-small')[0].hidden, false);
+});
+test('тот же знак второй раз крупно не всплывает', () => {
+  const t = make(); t.cue.show('guitar'); t.timers[0][1](); t.cue.show('guitar'); assert.equal(cls(t.host, 'cue-big').length, 0); t.cue.show('listen'); assert.match(textOf(t.host), /Слушаем/);
 });

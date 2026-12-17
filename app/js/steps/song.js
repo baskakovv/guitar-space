@@ -189,6 +189,7 @@ export async function run(stage, step, app, ui) {
   function setPhase(p, t) {
     phase = p;
     root.dataset.mode = p;
+    ui.cue?.(p === 'watch' ? 'listen' : 'guitar', { big: p === 'rehearse' }); // в «Смотри» ребёнок только слушает
     scene.phase(p === 'perform' ? `${PHASE_TAG[p]} · ${tempoText(t, songTempo())}` : PHASE_TAG[p]);
     rehLabel.textContent = p === 'rehearse' ? 'Ещё раз' : 'Репетиция';
     refreshCtl();

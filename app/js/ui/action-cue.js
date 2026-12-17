@@ -1,14 +1,15 @@
 // Знак «что делать»: ребёнок сразу видит, хлопать сейчас, стучать, петь или играть на гитаре. Сначала крупно, потом маленьким вверху.
 import { h } from './screens.js';
 
-export const CUES = { clap: ['👏', 'Хлопаем'], tap: ['👆', 'Стучим по экрану'], sing: ['🎤', 'Поём'], guitar: ['🎸', 'Играем на гитаре'] };
+export const CUES = { listen: ['👂', 'Слушаем'], clap: ['👏', 'Хлопаем'], tap: ['👆', 'Стучим по экрану'], sing: ['🎤', 'Поём'], guitar: ['🎸', 'Играем на гитаре'] };
 export const BIG_MS = 2000;
 const GUITAR = new Set(['play', 'song', 'melt', 'meteors', 'chord', 'checkStrings', 'record', 'tune']);
 
 /** Чем ребёнок отвечает в этом шаге; null — гитара и ладоши не нужны или шаг показывает способ сам (rhythm). */
 export function cueOf(step) {
+  if (step.type === 'song' && (step.listenOnly || (step.perform && !step.concert))) return 'listen'; // сначала «Смотри»
   if (GUITAR.has(step.type)) return 'guitar';
-  if (step.type === 'echo') return step.input === 'string' ? 'guitar' : 'clap';
+  if (step.type === 'echo') return 'listen'; // первым играет Аккордий, дальше знак меняет сам шаг
   if (step.type === 'pulse') return step.action === 'clap' || step.action === 'tap' ? step.action : null;
   return step.type === 'sing' ? 'sing' : null;
 }
@@ -27,6 +28,7 @@ export function createCue({ host, slot, lines, say, later }) {
   }
   return {
     show(k, { big: large = true } = {}) {
+      if (k && k === kind) return; // тот же способ — крупно не повторяем
       kind = k && CUES[k] ? k : null; small.hidden = !kind; turn++;
       if (!kind) { shrink(); return; }
       small.textContent = CUES[kind][0];
