@@ -79,6 +79,10 @@
       "tempo": 76,
       "perform": true,
       "concert": true,
+      "ladder": [
+        65,
+        76
+      ],
       "guests": [
         "drums",
         "violin",
@@ -110,6 +114,10 @@
       "tempo": 80,
       "perform": true,
       "concert": true,
+      "ladder": [
+        70,
+        80
+      ],
       "guests": [
         "drums",
         "violin",

@@ -73,6 +73,10 @@
       "tempo": 76,
       "perform": true,
       "concert": true,
+      "ladder": [
+        65,
+        76
+      ],
       "guests": [
         "drums",
         "violin",
@@ -89,7 +93,7 @@
       "type": "say",
       "block": "song",
       "id": "C10-06",
-      "text": "Поклон! Теперь аккорды. Пусть зрители увидят, как пальцы меняются сами.",
+      "text": "Поклон! Теперь аккорды. Пусть зрители увидят, как ловко ты их меняешь.",
       "pose": "celebrate"
     },
     {
@@ -105,6 +109,10 @@
       "tempo": 60,
       "perform": true,
       "concert": true,
+      "ladder": [
+        50,
+        60
+      ],
       "guests": [
         "drums",
         "violin",
@@ -133,6 +141,10 @@
       "tempo": 80,
       "perform": true,
       "concert": true,
+      "ladder": [
+        70,
+        80
+      ],
       "guests": [
         "drums",
         "violin",
@@ -150,7 +162,7 @@
       "block": "song",
       "prompt": {
         "id": "C10-10",
-        "text": "Зрители кричат «бис»! Сыграй для альбома что хочешь."
+        "text": "Зрители кричат «бис», это значит «ещё»! Сыграй для альбома что хочешь."
       },
       "title": "Большой концерт",
       "seconds": 60

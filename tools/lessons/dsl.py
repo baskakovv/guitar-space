@@ -94,6 +94,7 @@ def mistake(block, text, right, wrong, explain, show=None, dad=None):
 def song(block, text, sid, level, bars=None, wait=False, tempo=None, guests=None, concert=False, strum=False, repeats=1, dad=None):
     return step('song', block, dad, prompt=line(text), song=sid, level=level, repeats=repeats, bars=list(bars) if bars else None, tempo=tempo,
                 practice='wait' if wait else None, perform=True if concert else None, concert=True if concert else None,
+                ladder=[round(tempo * .85 / 5) * 5, tempo] if concert else None,  # концерт сразу живой, а не на нижней ступени
                 guests=guests.split() if guests else None, finger='p' if strum else FINGERS)
 
 

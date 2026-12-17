@@ -9,5 +9,60 @@
       "style": 0.3,
       "use_speaker_boost": true
     }
+  },
+  "drums": {
+    "voice_id": "WjI86fpfl8uXMLwE4jEd",
+    "name": "Тактик — петух-барабанщик",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.4,
+      "similarity_boost": 0.8,
+      "style": 0.45,
+      "use_speaker_boost": true
+    }
+  },
+  "violin": {
+    "voice_id": "W2u3T0QDlmIxdKZTGX24",
+    "name": "Смычок — пёс-скрипач",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.8,
+      "style": 0.35,
+      "use_speaker_boost": true
+    }
+  },
+  "bass": {
+    "voice_id": "seDfYQpMJcSlsXZWKUfP",
+    "name": "Басик — ослик-контрабасист",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.8,
+      "style": 0.35,
+      "use_speaker_boost": true
+    }
+  },
+  "keys": {
+    "voice_id": "VyHxP2re4SUezyBo0Cm4",
+    "name": "Клавиша — сова-клавишница",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.45,
+      "similarity_boost": 0.8,
+      "style": 0.4,
+      "use_speaker_boost": true
+    }
+  },
+  "hush": {
+    "voice_id": "BrnpDCnOnCHzSA62k5jX",
+    "name": "Тишина — озорная тень",
+    "model_id": "eleven_multilingual_v2",
+    "settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.8,
+      "style": 0.3,
+      "use_speaker_boost": true
+    }
   }
 }

@@ -67,3 +67,9 @@ test('слова мультфильма не используются', () => {
   for (const l of all) for (const x of voiceLines(l)) assert.ok(!/бременск|трубадур|принцесс|ничего на свете/i.test(x.text), x.id);
 });
 test('новые слова словаря объясняются на этих планетах', () => assert.ok(terms.filter((t) => /^[RNPC]\d/.test(t.introducedAt)).length >= 14));
+
+test('концерт с оркестром начинается почти в полном темпе, а не на нижней ступени', () => {
+  for (const L of Object.values(lesson)) for (const s of L.steps.filter((x) => x.type === 'song' && x.concert)) {
+    assert.ok(Array.isArray(s.ladder) && s.ladder[0] >= s.tempo * 0.8 && s.ladder.at(-1) === s.tempo, `${L.id} ${s.song}: лесенка ${s.ladder} при темпе ${s.tempo}`);
+  }
+});

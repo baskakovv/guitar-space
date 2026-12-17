@@ -80,6 +80,10 @@
       "tempo": 56,
       "perform": true,
       "concert": true,
+      "ladder": [
+        50,
+        56
+      ],
       "guests": [
         "violin"
       ],
@@ -101,7 +105,7 @@
       "block": "song",
       "prompt": {
         "id": "N10-07",
-        "text": "Второй номер: «Ода к радости», обе первые фразы."
+        "text": "Второй номер: «Ода к радости». Играем две первые фразы."
       },
       "song": "oda",
       "level": "yellow",
@@ -113,6 +117,10 @@
       "tempo": 72,
       "perform": true,
       "concert": true,
+      "ladder": [
+        60,
+        72
+      ],
       "guests": [
         "drums",
         "violin"

@@ -11,6 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from lessons import kristallia, notia, pesennaya, ritmus  # noqa: E402
 
+# Слова, в которых голос ошибается ударением или буквой: на экране остаётся обычный текст, меняется только озвучка.
+SPEAK = {'Дворжак': 'Дво́ржак', 'затакт': 'зата́кт', 'досок': 'досо́к', 'пятом ладу': 'пятом ладу́', 'Буква «E» и маленькая «m»': 'Буква Е и маленькая эм'}
+
 
 def number(obj, prefix, at):
     """Номера реплик по порядку: R1-01, R1-02 …"""
@@ -21,6 +24,11 @@ def number(obj, prefix, at):
         if 'id' in obj and 'text' in obj:
             at += 1
             obj['id'] = f'{prefix}-{at:02d}'
+            say = obj.get('tts', obj['text'])
+            for word, spoken in SPEAK.items():
+                say = say.replace(word, spoken)
+            if say != obj['text']:
+                obj['tts'] = say
         for v in obj.values():
             if isinstance(v, (dict, list)):
                 at = number(v, prefix, at)
