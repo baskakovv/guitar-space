@@ -61,3 +61,14 @@ test('объяснение показывает поезд ритма и нот�
   assert.deepEqual(errs({ kind: 'train', pattern: 'ta ta', meter: 2 }), []); assert.ok(errs({ kind: 'train', pattern: 'ta bom', meter: 2 }).length);
   assert.deepEqual(errs({ kind: 'staff', notes: ['1-0'] }), []); assert.ok(errs({ kind: 'staff', notes: [] }).length);
 });
+test('сцена с готовой картинкой: музыканты уже на ней, отдельно стоит только Аккордий', async () => {
+  const { fakeDom, findAll } = await import('./fixtures/fake-dom.mjs'); document.createElement = fakeDom();
+  const { run } = await import('../app/js/steps/story.js'); let alive = true; const seen = [];
+  const stage = document.createElement('div'), app = { silent: true, akkordiy: { hide() {}, show() {} }, voice: { say: async () => {}, stop() {} }, audio: { synth: {} } };
+  const ui = { layout() {}, alive: () => alive, onCancel() {}, setNext: async () => {} };
+  const frames = [['hush', 'smile'], ['akk', 'wave']].map(([who, pose], i) => ({ who, pose, id: `C10-${i}`, text: 'а' }));
+  const done = run(stage, { type: 'story', bg: 'assets/bg/story-concert.webp', frames }, app, ui);
+  const shot = () => findAll(stage, (e) => /st-hero/.test(e.className ?? '') && !e.hidden).map((e) => e.src);
+  seen.push(shot()); await new Promise((r) => setTimeout(r, 1300)); seen.push(shot()); await done; alive = false;
+  assert.deepEqual(seen, [[], ['assets/akkordiy/wave.webp']]); assert.match(findAll(stage, (e) => /(^| )st( |$)/.test(e.className ?? ''))[0].className, /st-pic/);
+});

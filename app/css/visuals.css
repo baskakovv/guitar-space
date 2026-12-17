@@ -41,6 +41,9 @@
 .lane-badge-text { font-size: 26px; font-weight: 900; text-anchor: middle; }
 .lane-note-text { font-size: 26px; font-weight: 900; text-anchor: middle; pointer-events: none; }
 .lane-note-text.sm { font-size: 24px; }
+/* дорожка в объяснении: во всю сцену, иначе ноты не разглядеть */
+.show-holder > .lane { width: min(96%, 1180px); }
+@media (max-height: 700px) { .show-holder > .lane { width: min(84%, 760px); } }
 .lane-compact { border-radius: 22px; padding: 4px 6px 0; }
 .lane-compact .lane-syl { font-size: 26px; }
 .lane-compact .lane-note-text { font-size: 26px; }

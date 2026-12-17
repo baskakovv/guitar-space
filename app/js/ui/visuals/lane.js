@@ -100,7 +100,7 @@ export function createLane(el, { events, beatsPerBar, countInBeats = 0, labels =
       body.append(
         s('circle', { class: 'ring', r: R + 8, fill: 'none', stroke: '#fff', 'stroke-width': 4 }),
         s('circle', { class: 'dot', r: R, fill: color, stroke: '#fff', 'stroke-width': 3.5 }),
-        s('text', { class: `lane-note-text${txt.length > 2 ? ' sm' : ''}`, y: txt.length > 2 ? 8 : 9, fill: inkOn(color), text: txt }),
+        s('text', { class: `lane-note-text${txt.length > 3 ? ' xs' : txt.length > 2 ? ' sm' : ''}`, y: txt.length > 2 ? 8 : 9, fill: inkOn(color), text: txt }),
         s('g', { class: 'check', transform: `translate(${R - 2} ${-R + 2})` },
           s('circle', { r: 12, fill: '#3ddc84', stroke: '#fff', 'stroke-width': 3 }),
           s('path', { d: 'M-5.5 0.5 L-1.5 4.5 L6 -4', fill: 'none', stroke: '#fff', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })),

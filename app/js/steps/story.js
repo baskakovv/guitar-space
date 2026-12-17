@@ -14,7 +14,8 @@ export async function run(stage, step, app, ui) {
   const pic = { left: h('img', { class: 'st-hero st-left', alt: '', draggable: 'false' }), right: h('img', { class: 'st-hero st-right', alt: '', draggable: 'false' }) };
   for (const i of Object.values(pic)) { i.hidden = true; i.addEventListener('error', () => { i.hidden = true; }); }
   const name = h('div', { class: 'st-name' }), text = h('div', { class: 'st-text' }), dots = step.frames.map(() => h('i'));
-  const scene = h('div', { class: 'st', role: 'button', 'aria-label': 'Дальше' }, pic.left, pic.right, h('div', { class: 'st-bubble' }, name, text), h('div', { class: 'st-dots' }, dots));
+  const painted = /\/story-/.test(step.bg ?? ''); // на картинке сюжета герои уже нарисованы: отдельно стоит только Аккордий
+  const scene = h('div', { class: `st${painted ? ' st-pic' : ''}`, role: 'button', 'aria-label': 'Дальше' }, pic.left, pic.right, h('div', { class: 'st-bubble' }, name, text), h('div', { class: 'st-dots' }, dots));
   if (step.bg) scene.style.backgroundImage = `url(${step.bg})`;
   stage.append(scene);
 
@@ -24,7 +25,7 @@ export async function run(stage, step, app, ui) {
   for (const [i, f] of step.frames.entries()) {
     const side = f.who === 'akk' ? 'left' : cast.left === f.who ? 'left' : 'right';
     cast[side] = f.who;
-    pic[side].hidden = false; pic[side].src = heroSrc(f.who, f.pose);
+    if (!painted || f.who === 'akk') { pic[side].hidden = false; pic[side].src = heroSrc(f.who, f.pose); }
     for (const s of ['left', 'right']) pic[s].classList.toggle('st-dim', s !== side);
     scene.dataset.who = f.who; scene.dataset.side = side;
     name.textContent = HEROES[f.who].name; text.textContent = f.text;

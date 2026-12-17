@@ -24,7 +24,7 @@ function cells(pattern) {
 function row(cs, total, cls) {
   const el = h('div', { class: `echo-row ${cls}` });
   const nodes = cs.map((c) => {
-    const n = h('div', { class: `echo-dot k-${c.kind}` }, c.kind === 'rest' ? 'sh' : '');
+    const n = h('div', { class: `echo-dot k-${c.kind}` }, c.kind === 'rest' ? 'ш' : '');
     n.style.left = `${(c.beat / total) * 100}%`;
     n.style.width = `${(c.len / total) * 100}%`;
     el.append(n);
