@@ -201,6 +201,7 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
         if (!Array.isArray(s.ways) || !s.ways.length || !s.ways.every(w => RHYTHM_WAYS.includes(w))) err(`ways: ${RHYTHM_WAYS.join(' ')}`);
         else if (s.ways.includes('string') && !isStringNo(s.string)) err('для ways=string нужен string 1–6');
         if (s.rounds !== undefined && !(isInt(s.rounds) && s.rounds >= 1 && s.rounds <= 4)) err('rounds: целое 1..4');
+        for (const k of ['strict', 'quick']) if (s[k] !== undefined && typeof s[k] !== 'boolean') err(`${k}: true или false`);
         break;
       case 'meteors':
         line(s.prompt, 'prompt');

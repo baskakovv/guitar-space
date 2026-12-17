@@ -13,7 +13,7 @@ const cls = (root, c) => findAll(root, (e) => String(e.className).split(' ').inc
 
 function setup(step = {}, { mic = 'ok' } = {}) {
   fakeDom();
-  const subs = [], cancels = [], said = [], sounds = []; let alive = true, explain = null, next = null, timers = 0;
+  const subs = [], cancels = [], said = [], sounds = [], cues = []; let alive = true, explain = null, next = null, timers = 0;
   let s = emptyState();
   const synth = { click: (t, a) => sounds.push(['click', t, a]), clap: (t) => sounds.push(['clap', t]), pluck: (m, t) => sounds.push(['pluck', t, m]), chime() {}, cancel: () => sounds.push(['cancel']) };
   const app = { dev: false, silent: true, today: () => '2026-12-17', content: { common }, progress: { get: () => s, update: (f) => { s = f(s); } },
@@ -21,9 +21,9 @@ function setup(step = {}, { mic = 'ok' } = {}) {
     mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => { const i = subs.findIndex((x) => x[1] === f); if (i >= 0) subs.splice(i, 1); }; }, mute() {}, unmute() {}, listening() {} } };
   const ui = { alive: () => alive, hotkeys: { bind: () => () => {} }, layout() {}, pose() {}, showDadTip() {}, idleHint() {}, info: {}, lesson: null,
     onCancel: (f) => cancels.push(f), later: (ms, f) => { timers++; return setTimeout(() => { timers--; if (alive) f(); }, ms); }, onExplain: (x) => { explain = x; },
-    say: async (l) => { said.push(l.id); }, setNext: () => new Promise((r) => { next = r; }) };
+    say: async (l) => { said.push(l.id); cues.push(`«${l.id}»`); }, cue: (k) => cues.push(k), setNext: () => new Promise((r) => { next = r; }) };
   const stage = document.createElement('div');
-  const t = { stage, app, ui, said, sounds, subs, host: () => cls(stage, 'rt-host')[0], explain: () => explain, waiting: () => Boolean(next), finish: () => next(),
+  const t = { stage, app, ui, said, cues, sounds, subs, host: () => cls(stage, 'rt-host')[0], explain: () => explain, waiting: () => Boolean(next), finish: () => next(),
     step: { type: 'rhythm', prompt: { id: 'x', text: 'x' }, pattern: 'ta ta ta-a', meter: 4, tempo: 600, ways: ['tap'], ...step },
     onset: (tMs, freq = null) => subs.filter(([k]) => k === 'onset').forEach(([, f]) => f({ freq, tMs, rms: 0.2 })),
     cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
@@ -110,4 +110,20 @@ test('без микрофона «хлопай» и «играй» ждут кн
 test('уход посреди круга снимает слушателей и обрывает звук', async () => {
   const t = await start({ ways: ['clap'] }); await playing(t, 'clap'); t.cancel(); assert.equal(t.subs.length, 0);
   const n = t.sounds.length; await tick(200); assert.equal(t.sounds.filter(([k]) => k !== 'cancel').length, t.sounds.slice(0, n).filter(([k]) => k !== 'cancel').length);
+});
+test('дуэльный ход (quick): одна попытка, без объяснений и похвалы; строгий допуск не зависит от настройки', async () => {
+  const t = await start({ ways: ['tap'], quick: true, strict: true });
+  try {
+    const t0 = await playing(t, 'tap'); await at(t0 + 25); press(t); await until(() => t.waiting()); t.finish(); const r = await t.done;
+    assert.ok(r.score < 0.6); assert.equal(t.said.some((x) => /^C-rhythm-/.test(x)), false); assert.equal(cls(t.stage, 'rt-part')[0].dataset.state, 'miss', '25 мс из 100 — мимо строгих 20 %');
+  } finally { t.cancel(); }
+});
+test('знак «что делать» идёт за очередью: слушаем, хлопаем, стучим', async () => {
+  const t = await start({ ways: ['listen', 'clap', 'tap'] });
+  try { await playing(t, 'listen'); assert.deepEqual(t.cues.filter((c) => c?.[0] !== '«'), ['listen']); await playing(t, 'clap'); assert.equal(t.cues.filter((c) => c?.[0] !== '«').at(-1), 'clap'); } finally { t.cancel(); }
+});
+test('эхо: пока играет Аккордий — «слушаем», знак меняется вместе со словами «твоя очередь»', async () => {
+  const t = setup({ type: 'echo', input: 'string', string: 1, patterns: ['ta ta ta-a'], prompt: { id: 'x', text: 'x' } }); const { run } = await import('../app/js/steps/echo.js');
+  const p = run(t.stage, t.step, t.app, t.ui); p.catch((e) => { t.error = e; });
+  try { await until(() => { if (t.error) throw t.error; return t.cues.includes('guitar'); }); const k = t.cues.indexOf('guitar'); assert.ok(t.cues.indexOf('listen') < k); assert.equal(t.cues[k + 1], `«${common.echo?.turn?.id ?? t.cues[k + 1].slice(1, -1)}»`); } finally { t.cancel(); }
 });

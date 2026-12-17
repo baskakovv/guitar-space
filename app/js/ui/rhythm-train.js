@@ -10,7 +10,7 @@ function part(p, total) {
   const glyph = p.rest ? h('div', { class: 'rt-rest' }, 'ш') : tail ? h('div', { class: 'rt-line' })
     : h('div', { class: 'rt-note' }, h('i', { class: 'rt-stem' }), h('i', { class: 'rt-flag' }), h('i', { class: 'rt-head' }), h('i', { class: 'rt-dot' }));
   return h('div', { class: `rt-part k-${kind}${tail ? ' tail' : ''}${p.dur < 1 ? ' short' : ''}` }, glyph,
-    h('div', { class: 'rt-syl' }, p.rest ? 'тихо' : tail ? 'а' : kind === 'eighth' ? 'ти' : 'та'), h('div', { class: 'rt-badge' }));
+    h('div', { class: 'rt-syl' }, p.rest ? (p.dur < 1 ? '' : 'тихо') : tail ? 'а' : kind === 'eighth' ? 'ти' : 'та'), h('div', { class: 'rt-badge' }));
 }
 
 /** createTrain(parseRhythm(…)) → {el, at(beat), mark(idx, 'hit'|'early'|'late'|'miss'), reset(), destroy()}; idx — номер среди звучащих нот. */
@@ -26,7 +26,7 @@ export function createTrain(parsed) {
       if (!p.rest && p.from === undefined) byNote.set(p.note, el);
       return el;
     });
-    const beam = els.length === 2 && w.parts.every((p) => !p.rest && p.from === undefined);
+    const beam = els.length === 2 && w.parts.every((p) => !p.rest && p.from === undefined && sounding[p.note].dur === 0.5);
     const wagon = h('div', { class: `rt-wagon${w.beat === 0 ? ' strong' : ''}` }, h('div', { class: `rt-box${beam ? ' beam' : ''}` }, ...els), h('div', { class: 'rt-num' }, String(w.beat + 1)));
     (bars[w.bar] ??= []).push(wagon);
   });

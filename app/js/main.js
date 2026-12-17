@@ -24,6 +24,7 @@ import { validateTrainings } from './core/lesson.js';
 import { registerSoundcheck } from './ui/soundcheck.js';
 import { registerSongbook } from './ui/songbook.js';
 import { registerFuel } from './ui/fuel.js';
+import { registerRhythmHall } from './ui/rhythm-hall.js';
 import { explain } from './ui/explain.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
@@ -79,6 +80,7 @@ async function boot() {
     if (errs.length) { console.warn('trainings.json отклонён', errs); return { trainings: [] }; }
     return d;
   }).catch(() => ({ trainings: [] }));
+  const rhythms = await getJson('content/rhythms.json').catch(() => ({ kid: [], dad: [] })); // уровни Репетиционной
   const cache = new Map();
   const cached = (key, make) => {
     if (!cache.has(key)) cache.set(key, make().catch((e) => { cache.delete(key); throw e; }));
@@ -93,6 +95,7 @@ async function boot() {
       common,
       terms,
       trainings,
+      rhythms,
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
@@ -125,6 +128,7 @@ async function boot() {
   registerSoundcheck();
   registerSongbook();
   registerFuel();
+  registerRhythmHall();
   globalThis.app = app; // для отладки и проверок в консоли
   keepAwake(); // экран не гаснет во время занятия (15 мин без касаний — отпускаем)
   installMicDebug(app); // ?mic=1 — живая панель микрофона поверх игры (для папы при проблемах со звуком)

@@ -19,7 +19,7 @@ export const WAYS = { listen: ['👂', 'Слушай'], clap: ['👏', 'Хлоп
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common, L = common.rhythmLines;
-  const { meter = 4, string = 1, rounds = 1 } = step;
+  const { meter = 4, string = 1, rounds = 1, strict = false, quick = false } = step; // strict — допуск как у взрослых; quick — ход дуэли: одна попытка, без объяснений
   const parsed = parseRhythm(step.pattern, { meter });
   const total = parsed.totalBeats * rounds, perRound = parsed.onsets.length;
   const onsets = Array.from({ length: rounds }, (_, r) => parsed.onsets.map((b) => b + r * parsed.totalBeats)).flat();
@@ -46,7 +46,7 @@ export async function run(stage, step, app, ui) {
   let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [];
   const setPhase = (p) => { phase = p; host.dataset.phase = p; };
   setPhase('wait');
-  const tol = () => rhythmTolerances(app.progress.get().settings).pulse;
+  const tol = () => rhythmTolerances(strict ? { rhythmStrict: true } : app.progress.get().settings).pulse;
   const judge = () => judgeRhythm(onsets, hits, mpb, { startMs: t0, tol: tol() });
   const paint = (r, final) => { const now = (performance.now() - t0) / mpb, lap = Math.min(rounds - 1, Math.max(0, Math.floor(now / parsed.totalBeats))); r.notes.forEach((n, i) => { if (Math.floor(i / perRound) === lap && (final || n.state !== 'miss')) train.mark(i % perRound, n.state); }); };
   function hit(t) {
@@ -107,8 +107,8 @@ export async function run(stage, step, app, ui) {
   for (const w of step.ways) {
     if (!ui.alive()) return { score: null };
     way = w; chips.forEach((c) => c.classList.toggle('on', c.getAttribute('data-way') === w)); pad.hidden = w !== 'tap'; manual.hide();
-    ui.cue?.(w === 'string' ? 'guitar' : w === 'listen' ? null : w);
-    await ui.say(L[w], w === 'listen' ? 'explain' : 'guitar');
+    ui.cue?.(w === 'string' ? 'guitar' : w);
+    if (!quick) await ui.say(L[w], w === 'listen' ? 'explain' : 'guitar');
     if (!ui.alive()) return { score: null };
     const r = await attempt();
     if (!r) return { score: null };
@@ -119,7 +119,7 @@ export async function run(stage, step, app, ui) {
       continue;
     }
     let best = scoreOf(r);
-    if ((best ?? 0) < GOOD) {
+    if (!quick && (best ?? 0) < GOOD) {
       await ui.say(L.again, 'think');
       if (!ui.alive()) return { score: null };
       const r2 = await attempt();
@@ -130,7 +130,7 @@ export async function run(stage, step, app, ui) {
   }
   if (!ui.alive()) return { score: null };
   const score = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-  if (score !== null && score >= 0.85) await ui.say(L.good, 'celebrate'); else await ui.say(pick(common[score !== null && score < GOOD ? 'almost' : 'praise']), 'celebrate');
+  if (quick) { /* итог скажет дуэль */ } else if (score !== null && score >= 0.85) await ui.say(L.good, 'celebrate'); else await ui.say(pick(common[score !== null && score < GOOD ? 'almost' : 'praise']), 'celebrate');
   if (!ui.alive()) return { score: null };
   await ui.setNext();
   return { score };

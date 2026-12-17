@@ -1,0 +1,31 @@
+/* Репетиционная: вкладки, карточки уровней, дуэль */
+.rh-top { gap: 18px; }
+.rh-tabs { display: flex; gap: 12px; }
+.rh-tab { min-height: 72px; padding: 0 26px; border-radius: 36px; border: 3px solid #5d7be0; background: rgba(10, 16, 48, .86); color: #dbe6ff; font: inherit; font-size: 28px; font-weight: 800; }
+.rh-tab.on { background: linear-gradient(180deg, #ffe27a, #ffb21e); border-color: #fff3b0; color: #08112e; }
+.rh-grid { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-content: start; padding-bottom: 16px; }
+.rh-card { position: relative; min-height: 124px; padding: 12px 16px; display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 10px 12px; align-items: center; border-radius: 28px; border: 3px solid #7ef0d9; background: rgba(10, 16, 48, .9); color: #fff; font: inherit; text-align: left; }
+.rh-card:active { transform: scale(.98); }
+.rh-card.off { opacity: .6; border-style: dashed; border-color: #8ea4e0; }
+.rh-card.fresh { border-color: #ffe27a; box-shadow: 0 0 26px rgba(255, 200, 61, .55); }
+.rh-num { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2c3f95; font-size: 28px; font-weight: 900; }
+.rh-title { font-size: 25px; font-weight: 800; line-height: 1.1; }
+.rh-stars { font-size: 26px; color: #ffe27a; letter-spacing: 2px; text-align: right; }
+.rh-strip { grid-column: 1 / -1; display: flex; gap: 4px; height: 26px; width: 100%; }
+.rh-strip i { flex: 1 1 0; min-width: 0; border-radius: 9px; background: #ffc83d; }
+.rh-strip .d1 { background: #3fe0c6; } .rh-strip .d3 { background: #ff9a3d; } .rh-strip .d4, .rh-strip .d6 { background: #ff7cc0; } .rh-strip .d8 { background: #b693ff; }
+.rh-strip .rest { background: transparent; box-shadow: inset 0 0 0 2px rgba(159, 232, 255, .55); }
+.rh-strip .rh-nb { margin-left: 12px; }
+.rh-duel { width: 100%; padding-left: max(0px, calc(min(46vw, 600px) - 38vh - 8px)); /* слева — облачко Аккордия */ box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 26px; }
+.rh-board { display: flex; gap: 16px; }
+.rh-side { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: min(21px, 1.7vw); font-weight: 800; color: #dbe6ff; opacity: .75; white-space: nowrap; }
+.rh-side b { font-size: 32px; color: #fff; } .rh-side.on { opacity: 1; }
+.rh-tube { position: relative; width: min(84px, 7vw); height: min(340px, 46vh); border-radius: 48px; overflow: hidden; border: 5px solid #8ea4e0; background: rgba(6, 12, 44, .85); }
+.rh-side.on .rh-tube { border-color: #ffe27a; box-shadow: 0 0 34px rgba(255, 200, 61, .6); }
+.rh-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #7ef0d9, #22a98f); transition: height .9s cubic-bezier(.3, 1.2, .5, 1); }
+.rh-side.dad .rh-fill { background: linear-gradient(180deg, #ffc27a, #e2702f); }
+.rh-turn { flex: 1 1 0; max-width: 440px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 26px; box-sizing: border-box; border-radius: 34px; background: rgba(10, 16, 48, .88); border: 3px solid #5d7be0; }
+.rh-round { font-size: 24px; font-weight: 800; color: #aebcff; }
+.rh-who { font-size: 38px; font-weight: 900; text-align: center; color: #7ef0d9; } .rh-who.dad { color: #ffc27a; } .rh-who.draw { color: #ffe27a; }
+@media (max-height: 640px) { .rh-card { min-height: 104px; padding: 8px 14px; gap: 6px 10px; } .rh-title { font-size: 21px; } .rh-num { width: 44px; height: 44px; font-size: 23px; } .rh-strip { height: 20px; } .rh-tab { min-height: 60px; font-size: 24px; padding: 0 20px; } .rh-turn { gap: 14px; padding: 18px; } .rh-who { font-size: 31px; } }
+@media (prefers-reduced-motion: reduce) { .rh-fill { transition: none; } }

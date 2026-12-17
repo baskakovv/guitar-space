@@ -1,0 +1,34 @@
+{
+ "kid": [
+  {"id": "r01", "title": "Шаги", "pattern": "ta ta ta ta ta ta ta ta", "meter": 4, "tempo": 60},
+  {"id": "r02", "title": "Шаг и тишина", "pattern": "ta ta ta sh ta ta ta sh", "meter": 4, "tempo": 60},
+  {"id": "r03", "title": "Длинный шаг", "pattern": "ta ta ta-a ta ta ta-a", "meter": 4, "tempo": 65},
+  {"id": "r04", "title": "Большой слон", "pattern": "ta-a ta-a ta ta ta-a", "meter": 4, "tempo": 70},
+  {"id": "r05", "title": "Побежали", "pattern": "ta ta ti-ti ta ta ta ti-ti ta", "meter": 4, "tempo": 60},
+  {"id": "r06", "title": "Дождик", "pattern": "ti-ti ti-ti ta ta ti-ti ti-ti ta sh", "meter": 4, "tempo": 60},
+  {"id": "r07", "title": "Прятки", "pattern": "ta sh ta sh ti-ti ta sh ta", "meter": 4, "tempo": 65},
+  {"id": "r08", "title": "Качели", "pattern": "ta ta ta ta-a ta ta ta ta ta-a-a", "meter": 3, "tempo": 75},
+  {"id": "r09", "title": "Синий кит", "pattern": "ta-a-a-a ta ta ta-a", "meter": 4, "tempo": 75},
+  {"id": "r10", "title": "Марш", "pattern": "ta ti-ti ta ti-ti ta ta ta-a", "meter": 4, "tempo": 70},
+  {"id": "r11", "title": "Карусель", "pattern": "ta ti-ti ta ta ti-ti ta ta ta ta ta-a-a", "meter": 3, "tempo": 75},
+  {"id": "r12", "title": "Комета", "pattern": "ta.ti ta ta ti-ti ti-ti ta-a", "meter": 4, "tempo": 65}
+ ],
+ "dad": [
+  {"id": "d01", "title": "Ровные восьмые", "pattern": "ti-ti ti-ti ti-ti ti-ti ti-ti ti-ti ti-ti ta", "meter": 4, "tempo": 70},
+  {"id": "d02", "title": "Четверти и восьмые", "pattern": "ta ti-ti ti-ti ta ti-ti ta ta ti-ti", "meter": 4, "tempo": 80},
+  {"id": "d03", "title": "Пауза на «раз»", "pattern": "sh ta ta ta sh ti-ti ta ta", "meter": 4, "tempo": 75},
+  {"id": "d04", "title": "«Раз» молчит, бежим", "pattern": "sh ti-ti ti-ti ta sh ti-ti ti-ti ti-ti", "meter": 4, "tempo": 80},
+  {"id": "d05", "title": "Две тишины", "pattern": "ta sh ti-ti sh sh ta sh ti-ti", "meter": 4, "tempo": 80},
+  {"id": "d06", "title": "Нота с точкой", "pattern": "ta.ti ta ta ta.ti ta-a", "meter": 4, "tempo": 70},
+  {"id": "d07", "title": "Две точки подряд", "pattern": "ta.ti ta.ti ta.ti ta ta", "meter": 4, "tempo": 75},
+  {"id": "d08", "title": "Счёт на три", "pattern": "ta-a ta ta ta ta ta-a ta ta-a-a", "meter": 3, "tempo": 90},
+  {"id": "d09", "title": "Вальс с восьмыми", "pattern": "ta ti-ti ti-ti ta ti-ti ti-ti ta ta ti-ti ta-a-a", "meter": 3, "tempo": 85},
+  {"id": "d10", "title": "Точка на три", "pattern": "ta.ti ta ta.ti ti-ti ta.ti ta ta-a-a", "meter": 3, "tempo": 80},
+  {"id": "d11", "title": "Только «и»", "pattern": "ta sh-ti ta sh-ti ta sh-ti ti-ti ta", "meter": 4, "tempo": 70},
+  {"id": "d12", "title": "Синкопа", "pattern": "ti-ta-ti ta ta ti-ta-ti ta-a", "meter": 4, "tempo": 70},
+  {"id": "d13", "title": "Синкопа дважды", "pattern": "ti-ta-ti ti-ta-ti ti-ta-ti ta ta", "meter": 4, "tempo": 75},
+  {"id": "d14", "title": "Шаг к бою", "pattern": "ta ti-ti ta ti-ti ta ti-ti ti-ti ti-ti", "meter": 4, "tempo": 80},
+  {"id": "d15", "title": "Бой: вниз, вниз-вверх", "pattern": "ta ti-ti sh-ti ta ta ti-ti sh-ti ta", "meter": 4, "tempo": 75},
+  {"id": "d16", "title": "Бой целиком", "pattern": "ta ti-ti sh-ti ti-ti ta ti-ti sh-ti ti-ti", "meter": 4, "tempo": 85}
+ ]
+}

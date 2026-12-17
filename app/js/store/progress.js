@@ -18,6 +18,7 @@ export function emptyState() {
     trainings: {},
     skills: {}, // что выходит, а что нет: core/skills.js
     fuel: { sec: 0 }, // набранное топливо: core/fuel.js
+    rhythm: { kid: {}, dad: {} }, // Репетиционная: {id уровня: {best, stars}}; папины рекорды ни на что больше не влияют
     stringsCheckedDay: null,
     dayPick: null,
     settings: { unlockAll: false, latencyMs: 0, voiceVolume: 1, musicVolume: 1, tempoFactor: 1, fingerLegend: true, explainTaps: true, orchestraSolo: false, headphones: false, aec: null, measuredLatencyMs: null, inputId: null, inputLabel: null },
@@ -78,6 +79,13 @@ export const practice = (s, id, ok, dateISO) => ({ ...s, skills: recordSkill(s.s
 /** Заправка: сколько секунд знакомого сыграно. */
 export const addFuel = (s, sec) => ({ ...s, fuel: { sec: Math.max(0, (s.fuel?.sec ?? 0) + (Number.isFinite(sec) ? sec : 0)) } });
 
+/** Уровень Репетиционной сыгран: who — 'kid' | 'dad'. Рекорд только растёт; оценки не было — всё как есть. */
+export function recordRhythm(s, who, id, accuracy) {
+  if ((who !== 'kid' && who !== 'dad') || !isNum(accuracy)) return s;
+  const acc = Math.min(1, Math.max(0, accuracy)), prev = s.rhythm?.[who]?.[id], best = Math.max(prev?.best ?? 0, acc);
+  return { ...s, rhythm: { kid: {}, dad: {}, ...s.rhythm, [who]: { ...s.rhythm?.[who], [id]: { best, stars: Math.max(prev?.stars ?? 0, starsForAccuracy(acc)) } } } };
+}
+
 /** День в копилку (уникально, не убывает). */
 export function addDay(s, dateISO) {
   return s.days.includes(dateISO) ? s : { ...s, days: [...s.days, dateISO] };
@@ -129,6 +137,16 @@ export const saveDayPick = (s, dateISO, ids) => ({ ...s, dayPick: { date: dateIS
 
 export const markStringsChecked = (s, dateISO) => ({ ...s, stringsCheckedDay: dateISO });
 export const stringsCheckedToday = (s, dateISO) => s.stringsCheckedDay === dateISO;
+
+function cleanRhythm(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [id, r] of Object.entries(raw)) {
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype' || !isObj(r) || !isNum(r.best)) continue;
+    out[id] = { best: Math.min(1, Math.max(0, r.best)), stars: clampStars(r.stars) };
+  }
+  return out;
+}
 
 function cleanTrainings(raw) {
   const out = {};
@@ -255,6 +273,7 @@ function normalize(o) {
     songs: cleanSongs(o.songs),
     trainings: cleanTrainings(o.trainings),
     skills: cleanSkills(o.skills),
+    rhythm: { kid: cleanRhythm(o.rhythm?.kid), dad: cleanRhythm(o.rhythm?.dad) },
     fuel: { sec: isObj(o.fuel) && isNum(o.fuel.sec) ? Math.max(0, o.fuel.sec) : 0 },
     dayPick: isObj(o.dayPick) && typeof o.dayPick.date === 'string' && DAY.test(o.dayPick.date) && Array.isArray(o.dayPick.ids)
       ? { date: o.dayPick.date, ids: o.dayPick.ids.filter((x) => typeof x === 'string').slice(0, 3) } : null,
