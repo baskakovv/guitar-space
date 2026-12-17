@@ -26,6 +26,7 @@ import { registerSongbook } from './ui/songbook.js';
 import { registerFuel } from './ui/fuel.js';
 import { registerRhythmHall } from './ui/rhythm-hall.js';
 import { explain } from './ui/explain.js';
+import { createBand } from './audio/band.js';
 import { hotkeys } from './ui/hotkeys.js';
 import { buildTermMatcher } from './core/terms.js';
 import { installMicDebug } from './ui/mic-debug.js';
@@ -55,6 +56,7 @@ async function boot() {
   const playlog = createPlaylog(); // ноты приложения: их высота в микрофоне — не игра ребёнка
   const synth = createSynth(ctx, { output: master, playlog });
   const voice = createVoice({ ctx, output: master });
+  const band = createBand({ ctx, synth, playlog, getJson, getBytes: async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`Не загрузилось: ${url} (${r.status})`); return r.arrayBuffer(); } });
   // Подавление эха включено (обновление 13.12, раунд 2 проверен). false — путь «наушники»: сырой микрофон без фильтра и его гейтов.
   const AEC_ON = true;
   const mic = dev ? createFakeMic() : createMic(ctx, {
@@ -99,7 +101,7 @@ async function boot() {
       lesson: (id) => cached(`l:${id}`, () => getJson(`content/lessons/${id}.json`)),
       song: (id) => cached(`s:${id}`, () => getJson(`content/songs/${id}.json`).then(loadSong)),
     },
-    audio: { ctx, synth, master, ref: master.ref, playlog },
+    audio: { ctx, synth, band, master, ref: master.ref, playlog },
     voice,
     mic,
     akkordiy: null,

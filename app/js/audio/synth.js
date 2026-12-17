@@ -123,6 +123,21 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     playlog?.note(midiToFreq(midi), when, dur);
   }
 
+  /** Готовая запись (музыканты оркестра, audio/band.js): offset — откуда играть, dur — сколько звучит до мягкого конца. */
+  function sample(buffer, when, { rate = 1, gain = 0.5, dur = buffer.duration, offset = 0, release = 0.06 } = {}) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain(), end = when + dur;
+    g.gain.setValueAtTime(gain, when);
+    g.gain.setValueAtTime(gain, Math.max(when, end - release));
+    g.gain.linearRampToValueAtTime(0.0001, end);
+    src.connect(g).connect(out);
+    src.start(when, offset);
+    src.stop(end + 0.01);
+    track(src, when, g);
+  }
+
   function bell(midi, when, { gain = 0.3, dur = 0.7 } = {}) {
     const f = midiToFreq(midi);
     playlog?.note(f, when, dur);
@@ -213,5 +228,5 @@ export function createSynth(ctx, { output = getMaster(ctx), playlog = null } = {
     return m;
   }
 
-  return { pluck, bell, click, clap, chime, whoosh, lead, setMasterGain, cancel };
+  return { pluck, bell, sample, click, clap, chime, whoosh, lead, setMasterGain, cancel };
 }
