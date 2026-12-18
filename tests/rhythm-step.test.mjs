@@ -33,7 +33,7 @@ const start = async (step, opts) => { const t = setup(step, opts); const { run }
 const d = (t) => t.host()?.dataset ?? {};
 /** Дождаться круга нужным способом и вернуть время нулевой доли. */
 const playing = async (t, way, prev) => { await until(() => { if (t.error) throw t.error; return d(t).way === way && d(t).phase === 'play' && d(t).t0 !== prev; }); return Number(d(t).t0); };
-const press = (t) => cls(t.stage, 'rt-pad')[0].listeners.pointerdown.forEach((f) => f({ preventDefault() {} }));
+const press = (t) => t.host().listeners.pointerdown.forEach((f) => f({ preventDefault() {} })); // стучать можно по всему полю с поездом
 const at = async (ms) => { while (performance.now() < ms) await tick(0); };
 
 test('поезд: вагон на каждую долю, долгая нота тянется через два вагона, счёт под вагонами', async () => {
@@ -126,4 +126,17 @@ test('эхо: пока играет Аккордий — «слушаем», з�
   const t = setup({ type: 'echo', input: 'string', string: 1, patterns: ['ta ta ta-a'], prompt: { id: 'x', text: 'x' } }); const { run } = await import('../app/js/steps/echo.js');
   const p = run(t.stage, t.step, t.app, t.ui); p.catch((e) => { t.error = e; });
   try { await until(() => { if (t.error) throw t.error; return t.cues.includes('guitar'); }); const k = t.cues.indexOf('guitar'); assert.ok(t.cues.indexOf('listen') < k); assert.equal(t.cues[k + 1], `«${common.echo?.turn?.id ?? t.cues[k + 1].slice(1, -1)}»`); } finally { t.cancel(); }
+});
+test('как удобно (дуэль): чем начал круг, тем и играет — стук по планшету микрофон не засчитает второй раз', async () => {
+  const t = await start({ ways: ['any'], quick: true });
+  try {
+    const t0 = await playing(t, 'any'); await at(t0); press(t); t.onset(t0 + 150); // экран, потом «стук» в микрофон
+    await until(() => t.waiting()); t.finish(); const r = await t.done;
+    assert.ok(Math.abs(r.score - 1 / 3) < 1e-9, `счёт ${r.score}: микрофон после экрана не слушаем`);
+  } finally { t.cancel(); }
+  const m = await start({ ways: ['any'], quick: true });
+  try {
+    const t0 = await playing(m, 'any'); m.onset(t0); press(m); // начал хлопком — экран в этом круге не считается
+    await until(() => m.waiting()); m.finish(); assert.ok(Math.abs((await m.done).score - 1 / 3) < 1e-9);
+  } finally { m.cancel(); }
 });

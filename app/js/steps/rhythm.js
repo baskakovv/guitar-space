@@ -17,7 +17,7 @@ const START_MS = 300;  // запас до первого щелчка
 const GOOD = 0.6;      // ниже — предлагаем ещё одну попытку
 const ABORT = Symbol('abort');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-export const WAYS = { listen: ['👂', 'Слушай'], clap: ['👏', 'Хлопай'], tap: ['👆', 'Стучи'], string: ['🎸', 'Играй'] };
+export const WAYS = { listen: ['👂', 'Слушай'], clap: ['👏', 'Хлопай'], tap: ['👆', 'Стучи'], string: ['🎸', 'Играй'], any: ['🎵', 'Играй, хлопай или стучи'] };
 
 export async function run(stage, step, app, ui) {
   const common = app.content.common, L = common.rhythmLines;
@@ -37,7 +37,7 @@ export async function run(stage, step, app, ui) {
 
   const train = createTrain(parsed);
   const chips = step.ways.map((w) => h('div', { class: 'rt-way', 'data-way': w }, h('span', { class: 'rt-way-ico' }, WAYS[w][0]), h('span', {}, w === 'string' ? `${WAYS[w][1]}: ${string}-я струна` : WAYS[w][1])));
-  const pad = h('button', { class: 'rt-pad', hidden: true }, '👆 Стучи сюда');
+  const pad = h('button', { class: 'rt-pad', hidden: true }, '👆 Стучи'); // подсказка; стучать можно по всему полю с поездом
   const track = h('div', { class: 'rt-track' }, train.el);
   let release = null; // ждём «Получилось ✓»
   const manual = createManual({ app, ui, onClick: () => release?.() });
@@ -46,10 +46,12 @@ export async function run(stage, step, app, ui) {
   app.voice?.preload?.(Object.values(common.countIn ?? {}));
 
   let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [], strip = null;
+  let src = null; // «как удобно»: чем начал круг (mic | screen) — тем и играет до конца круга, стук по планшету не засчитается дважды
   const setPhase = (p) => { phase = p; host.dataset.phase = p; };
   setPhase('wait');
   const tol = () => rhythmTolerances(strict ? { rhythmStrict: true } : app.progress.get().settings).pulse;
-  const judge = () => (way === 'tap' ? judgeTaps : judgeRhythm)(onsets, hits, mpb, { startMs: t0, tol: tol() }); // экран: его запаздывание подстраивается само
+  const screen = () => way === 'tap' || (way === 'any' && src === 'screen');
+  const judge = () => (screen() ? judgeTaps : judgeRhythm)(onsets, hits, mpb, { startMs: t0, tol: tol() }); // экран: его запаздывание подстраивается само
   const paint = (r, final) => {
     const now = (performance.now() - t0) / mpb, lap = Math.min(rounds - 1, Math.max(0, Math.floor(now / parsed.totalBeats)));
     r.notes.forEach((n, i) => { if (Math.floor(i / perRound) === lap && (final || n.state !== 'miss')) train.mark(i % perRound, n.state); });
@@ -59,9 +61,17 @@ export async function run(stage, step, app, ui) {
     if (phase !== 'play') return;
     hits.push(t); paint(judge(), false);
   }
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110); if (way === 'tap') hit(e.timeStamp > 0 ? e.timeStamp : performance.now()); }); // время самого касания, а не когда браузер дошёл до обработчика
+  // стучать можно по всему полю с поездом, а не только по кнопке: с гитарой в руках в маленькую кнопку не попасть.
+  // Время — самого касания (e.timeStamp), а не когда браузер дошёл до обработчика.
+  host.addEventListener('pointerdown', (e) => {
+    if (way !== 'tap' && way !== 'any') return;
+    if (way === 'any') { if (src === 'mic') return; src = 'screen'; }
+    e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110);
+    hit(e.timeStamp > 0 ? e.timeStamp : performance.now());
+  });
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app)) return;
+    if (way === 'any') { if (src === 'screen') return; src = 'mic'; return hit(micTime(app, ev)); }
     if (way === 'clap' || (way === 'string' && stringFromOnset(ev) === string)) hit(micTime(app, ev));
   }, () => (way === 'string' ? openMidis([string]) : null));
   ui.onCancel(() => { setPhase('wait'); hush(); strip?.destroy(); });
@@ -76,12 +86,12 @@ export async function run(stage, step, app, ui) {
   /** Один круг: вступление и рисунок. mine — играет ребёнок (его оцениваем). */
   async function round() {
     const my = gate.begin();
-    mpb = 60000 / tempo; hits = []; train.reset(); train.at(-1);
+    mpb = 60000 / tempo; hits = []; src = null; train.reset(); train.at(-1);
     // отсчёт: два такта (2/4 — четыре), в «Слушай» хватает одного — играть пока не нужно
     const bars = way === 'listen' ? 1 : countIn(meter).bars, n = bars * meter;
     const wait0 = START_MS + n * mpb;
     t0 = performance.now() + wait0; const audio0 = app.audio.ctx.currentTime + wait0 / 1000, spb = mpb / 1000;
-    const mic = micOk(app) && (way === 'clap' || way === 'string');
+    const mic = micOk(app) && (way === 'clap' || way === 'string' || way === 'any');
     const words = countInSchedule(meter, common.countIn);
     for (let i = 0; i < n; i++) { app.audio.synth.click(audio0 + (i - n) * spb, i % meter === 0); if (way !== 'listen') app.voice?.scheduleAt?.(words[i % words.length]?.line, audio0 + (i - n) * spb); }
     // дальше щёлкаем, только если микрофон не слушает: иначе щелчки засчитаются за игру
@@ -115,14 +125,14 @@ export async function run(stage, step, app, ui) {
   await ui.say(step.prompt);
   for (const w of step.ways) {
     if (!ui.alive()) return { score: null };
-    way = w; chips.forEach((c) => c.classList.toggle('on', c.getAttribute('data-way') === w)); pad.hidden = w !== 'tap'; manual.hide();
-    ui.cue?.(w === 'string' ? 'guitar' : w);
+    way = w; chips.forEach((c) => c.classList.toggle('on', c.getAttribute('data-way') === w)); pad.hidden = w !== 'tap' && w !== 'any'; manual.hide();
+    ui.cue?.(w === 'string' ? 'guitar' : w === 'any' ? 'clap' : w);
     if (!quick) await ui.say(L[w], w === 'listen' ? 'explain' : 'guitar');
     if (!ui.alive()) return { score: null };
     const r = await attempt();
     if (!r) return { score: null };
     if (w === 'listen') continue;
-    if (w !== 'tap' && !micOk(app)) { // проверить некому: верим ребёнку
+    if (w !== 'tap' && w !== 'any' && !micOk(app)) { // проверить некому: верим ребёнку (в «как удобно» без микрофона остаётся экран)
       manual.show(); manual.note(true);
       await new Promise((res) => { release = res; ui.onCancel(res); }); release = null; manual.hide();
       continue;

@@ -5,6 +5,10 @@ const TOKENS = {
   ta: [1], 'ti-ti': [0.5, 0.5], 'ta-a': [2], 'ta-a-a': [3], 'ta-a-a-a': [4], 'ta.ti': [1.5, 0.5], 'ti-ta-ti': [0.5, 1, 0.5], 'sh-ti': [-0.5, 0.5], sh: [-1], // минус — пауза
 };
 export const RHYTHM_TOKENS = Object.keys(TOKENS);
+/** Сколько долей занимает слог: ta — 1, ta-a — 2, ta.ti — 2… */
+export const tokenBeats = (t) => (TOKENS[t] ?? []).reduce((a, p) => a + Math.abs(p), 0);
+const SOUNDING_FIRST = (t) => (TOKENS[t]?.[0] ?? -1) > 0;
+export { SOUNDING_FIRST as startsWithSound };
 const COUNT = ['раз', 'два', 'три', 'четыре'];
 const SAME_TAP_MS = 60; // второй палец или дребезг
 
@@ -49,7 +53,7 @@ export const countWords = ({ notes, meter }) => notes.filter((n) => !n.rest).map
 /**
  * Оценка ударов: onsets — доли, tapsMs — времена касаний, startMs — время нулевой доли.
  * Каждой ноте — ближайшее свободное касание в пределах tol доли: до трети окна — hit (1), дальше early/late (½), нет — miss (0).
- * Лишние касания считаются отдельно и точность не снижают: ребёнок стучит до счёта и двумя пальцами.
+ * Лишние удары внутри игры снижают точность (как пропущенные ноты); до счёта, после конца и второй палец — не считаются.
  */
 export function judgeRhythm(onsets, tapsMs, msPerBeat, { startMs = 0, tol = 0.3 } = {}) {
   const win = tol * msPerBeat, want = onsets.map((b) => startMs + b * msPerBeat);

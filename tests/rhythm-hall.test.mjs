@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fakeDom, textOf, findAll, byLabel } from './fixtures/fake-dom.mjs';
 import { parseRhythm, wagons, countWords } from '../app/js/core/rhythm.js';
 import { validateLesson } from '../app/js/core/lesson.js';
-import { isOpen, levelStep, duel } from '../app/js/core/rhythm-hall.js';
+import { isOpen, levelStep, duel, duelPattern, vocabOf } from '../app/js/core/rhythm-hall.js';
 import * as P from '../app/js/store/progress.js';
 fakeDom();
 const { hallRun, registerRhythmHall } = await import('../app/js/ui/rhythm-hall.js');
@@ -58,7 +58,28 @@ test('поля переживают сохранение; мусор отбро�
 test('дуэль: ходы чередуются, у каждого свой рисунок, после четырёх кругов — итог', () => {
   const d = duel({ rounds: 4, levels: R }), seen = []; let t; while ((t = d.turn())) { assert.equal(d.winner(), null); seen.push(t); d.add(t.who === 'kid' ? 0.9 : 0.8); }
   assert.deepEqual(seen.map((x) => x.who), ['kid', 'dad', 'kid', 'dad', 'kid', 'dad', 'kid', 'dad']); assert.deepEqual(seen.map((x) => x.round), [1, 1, 2, 2, 3, 3, 4, 4]);
-  for (const x of seen) assert.ok(R[x.who].includes(x.level)); assert.equal(new Set(seen.map((x) => x.level.id)).size, 8); assert.equal(d.winner(), 'kid'); d.add(1); assert.equal(d.turn(), null);
+  assert.equal(new Set(seen.map((x) => x.level.id)).size, 8); assert.equal(d.winner(), 'kid'); d.add(1); assert.equal(d.turn(), null);
+});
+test('дуэль: в каждом круге новый ритм из «слов» открытых уровней игрока, два такта, начинается со звука', () => {
+  const levels = { kid: R.kid.slice(0, 2), dad: R.dad.slice(0, 3) };
+  const d = duel({ rounds: 4, levels, seed: 7 }), seen = []; let t; while ((t = d.turn())) { seen.push(t); d.add(0.5); }
+  for (const w of ['kid', 'dad']) {
+    const mine = seen.filter((x) => x.who === w), words = vocabOf(levels[w]);
+    assert.equal(new Set(mine.map((x) => x.level.pattern)).size, 4, `${w}: рисунки не повторяются`);
+    for (const x of mine) {
+      const p = parseRhythm(x.level.pattern, { meter: 4 });
+      assert.equal(p.bars, 2); assert.equal(p.notes[0].rest, false);
+      assert.ok(x.level.pattern.split(' ').every((tok) => words.includes(tok)), `${x.level.pattern} ⊄ ${words}`);
+      assert.equal(x.level.meter, 4); assert.ok(x.level.tempo > 0);
+    }
+  }
+});
+test('слова уровней и рисунок дуэли: один и тот же «случай» — один и тот же рисунок', () => {
+  assert.deepEqual(vocabOf([{ pattern: 'ta ta sh ta' }, { pattern: 'ta-a ti-ti ta' }]).sort(), ['sh', 'ta', 'ta-a', 'ti-ti']);
+  const rnd = () => { let x = 3; return () => (x = (x * 48271) % 2147483647) / 2147483647; };
+  assert.equal(duelPattern(['ta', 'ti-ti', 'sh'], rnd()), duelPattern(['ta', 'ti-ti', 'sh'], rnd()));
+  assert.equal(parseRhythm(duelPattern(['ta-a-a-a', 'ta'], rnd())).bars, 2);
+  assert.equal(duelPattern(['sh'], rnd()).split(' ')[0], 'ta'); // одни паузы — первая доля всё равно звучит
 });
 test('дуэль: меньше 3 % — ничья; ничего не сыграл — ноль; открыт один уровень — играем его', () => {
   const play = (a, b, o = {}) => { const d = duel({ rounds: 2, levels: R, ...o }); let t; while ((t = d.turn())) d.add(t.who === 'kid' ? a : b); return d; };
@@ -90,7 +111,7 @@ test('папина вкладка: 16 карточек, играет госте�
 test('дуэль на экране: 8 ходов по кнопке «Готов», в конце победитель, рекорды и умения не меняются', async () => {
   const app = makeApp(), before = app.progress.get(), t = open(app, { scores: [1, 0.5] }); await tick(5); byLabel(t.el, 'Дуэль').click();
   for (let i = 0; i < 8; i++) { await until(() => byLabel(t.el, 'Готов')); byLabel(t.el, 'Готов').click(); await until(() => t.games.length === i + 1); }
-  await until(() => app.said.includes('C-hall-win-kid')); assert.ok(byLabel(t.el, 'Ещё раз')); assert.equal(app.progress.get(), before); assert.ok(t.games.every((g) => g.guest && g.inline.steps[0].quick && g.inline.steps[0].ways.join() === 'listen,tap'));
+  await until(() => app.said.includes('C-hall-win-kid')); assert.ok(byLabel(t.el, 'Ещё раз')); assert.equal(app.progress.get(), before); assert.ok(t.games.every((g) => g.guest && g.inline.steps[0].quick && g.inline.steps[0].ways.join() === 'listen,any')); // дуэль: как удобно — струна, хлопки или экран
   assert.deepEqual(t.games.map((g) => Boolean(g.inline.steps[0].strict)), [false, true, false, true, false, true, false, true]);
 });
 test('ушли с экрана во время дуэли — ничего не продолжается', async () => {

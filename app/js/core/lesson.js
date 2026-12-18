@@ -10,7 +10,7 @@ import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
 export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord', 'story'];
 const GUESTS = ['drums', 'bass', 'violin', 'keys']; // кто может прийти в песню гостем (как MUSICIANS в core/band.js)
-export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string'];
+export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string', 'any']; // any — как удобно: хлопок или струна в микрофон либо экран (дуэль)
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
 const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
