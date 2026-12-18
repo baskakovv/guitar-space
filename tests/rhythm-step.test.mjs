@@ -140,3 +140,15 @@ test('как удобно (дуэль): чем начал круг, тем и и
     await until(() => m.waiting()); m.finish(); assert.ok(Math.abs((await m.done).score - 1 / 3) < 1e-9);
   } finally { m.cancel(); }
 });
+test('«⟲ Заново» во время круга: сразу тот же круг с отсчёта, без реплик и без лишней попытки', async () => {
+  const t = await start({ ways: ['tap'], tempo: 300 });
+  try {
+    const btn = () => cls(t.stage, 'rt-restart')[0];
+    const t0 = await playing(t, 'tap'); assert.equal(btn().hidden, false, 'во время игры видна');
+    const said = t.said.length;
+    btn().listeners.click.forEach((f) => f());
+    const t1 = await playing(t, 'tap', String(t0)); assert.ok(t1 > t0);
+    assert.equal(t.said.length, said, 'без реплик');
+    await until(() => t.waiting(), 6000); assert.equal(btn().hidden, true, 'круг кончился — кнопки нет');
+  } finally { t.cancel(); }
+});

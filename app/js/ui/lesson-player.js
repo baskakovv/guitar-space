@@ -141,14 +141,15 @@ async function run(lessonId, opts, app, hooks) {
   const prog = h('div', { class: 'lp-prog-fill' });
   const homeBtn = h('button', { class: 'btn btn-ghost round', 'aria-label': 'Домой', onclick: () => ctl?.trigger('exit') }, '🏠');
   const backBtn = h('button', { class: 'btn btn-ghost', onclick: () => ctl?.trigger(opts.inline ? 'exit' : 'back') }, '◀ Назад');
-  const againBtn = h('button', { class: 'btn btn-ghost', onclick: () => ctl?.trigger('again') }, '🔁 Ещё раз');
+  // «Шаг заново» — в панели папы и клавишей R: наверху кнопок меньше, ребёнок не теряется (переиграть посреди песни — «⟲ Заново» у самой песни)
+  const again = () => ctl?.trigger('again');
   const dadBtn = h('button', { class: 'btn btn-ghost', onclick: () => toggleDad() }, '👨 Папе');
   const stageBox = h('div', { class: 'lp-stage' });
   const nextBtn = h('button', { class: 'btn btn-gold btn-huge lp-next', hidden: true }, 'Дальше ▶');
   const dadPanel = h('div', { class: 'panel lp-dad', hidden: true });
   const cueSlot = h('div', { class: 'lp-cue' });
   const top = h('div', { class: 'lp-top' }, homeBtn, backBtn, cueSlot,
-    h('div', { class: 'lp-mid' }, strip, h('div', { class: 'lp-prog' }, prog)), againBtn, dadBtn);
+    h('div', { class: 'lp-mid' }, strip, h('div', { class: 'lp-prog' }, prog)), dadBtn);
   if (opts.inline) { // песня вне урока: «Назад» ведёт к списку песен, отдельной кнопки «Домой» нет
     homeBtn.hidden = true;
     backBtn.textContent = opts.backLabel ?? '◀ Песни';
@@ -172,6 +173,7 @@ async function run(lessonId, opts, app, hooks) {
       h('div', { class: 'panel-title' }, '👨 Для папы'),
       lesson.dad ? h('p', { class: 'hint' }, lesson.dad) : null,
       (dadTip ?? st.dad) ? h('p', { class: 'hint hint-step' }, h('b', {}, 'Сейчас: '), dadTip ?? st.dad) : null,
+      h('button', { class: 'btn btn-teal', onclick: () => { dadPanel.hidden = true; again(); } }, '🔁 Шаг заново'),
       opts.inline && !opts.dadSkip ? null : h('button', { class: 'btn btn-gold', onclick: () => askSkip() }, '⏭ Пропустить шаг'),
       h('button', { class: 'btn btn-teal', onclick: () => { dadPanel.hidden = true; } }, '✕ Закрыть')].filter(Boolean)); // пустых мест не передаём: браузер напечатал бы «null»
     dadPanel.hidden = false;
@@ -194,10 +196,10 @@ async function run(lessonId, opts, app, hooks) {
     if (!document.body?.style?.setProperty || !homeBtn.getBoundingClientRect) return;
     const vw = document.documentElement.clientWidth || 1024;
     const l = homeBtn.getBoundingClientRect(), b = backBtn.getBoundingClientRect();
-    const a = againBtn.getBoundingClientRect(), d = dadBtn.hidden ? a : dadBtn.getBoundingClientRect();
-    const left = b.right > 0 ? b.right : 0, right = vw - Math.min(a.left, d.left);
+    const d = dadBtn.getBoundingClientRect();
+    const left = b.right > 0 ? b.right : 0, right = dadBtn.hidden || !(d.left > 0) ? 0 : vw - d.left;
     document.body.style.setProperty('--lp-nav-w', `${Math.ceil(Math.max(left, right, l.right))}px`);
-    document.body.style.setProperty('--lp-nav-bottom', `${Math.ceil(Math.max(l.bottom, b.bottom, a.bottom, d.bottom))}px`);
+    document.body.style.setProperty('--lp-nav-bottom', `${Math.ceil(Math.max(l.bottom, b.bottom, d.bottom))}px`);
   }
   // Реплика: по центру, а если там больше трёх строк и прогона нет — широкой полосой под верхним рядом (решаем по измеренной высоте)
   const bubbleEl = document.querySelector?.('#akk .bubble');
@@ -221,13 +223,13 @@ async function run(lessonId, opts, app, hooks) {
   let navObs = null;
   if (typeof ResizeObserver === 'function') {
     navObs = new ResizeObserver(() => measureNav());
-    for (const b of [homeBtn, backBtn, againBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
+    for (const b of [homeBtn, backBtn, dadBtn]) { navObs.observe(b); if (b.parentElement) navObs.observe(b.parentElement); }
   }
-  // горячие клавиши: Enter — «Дальше», R — «Ещё раз» (шаг заново); шаги поверх этого привязывают свои кнопки через ui.hotkeys.bind
+  // горячие клавиши: Enter — «Дальше», R — шаг заново; шаги поверх этого привязывают свои кнопки через ui.hotkeys.bind
   // Space/PageDown тоже «вперёд», когда у шага нет своей главной кнопки: урок можно пройти одной педалью. Нажатия в первые 350 мс после
   // появления «Дальше» глотаем (ребёнок или дребезг не должен перескочить шаг), но считаем обработанными.
   const forward = { el: nextBtn, run: () => { if (Date.now() - nextShownAt >= 350) nextBtn.click(); return true; } };
-  const offKeys = hotkeys.bind({ main: forward, next: forward, again: againBtn });
+  const offKeys = hotkeys.bind({ main: forward, next: forward, again });
   hooks.stop = () => stopNavWatch();
   const stopNavWatch = () => { offKeys(); keptBg?.remove(); keptBg = null; globalThis.window?.removeEventListener?.('resize', onResize); navObs?.disconnect(); bubbleObs?.disconnect(); };
   function setLayout(mode) {
@@ -430,7 +432,7 @@ async function run(lessonId, opts, app, hooks) {
     const c = ctl = makeCtl();
     const stage = h('div', { class: 'lp-step' });
     stageBox.replaceChildren(stage);
-    backBtn.disabled = true; againBtn.disabled = true;
+    backBtn.disabled = true;
     const ui = makeUi(c, stage, n - 1);
     const lines = [];
     if (levelAfter > levelBefore) {

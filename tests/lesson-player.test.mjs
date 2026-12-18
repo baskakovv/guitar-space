@@ -369,3 +369,18 @@ test('время занятия вышло: на границе частей у�
   }
 });
 test('время не вышло — не мешаем', async () => { made.length = 0; const app = restApp(15); await playLesson('X1', { el: new FakeEl('div'), fromStep: 0, loadStep: () => ({ run: async () => ({ score: 1 }) }) }, app); assert.equal(button('На сегодня всё'), undefined); });
+
+test('верхнего «Ещё раз» нет: шаг заново — в панели папы (без замка) и клавишей R', async () => {
+  made.length = 0;
+  const app = makeApp(lesson(['a', 'finish']));
+  const log = [];
+  const p = playLesson('X1', { el: new FakeEl('div'), loadStep: (t) => ({ run: async (stage, step, a, ui) => { log.push(t); ui.onCancel(() => log.push(`cleanup ${t}`)); return t === 'a' ? new Promise(() => {}) : { score: 1 }; } }) }, app);
+  await tick();
+  assert.equal(made.some((e) => e.tag === 'button' && e.children.includes('🔁 Ещё раз')), false, 'верхней кнопки нет');
+  made.find((e) => e.children.includes('👨 Папе')).listeners.click[0]();
+  const again = btnByText('🔁 Шаг заново'); assert.ok(again, 'в панели папы');
+  again.listeners.click[0](); await tick(5);
+  assert.deepEqual(log, ['a', 'cleanup a', 'a'], 'шаг начался заново без замка');
+  made.find((e) => e.textContent === '🏠' || e.attrs['aria-label'] === 'Домой').listeners.click[0]();
+  await p;
+});

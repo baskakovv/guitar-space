@@ -30,7 +30,9 @@ export async function run(stage, step, app, ui) {
   const sub = h('div', { class: 'pulse-sub' }, hintTxt);
   ui.hotkeys?.bind({ slower: tempoCtl.down, faster: tempoCtl.up });
   const stageEl = h('div', { class: 'pulse-stage' }, heart, count);
-  stage.append(h('div', { class: 'pl-host pulse-host' }, stageEl, sub), h('div', { class: 'pl-ctl' }, tempoCtl.el));
+  // сбился — сразу заново с отсчёта: без реплик, попытка не тратится
+  const restartBtn = h('button', { class: 'btn btn-ghost pulse-restart', hidden: true, onclick: () => gate.begin() }, '⟲ Заново');
+  stage.append(h('div', { class: 'pl-host pulse-host' }, stageEl, sub), h('div', { class: 'pl-ctl' }, tempoCtl.el, restartBtn));
   let strip = null;
   ui.onCancel(() => strip?.destroy());
 
@@ -87,7 +89,9 @@ export async function run(stage, step, app, ui) {
   /** Круг с повтором после паузы: пауза не тратит попытку. */
   async function attempt() {
     for (;;) {
+      restartBtn.hidden = false;
       const r = await runOnce();
+      restartBtn.hidden = true;
       if (r !== ABORT) return r;
       await gate.whenResumed();
       if (!ui.alive()) return null;

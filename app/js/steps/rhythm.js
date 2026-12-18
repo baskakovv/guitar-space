@@ -42,12 +42,14 @@ export async function run(stage, step, app, ui) {
   let release = null; // ждём «Получилось ✓»
   const manual = createManual({ app, ui, onClick: () => release?.() });
   const host = h('div', { class: 'pl-host rt-host' }, h('div', { class: 'rt-ways' }, ...chips), track, pad);
-  stage.append(host, h('div', { class: 'pl-ctl' }, tempoCtl.el, manual.el));
+  // ошибся посреди круга — сразу этот же круг с отсчёта: без реплик, попытка не тратится (как при смене темпа)
+  const restartBtn = h('button', { class: 'btn btn-ghost rt-restart', hidden: true, onclick: () => { if (phase !== 'wait') { gate.begin(); hush(); } } }, '⟲ Заново');
+  stage.append(host, h('div', { class: 'pl-ctl' }, tempoCtl.el, restartBtn, manual.el));
   app.voice?.preload?.(Object.values(common.countIn ?? {}));
 
   let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [], strip = null;
   let src = null; // «как удобно»: чем начал круг (mic | screen) — тем и играет до конца круга, стук по планшету не засчитается дважды
-  const setPhase = (p) => { phase = p; host.dataset.phase = p; };
+  const setPhase = (p) => { phase = p; host.dataset.phase = p; if (restartBtn) restartBtn.hidden = p === 'wait'; };
   setPhase('wait');
   const tol = () => rhythmTolerances(strict ? { rhythmStrict: true } : app.progress.get().settings).pulse;
   const screen = () => way === 'tap' || (way === 'any' && src === 'screen');
