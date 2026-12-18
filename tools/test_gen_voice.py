@@ -77,6 +77,17 @@ class GenVoiceTests(unittest.TestCase):
             manifest = {'a': g.text_hash('Один'), 'b': g.text_hash('старый'), 'c': g.text_hash('Три')}
             self.assertEqual([l['id'] for l in g.plan_jobs([a, b, c], manifest, d)], ['b', 'c'])
 
+    def test_plan_force_regenerates_selected(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = {'id': 'a', 'text': 'Один'}
+            open(os.path.join(d, 'a.mp3'), 'wb').write(b'x')
+            self.assertEqual(g.plan_jobs([a], {'a': g.text_hash('Один')}, d, force=True), [a])
+
+    def test_force_needs_only(self):
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'gen_voice.py'), '--force', '--dry-run'], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('--only', r.stderr + r.stdout)
+
     def test_plan_uses_tts(self):
         with tempfile.TemporaryDirectory() as d:
             a = {'id': 'a', 'text': 'Один', 'tts': 'О-дин'}

@@ -2,7 +2,7 @@
   "akkordiy": {
     "voice_id": "vt4G6GKRrgafqoNjfn0p",
     "name": "Аккордий — кот-капитан",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.5,
       "similarity_boost": 0.8,
@@ -13,7 +13,7 @@
   "drums": {
     "voice_id": "WjI86fpfl8uXMLwE4jEd",
     "name": "Тактик — петух-барабанщик",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.4,
       "similarity_boost": 0.8,
@@ -24,7 +24,7 @@
   "violin": {
     "voice_id": "W2u3T0QDlmIxdKZTGX24",
     "name": "Смычок — пёс-скрипач",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.5,
       "similarity_boost": 0.8,
@@ -35,7 +35,7 @@
   "bass": {
     "voice_id": "seDfYQpMJcSlsXZWKUfP",
     "name": "Басик — ослик-контрабасист",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.5,
       "similarity_boost": 0.8,
@@ -46,7 +46,7 @@
   "keys": {
     "voice_id": "VyHxP2re4SUezyBo0Cm4",
     "name": "Клавиша — сова-клавишница",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.45,
       "similarity_boost": 0.8,
@@ -58,7 +58,7 @@
   "hush": {
     "voice_id": "BrnpDCnOnCHzSA62k5jX",
     "name": "Тишина — озорная тень",
-    "model_id": "eleven_multilingual_v2",
+    "model_id": "eleven_v4",
     "settings": {
       "stability": 0.5,
       "similarity_boost": 0.8,

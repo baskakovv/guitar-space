@@ -73,10 +73,11 @@ def voice_for(line, voices):
     return voices[key]
 
 
-def plan_jobs(lines, manifest, voice_dir):
+def plan_jobs(lines, manifest, voice_dir, force=False):
+    """force — заново все переданные реплики (переозвучка новой моделью), иначе только новые и изменённые."""
     jobs = []
     for l in lines:
-        if manifest.get(l['id']) == text_hash(spoken(l)) and os.path.exists(os.path.join(voice_dir, l['id'] + '.mp3')):
+        if not force and manifest.get(l['id']) == text_hash(spoken(l)) and os.path.exists(os.path.join(voice_dir, l['id'] + '.mp3')):
             continue
         jobs.append(l)
     return jobs
@@ -129,7 +130,10 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--only', default='')
     ap.add_argument('--max-chars', type=int, default=30000)
+    ap.add_argument('--force', action='store_true', help='переозвучить реплики из --only, даже если текст не менялся')
     a = ap.parse_args()
+    if a.force and not a.only:
+        sys.exit('--force только вместе с --only: случайно переозвучить всё — дорого')
 
     os.makedirs(VOICE_DIR, exist_ok=True)
     mpath = os.path.join(VOICE_DIR, 'manifest.json')
@@ -138,7 +142,7 @@ def main():
     if a.only:
         pre = [p.strip() for p in a.only.split(',') if p.strip()]
         lines = [l for l in lines if any(l['id'].startswith(p) for p in pre)]
-    jobs = plan_jobs(lines, manifest, VOICE_DIR)
+    jobs = plan_jobs(lines, manifest, VOICE_DIR, force=a.force)
     chars = sum(len(spoken(l)) for l in jobs)
     print('К генерации: %d реплик, %d символов (всего реплик: %d)' % (len(jobs), chars, len(lines)))
     if chars > a.max_chars:
