@@ -44,29 +44,75 @@ export function chooseShift(midis, known = OPEN) {
   return best;
 }
 
-/** Верхний голос дорожки: по одной (самой высокой) ноте на каждое начало (в четвертях). */
-function topLine(notes) {
-  const byStart = new Map();
-  for (const x of notes) {
-    if (x.grace) continue;
-    const k = `${x.bar}:${Math.round(x.atQ * 1e4)}`;
-    const cur = byStart.get(k);
-    if (!cur || x.midi > cur.midi) byStart.set(k, x);
-  }
-  return [...byStart.values()];
+const mean = (xs) => xs.reduce((s, v) => s + v, 0) / (xs.length || 1);
+/** Доля ударов (начал нот) с ровно одной нотой: у одноголосной мелодии ~1, у аккордов и «мелодия + перебор» — ниже. */
+function monoShare(notes, start) {
+  const c = new Map();
+  for (const x of notes) if (!x.grace) c.set(start(x), (c.get(start(x)) ?? 0) + 1);
+  return c.size ? [...c.values()].filter((v) => v === 1).length / c.size : 0;
 }
-/** Дорожка мелодии: по имени (вокал, мелодия…), иначе не ударная с самой высокой средней высотой верхнего голоса. */
+const startQ = (x) => `${x.bar}:${Math.round(x.atQ * 1e4)}`;
+/**
+ * Мелодия-голос: если у дорожки есть голос 0 и другие голоса, голос 0 выше их по средней высоте и почти одноголосный
+ * (≥85% ударов с одной нотой) — это и есть мелодия, остальные голоса (бас, перебор) не нужны. Иначе null.
+ */
+function voiceMelody(notes) {
+  const ng = notes.filter((x) => !x.grace);
+  const v0 = ng.filter((x) => !x.voice), rest = ng.filter((x) => x.voice > 0);
+  if (!v0.length || !rest.length) return null;
+  if (mean(v0.map((x) => x.midi)) <= mean(rest.map((x) => x.midi))) return null;
+  return monoShare(v0, startQ) >= 0.85 ? v0 : null;
+}
+/**
+ * Линия мелодии из нот куска (S/E в клетках, форшлаги не учитываются) → {line, accomp}; accomp — сколько ударов сочтено перебором.
+ * 1) Мелодия-голос (см. voiceMelody) — берём голос 0 как есть.
+ * 2) Иначе «небо с удержанием»: на каждом ударе кандидат — самая высокая нота; если прошлая нота мелодии ещё звучит
+ *    (её конец по записанной длительности позже начала удара) и она выше кандидата — удар пропускаем (перебор под мелодией).
+ * 3) В любительских табах у всех нот одна длительность (восьмая), удержания нет. Тогда: удар на слабой доле (не на границе доли),
+ *    нота которого ниже и предыдущей ноты мелодии, и следующего удара (если он есть) не меньше чем на кварту (5 п/т) — перебор.
+ *    Мелодию восьмыми без скачков и сильные доли правило не трогает.
+ */
+function melodyLine(raw, byVoice) {
+  const ng = raw.filter((x) => !x.grace);
+  const src = byVoice ? ng.filter((x) => !x.voice) : ng;
+  const byS = new Map();
+  for (const x of src) { const c = byS.get(x.S); if (!c || x.midi > c.midi) byS.set(x.S, x); }
+  const beats = [...byS.values()].sort((a, b) => a.S - b.S);
+  let accomp = new Set(ng.filter((x) => !byS.has(x.S)).map((x) => x.S)).size; // удары только чужих голосов
+  if (byVoice) return { line: beats, accomp };
+  const line = [];
+  beats.forEach((x, i) => {
+    const prev = line[line.length - 1], next = beats[i + 1];
+    if (prev && prev.E > x.S && prev.midi > x.midi) { accomp++; return; }
+    if (prev && x.S % G !== 0 && x.midi <= prev.midi - 5 && (!next || x.midi <= next.midi - 5)) { accomp++; return; }
+    line.push(x);
+  });
+  return { line, accomp };
+}
+
+/**
+ * Дорожка мелодии. Порядок признаков (от самого надёжного к самому слабому):
+ * имя (вокал/мелодия) → есть слова песни (lyric: слоги привязаны только к мелодии) → одноголосность
+ * (аккомпанемент аккордами и «мелодия+перебор» отсеиваются; бас тоже одноголосный, но ниже) → средняя высота верхнего голоса.
+ * Высота идёт последней: аккорды выше мелодии иначе всегда побеждали бы. Барабаны и пустые дорожки не берём.
+ */
 export function pickMelodyTrack(model) {
   const cand = model.tracks.map((t, i) => ({ t, i })).filter(({ t }) => !t.drums && t.notes.length);
   if (!cand.length) return 0;
   const named = cand.find(({ t }) => MELODY_NAME.test(t.name));
   if (named) return named.i;
-  const score = ({ t }) => {
-    const top = topLine(t.notes);
-    const mean = top.reduce((s, x) => s + x.midi, 0) / (top.length || 1);
-    return { mean, mono: top.length / t.notes.length };
-  };
-  return cand.map((c) => ({ ...c, ...score(c) })).sort((a, b) => b.mean - a.mean || b.mono - a.mono)[0].i;
+  const withWords = cand.filter(({ t }) => t.notes.some((x) => x.lyric));
+  const pool = withWords.length ? withWords : cand;
+  const info = pool.map((c) => {
+    const eff = voiceMelody(c.t.notes) ?? c.t.notes;
+    const tops = new Map();
+    for (const x of eff) { if (x.grace) continue; const k = startQ(x), cur = tops.get(k); if (cur === undefined || x.midi > cur) tops.set(k, x.midi); }
+    return { ...c, mono: monoShare(eff, startQ), mean: mean([...tops.values()]) };
+  });
+  // «одноголосной» считаем дорожку с долей ≥0.8; из них — самая высокая; если таких нет — самая одноголосная
+  const mono = info.filter((c) => c.mono >= 0.8);
+  if (mono.length) return mono.sort((a, b) => b.mean - a.mean)[0].i;
+  return info.sort((a, b) => b.mono - a.mono || b.mean - a.mean)[0].i;
 }
 
 /** Ключ песни песенника: 'custom:' + 10 hex SHA-1 от «хеш файла | дорожка | кусок». */
@@ -82,6 +128,7 @@ export function reportText(r) {
   if (r.grace) out.push(`${r.grace} ${plural(r.grace, 'форшлаг убран', 'форшлага убраны', 'форшлагов убрано')}`);
   if (r.cut) out.push(`${r.cut} ${plural(r.cut, 'нота обрезана', 'ноты обрезаны', 'нот обрезано')} на тактовой черте`);
   if (r.bass) out.push(`${r.bass} ${plural(r.bass, 'басовая нота убрана', 'басовые ноты убраны', 'басовых нот убрано')}`);
+  if (r.accomp) out.push(`${r.accomp} ${plural(r.accomp, 'нота перебора убрана', 'ноты перебора убраны', 'нот перебора убрано')}`);
   if (r.rebar) out.push('такты другого размера переложены');
   if (r.tracksDropped) out.push('ударные заменены метрономом');
   return out.length ? out.join(' · ') : 'Ничего упрощать не пришлось';
@@ -96,7 +143,7 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
  */
 export async function buildSong(model, opts) {
   const { fileName = '', fileHash = '', known = OPEN, dateISO = '' } = opts;
-  const report = { grace: 0, folded: 0, cut: 0, rebar: 0, tied: 0, tracksDropped: 0, bass: 0 };
+  const report = { grace: 0, folded: 0, cut: 0, rebar: 0, tied: 0, tracksDropped: 0, bass: 0, accomp: 0 };
   const order = playOrder(model.masterBars);
   if (!order.length) throw new Error('В файле нет тактов');
   const track = opts.track ?? pickMelodyTrack(model);
@@ -137,9 +184,9 @@ export async function buildSong(model, opts) {
   const mt = model.tracks[track];
   const raw = segNotes(mt);
   report.grace = raw.filter((x) => x.grace).length;
-  const tops = new Map();
-  for (const x of raw) { if (x.grace) continue; const c = tops.get(x.S); if (!c || x.midi > c.midi) tops.set(x.S, x); }
-  let line = [...tops.values()].sort((a, b) => a.S - b.S);
+  const ml = melodyLine(raw, voiceMelody(mt.notes) !== null);
+  let line = ml.line;
+  report.accomp = ml.accomp;
   const poly = raw.length > line.length * 1.1 || mt.notes.some((x) => x.voice > 0);
   if (poly && line.length > 4) {
     const sorted = line.map((x) => x.midi).sort((a, b) => a - b), med = sorted[sorted.length >> 1];

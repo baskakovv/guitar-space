@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSong } from '../app/js/core/song.js';
-import { sfToMidi, parseSF } from '../app/js/core/notes.js';
+import { sfToMidi, parseSF, OPEN_STRINGS } from '../app/js/core/notes.js';
 import { bytesHash } from '../app/js/core/hash.js';
 import { pickMelodyTrack, fingerOf, chooseShift, buildSong, songKey, reportText } from '../app/js/songbook/arrange.js';
 
@@ -199,4 +199,66 @@ test('финал: buildSong проверяет песню движком (loadSo
     try { out = await build(model({ bars: bs, tracks: [{ name: 'M', notes: ns }] })); } catch { continue; }
     for (const lv of ['green', 'yellow', 'red']) loadSong({ ...out.song, bars: { ...out.song.bars, [lv]: out.song.bars[lv] } });
   }
+});
+
+// ---- Task 8: мелодия из гитарной обработки (мелодия + бас + перебор в одной дорожке) ----
+const midiOf = (x) => OPEN_STRINGS[parseSF(x.sf).string - 1].midi + parseSF(x.sf).fret;
+const yellowMidis = (song) => song.bars.yellow.flat().filter((x) => !x.rest).map(midiOf);
+const intervals = (a) => a.slice(1).map((v, i) => v - a[i]);
+// «Ёлочка» (Бекман), до мажор, 2/4: затакт + 7 тактов; ноты — четверти
+const YOLKA = [[60], [69, 69], [67, 69], [65, 60], [60, 60], [65, 65], [64, 65], [67, 60]];
+const YOLKA_FLAT = YOLKA.flat();
+const yolkaBars = () => [mb(2, 4, { lengthQ: 1, anacrusis: true }), ...YOLKA.slice(1).map(() => mb(2, 4))];
+/** Мелодия + бас на сильных долях + перебор восьмыми между нотами мелодии. dur — длительность мелодии и перебора (0.5 → «любительский таб»). */
+function yolkaGuitar({ voices = false, melDur = 1, rollDur = 0.5 } = {}) {
+  const ns = [];
+  YOLKA.forEach((bar, bi) => {
+    bar.forEach((m, k) => {
+      const at = bi === 0 ? 0 : k;
+      ns.push(n(bi, at, melDur, m));
+      if (bi > 0 && k === 0) ns.push(n(bi, 0, 1, 43, voices ? { voice: 1 } : {})); // бас с мелодией
+      if (bi > 0) ns.push(n(bi, at + 0.5, rollDur, 50 + (k ? 5 : 2), voices ? { voice: 1 } : {})); // перебор ниже мелодии
+    });
+  });
+  return ns;
+}
+test('мелодия из гитарной обработки: перебор под звучащей нотой убран (один голос)', async () => {
+  const m = model({ bars: yolkaBars(), tracks: [{ name: 'Guitar', notes: yolkaGuitar() }] });
+  const { song, report } = await build(m, { shift: 0 });
+  assert.deepEqual(yellowMidis(song), YOLKA_FLAT);
+  assert.ok(report.accomp > 0);
+  assert.match(reportText(report), /перебор/);
+  loadSong(song);
+});
+test('мелодия из гитарной обработки: у всех нот одна длительность (восьмая) — перебор убран по скачку вниз', async () => {
+  const m = model({ bars: yolkaBars(), tracks: [{ name: 'Guitar', notes: yolkaGuitar({ melDur: 0.5, rollDur: 0.5 }) }] });
+  const { song } = await build(m, { shift: 0 });
+  assert.deepEqual(yellowMidis(song), YOLKA_FLAT);
+});
+test('мелодия из гитарной обработки: мелодия в голосе 0, бас и перебор в голосе 1', async () => {
+  const m = model({ bars: yolkaBars(), tracks: [{ name: 'Guitar', notes: yolkaGuitar({ voices: true, melDur: 0.5 }) }] });
+  const { song } = await build(m, { shift: 0 });
+  assert.deepEqual(yellowMidis(song), YOLKA_FLAT);
+  // и с любым сдвигом тональности интервалы те же
+  const r = await build(m);
+  assert.deepEqual(intervals(yellowMidis(r.song)), intervals(YOLKA_FLAT));
+});
+test('pickMelodyTrack: одноголосная «Track 1» побеждает аккорды выше («Track 2»)', () => {
+  const mel = quarters(0, [64, 65, 67, 64]);
+  const chords = [0, 1, 2, 3].flatMap((i) => [n(0, i, 1, 67), n(0, i, 1, 72), n(0, i, 1, 76)]);
+  const m = model({ tracks: [{ name: 'Track 2', notes: chords }, { name: 'Track 1', notes: mel }] });
+  assert.equal(pickMelodyTrack(m), 1);
+  const m2 = model({ tracks: [{ name: 'Track 1', notes: mel }, { name: 'Track 2', notes: chords }, { name: 'Drums', drums: true, notes: quarters(0, [90, 90, 90, 90]) }] });
+  assert.equal(pickMelodyTrack(m2), 0);
+});
+test('pickMelodyTrack: дорожка со словами побеждает дорожку без слов, даже ниже и не единственную', () => {
+  const high = quarters(0, [76, 77, 79, 76]);
+  const sung = quarters(0, [60, 62, 64, 60]).map((x, i) => ({ ...x, lyric: i ? null : 'ля' }));
+  const m = model({ tracks: [{ name: 'Track 1', notes: high }, { name: 'Track 2', notes: sung }] });
+  assert.equal(pickMelodyTrack(m), 1);
+});
+test('reportText: перебор склоняется', () => {
+  assert.match(reportText({ accomp: 1 }), /1 нота перебора убрана/);
+  assert.match(reportText({ accomp: 3 }), /3 ноты перебора убраны/);
+  assert.match(reportText({ accomp: 11 }), /11 нот перебора убрано/);
 });
