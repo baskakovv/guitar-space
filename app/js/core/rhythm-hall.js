@@ -57,7 +57,8 @@ export function duel({ rounds = 4, levels, seed = 1 }) {
   const made = { kid: [], dad: [] };
   const levelFor = (w, n) => {
     if (made[w][n]) return made[w][n];
-    const words = vocabOf(levels[w]), seen = new Set(made[w].map((l) => l.pattern));
+    // слов мало (новичок знает одно «та») — добавляем паузу и долгую ноту, иначе все круги одинаковые
+    const known = vocabOf(levels[w]), words = known.length < 3 ? [...new Set([...known, 'ta', 'sh', 'ta-a'])] : known, seen = new Set(made[w].map((l) => l.pattern));
     let pattern = duelPattern(words, rnd);
     for (let k = 0; k < 30 && seen.has(pattern); k++) pattern = duelPattern(words, rnd);
     const tempo = levels[w][levels[w].length - 1]?.tempo ?? 70;

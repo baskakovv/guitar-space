@@ -12,17 +12,20 @@ const cls = (root, c) => findAll(root, (e) => String(e.className).split(' ').inc
 
 async function start(step) {
   fakeDom();
-  const said = [], cancels = []; let alive = true, next = false, s = emptyState();
+  const said = [], cancels = [], subs = []; let alive = true, next = false, s = emptyState(), result = null;
   const app = { dev: false, silent: true, today: () => '2026-12-18', content: { common }, progress: { get: () => s, update: (f) => { s = f(s); } },
     audio: { ctx: { currentTime: 0 }, synth: { click() {}, chime() {}, cancel() {} } }, akkordiy: { talking: false },
-    mic: { state: 'ok', on: () => () => {}, mute() {}, unmute() {}, listening() {} } };
+    mic: { state: 'ok', on: (k, f) => { subs.push([k, f]); return () => {}; }, mute() {}, unmute() {}, listening() {} } };
   const ui = { alive: () => alive, hotkeys: { bind: () => () => {} }, layout() {}, pose() {}, showDadTip() {}, onExplain() {}, cue() {},
-    onCancel: (f) => cancels.push(f), later: (ms, f) => setTimeout(() => { if (alive) f(); }, ms), say: async (l) => { said.push(l?.id); }, setNext: () => { next = true; return new Promise(() => {}); } };
+    onCancel: (f) => cancels.push(f), later: (ms, f) => setTimeout(() => { if (alive) f(); }, ms), say: async (l) => { said.push(l?.id); }, setNext: () => { next = true; return Promise.resolve(); } };
   const stage = document.createElement('div');
   const { run } = await import('../app/js/steps/pulse.js');
-  run(stage, { type: 'pulse', action: 'tap', beats: 4, tempo: 600, prompt: { id: 'p', text: 'p' }, ...step }, app, ui);
+  run(stage, { type: 'pulse', action: 'tap', beats: 4, tempo: 600, prompt: { id: 'p', text: 'p' }, ...step }, app, ui).then((r) => { result = r; });
   await tick(1);
-  return { stage, said, next: () => next, btn: () => cls(stage, 'pulse-restart')[0], counting: () => cls(stage, 'cnt').length > 0, cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
+  const heart = () => cls(stage, 'pulse-heart')[0];
+  return { stage, said, next: () => next, result: () => result,
+    tap: (ts = performance.now()) => heart().listeners.pointerdown.forEach((f) => f({ preventDefault() {}, timeStamp: ts })),
+    onset: (tMs) => subs.filter(([k]) => k === 'onset').forEach(([, f]) => f({ freq: null, tMs, rms: 0.2 })), btn: () => cls(stage, 'pulse-restart')[0], counting: () => cls(stage, 'cnt').length > 0, cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
 }
 
 test('пульс: «⟲ Заново» видна во время счёта и игры, нажали — счёт с начала без реплик', async () => {
@@ -34,5 +37,24 @@ test('пульс: «⟲ Заново» видна во время счёта и 
     t.btn().listeners.click.forEach((f) => f()); await until(() => t.counting(), 1000);
     assert.equal(t.said.length, said, 'без реплик');
     await until(() => t.next(), 6000); assert.equal(t.btn().hidden, true, 'шаг кончился — кнопки нет');
+  } finally { t.cancel(); }
+});
+
+/** Дождаться конца счёта и стучать по сердцу k раз на удар. */
+async function play(t, k, { mic = false } = {}) {
+  await until(() => t.counting()); await until(() => !t.counting(), 4000);
+  for (let b = 0; b < 4; b++) { for (let j = 0; j < k; j++) { const now = performance.now(); t.tap(now); if (mic) t.onset(now + 15); await tick(100 / k - 2); } }
+}
+test('пульс «хлопай»: стук по сердцу, который слышит и микрофон, считается один раз', async () => {
+  const t = await start({ action: 'clap', tempo: 600 });
+  try { await play(t, 1, { mic: true }); await until(() => t.next(), 6000); await tick(20); assert.equal(t.result()?.score, 1, 'ровно, а не «вдвое больше»'); } finally { t.cancel(); }
+});
+test('пульс: «пулемёт» (вдвое чаще) — не 0,6, а заметно меньше', async () => {
+  const t = await start({ action: 'tap', tempo: 600 });
+  try {
+    await play(t, 2); // первая попытка
+    await play(t, 2); // вторая (после «давай ещё раз»)
+    await until(() => t.next(), 8000); await tick(20);
+    assert.ok(t.result() && t.result().score < 0.5, `счёт ${t.result()?.score}`);
   } finally { t.cancel(); }
 });

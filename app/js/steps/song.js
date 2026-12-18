@@ -611,7 +611,7 @@ export async function run(stage, step, app, ui) {
   const stepResult = () => ({ score: rec?.score ?? (step._fuel && tried ? 0.5 : null), stars: rec?.stars ?? null, tempo: rec?.tempo ?? null, ...(greenPath ? { level: 'green' } : {}) });
   const speak = (lines, pose) => speaker.speak(lines, pose); // реплики итога: новый прогон их обрывает (runPass/waitPass)
   showStatic();
-  if (perform) app.voice?.preload?.(Object.values(common.countIn ?? {})); // слова отсчёта — заранее, чтобы встать точно на доли
+  if (!listenOnly) app.voice?.preload?.(Object.values(common.countIn ?? {})); // слова отсчёта — заранее, чтобы встать точно на доли (и в «Сам», и в выступлении)
   await ui.say(step.prompt, 'explain');
   if (!ui.alive()) return { score: null };
   if (perform) return performFlow();

@@ -31,6 +31,7 @@ export function createNudge({ root, idleMs = 5000 }) {
   let timer = 0, watch = 0;
   const hide = () => { finger.hidden = true; clearInterval(watch); watch = 0; };
   const place = () => {
+    if (document.body?.dataset?.run === '1') { finger.hidden = true; return; } // идёт игра: руки на гитаре, «Дальше» и «Стоп» не подсказываем
     const el = pickMain(mains(root));
     if (!el) { finger.hidden = true; return; }
     const p = nudgePos(el.getBoundingClientRect());

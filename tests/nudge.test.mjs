@@ -32,3 +32,12 @@ test('нет касаний idleMs — пальчик над главной кн
     main.hidden = true; await tick(60); assert.equal(finger().hidden, true, 'главной кнопки нет — пальчика нет');
   } finally { n.destroy(); }
 });
+test('идёт прогон (body[data-run]) — пальчик не показывается даже над видимой главной кнопкой', async () => {
+  fakeDom();
+  const root = document.createElement('div'), main = document.createElement('button');
+  main.setAttribute('data-main', ''); main.getBoundingClientRect = () => ({ left: 100, top: 600, width: 300, height: 90 });
+  root.append(main); document.body.dataset.run = '1';
+  const n = createNudge({ root, idleMs: 30 });
+  try { await tick(80); const f = findAll(root, (e) => String(e.className).includes('nudge'))[0]; assert.ok(!f || f.hidden, 'во время игры пальчика нет'); }
+  finally { n.destroy(); delete document.body.dataset.run; }
+});

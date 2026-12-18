@@ -38,13 +38,14 @@ export async function run(stage, step, app, ui) {
 
   let taps = [];
   let recording = false;
+  let src = null; // кто стучит в этом круге: экран или микрофон — стук по сердцу микрофон тоже слышит, дважды не считаем
   const mpb = () => 60000 / tempo;
   const addTap = (t) => {
     heart.classList.add('tapped'); setTimeout(() => heart.classList.remove('tapped'), 120);
     if (recording) taps.push(t);
   };
-  heart.addEventListener('pointerdown', (e) => { e.preventDefault(); addTap(performance.now()); });
-  listen(app, ui, 'onset', (ev) => { if (action === 'clap' && !voiceTalking(app)) addTap(micTime(app, ev)); });
+  heart.addEventListener('pointerdown', (e) => { e.preventDefault(); if (recording && src === 'mic') return; if (recording) src = 'screen'; addTap(e.timeStamp > 0 ? e.timeStamp : performance.now()); });
+  listen(app, ui, 'onset', (ev) => { if (action !== 'clap' || voiceTalking(app) || !recording || src === 'screen') return; src = 'mic'; addTap(micTime(app, ev)); });
 
   const beat = (i, audible) => {
     heart.classList.remove('beat'); void heart.offsetWidth; heart.classList.add('beat');
@@ -58,7 +59,7 @@ export async function run(stage, step, app, ui) {
 
   async function runOnce() {
     const my = gate.begin();
-    taps = []; recording = false;
+    taps = []; recording = false; src = null;
     // «хлопай» — щелчки только на вступлении: иначе микрофон услышит их как хлопки
     const clickAlways = action !== 'clap';
     sub.textContent = 'Приготовься…';
@@ -109,7 +110,8 @@ export async function run(stage, step, app, ui) {
       await ui.say(L.again, 'think');
       res = await attempt();
       if (!ui.alive()) return { score: null };
-      score = res ? (res.steady ? 1 : 0.6) : null;
+      // неровно — 0,6 за старание; касаний заметно больше или меньше, чем ударов (колотил «пулемётом») — 0,3
+      score = res ? (res.steady ? 1 : res.count != null ? 0.3 : 0.6) : null;
     }
   }
   if (score === 1) { app.audio.synth.chime('success'); await ui.say(L.steady, 'celebrate'); }

@@ -152,3 +152,30 @@ test('«⟲ Заново» во время круга: сразу тот же к
     await until(() => t.waiting(), 6000); assert.equal(btn().hidden, true, 'круг кончился — кнопки нет');
   } finally { t.cancel(); }
 });
+test('во время круга темп спрятан (не лежит под «Стучи»), идёт прогон — body[data-run]', async () => {
+  const t = await start({ ways: ['tap'] });
+  try {
+    await playing(t, 'tap');
+    const tempo = cls(t.stage, 'pl-ctl')[0].children.find((c) => c !== cls(t.stage, 'rt-restart')[0] && typeof c === 'object' && !String(c.className).includes('manual'));
+    assert.equal(tempo.hidden, true, 'темп спрятан'); assert.equal(document.body.dataset.run, '1');
+    await until(() => t.waiting(), 6000); assert.equal(tempo.hidden, false, 'после круга темп снова есть'); assert.equal(document.body.dataset.run, undefined);
+  } finally { t.cancel(); }
+});
+test('как удобно без микрофона: знак и подпись — «стучи по экрану», а не «хлопай»', async () => {
+  const t = await start({ ways: ['any'], quick: true }, { mic: 'denied' });
+  try {
+    await playing(t, 'any');
+    assert.ok(t.cues.includes('tap') && !t.cues.includes('clap'), t.cues.join());
+    assert.match(textOf(cls(t.stage, 'rt-ways')[0]), /Стучи по экрану/);
+  } finally { t.cancel(); }
+});
+test('как удобно: звук до первой доли не отнимает круг у экрана; голос (высота не струны) — не удар', async () => {
+  const t = await start({ ways: ['any'], quick: true });
+  try {
+    await until(() => d(t).phase === 'count'); t.onset(performance.now()); // хвост счёта «четыре» ещё до игры
+    const t0 = await playing(t, 'any');
+    await at(t0); press(t); t.onset(t0 + 50, 280); // экран, потом голос «и» с высотой, не открытая струна
+    await until(() => t.waiting()); t.finish(); const r = await t.done;
+    assert.ok(Math.abs(r.score - 1 / 3) < 1e-9, `экран засчитан: ${r.score}`);
+  } finally { t.cancel(); }
+});

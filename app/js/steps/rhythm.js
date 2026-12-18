@@ -49,7 +49,11 @@ export async function run(stage, step, app, ui) {
 
   let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [], strip = null;
   let src = null; // «как удобно»: чем начал круг (mic | screen) — тем и играет до конца круга, стук по планшету не засчитается дважды
-  const setPhase = (p) => { phase = p; host.dataset.phase = p; if (restartBtn) restartBtn.hidden = p === 'wait'; };
+  // во время круга внизу только «⟲ Заново»: темп не лежит под рукой, которая стучит; body[data-run] — общий признак «идёт игра» (пальчик-подсказка молчит)
+  const setPhase = (p) => {
+    phase = p; host.dataset.phase = p; restartBtn.hidden = p === 'wait'; tempoCtl.el.hidden = p !== 'wait';
+    if (p === 'wait') delete document.body.dataset.run; else document.body.dataset.run = '1';
+  };
   setPhase('wait');
   const tol = () => rhythmTolerances(strict ? { rhythmStrict: true } : app.progress.get().settings).pulse;
   const screen = () => way === 'tap' || (way === 'any' && src === 'screen');
@@ -67,13 +71,14 @@ export async function run(stage, step, app, ui) {
   // Время — самого касания (e.timeStamp), а не когда браузер дошёл до обработчика.
   host.addEventListener('pointerdown', (e) => {
     if (way !== 'tap' && way !== 'any') return;
-    if (way === 'any') { if (src === 'mic') return; src = 'screen'; }
+    if (way === 'any') { if (phase !== 'play' || src === 'mic') return; src = 'screen'; } // источник круга выбирается только игрой, не счётом
     e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110);
     hit(e.timeStamp > 0 ? e.timeStamp : performance.now());
   });
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app)) return;
-    if (way === 'any') { if (src === 'screen') return; src = 'mic'; return hit(micTime(app, ev)); }
+    // «как удобно»: хлопок (без высоты) или открытая струна; голос со своей высотой — не удар. Источник фиксируется только в игре.
+    if (way === 'any') { if (phase !== 'play' || src === 'screen' || (ev.freq > 0 && stringFromOnset(ev) == null)) return; src = 'mic'; return hit(micTime(app, ev)); }
     if (way === 'clap' || (way === 'string' && stringFromOnset(ev) === string)) hit(micTime(app, ev));
   }, () => (way === 'string' ? openMidis([string]) : null));
   ui.onCancel(() => { setPhase('wait'); hush(); strip?.destroy(); });
@@ -128,7 +133,9 @@ export async function run(stage, step, app, ui) {
   for (const w of step.ways) {
     if (!ui.alive()) return { score: null };
     way = w; chips.forEach((c) => c.classList.toggle('on', c.getAttribute('data-way') === w)); pad.hidden = w !== 'tap' && w !== 'any'; manual.hide();
-    ui.cue?.(w === 'string' ? 'guitar' : w === 'any' ? 'clap' : w);
+    const screenOnly = w === 'any' && !micOk(app); // без микрофона засчитывается только экран — так и говорим
+    if (w === 'any') chips.find((c) => c.getAttribute('data-way') === 'any')?.children?.[1]?.replaceChildren?.(screenOnly ? 'Стучи по экрану' : WAYS.any[1]);
+    ui.cue?.(w === 'string' ? 'guitar' : w === 'any' ? (screenOnly ? 'tap' : 'clap') : w);
     if (!quick) await ui.say(L[w], w === 'listen' ? 'explain' : 'guitar');
     if (!ui.alive()) return { score: null };
     const r = await attempt();

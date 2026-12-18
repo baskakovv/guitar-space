@@ -64,7 +64,7 @@ test('дуэль: в каждом круге новый ритм из «слов
   const levels = { kid: R.kid.slice(0, 2), dad: R.dad.slice(0, 3) };
   const d = duel({ rounds: 4, levels, seed: 7 }), seen = []; let t; while ((t = d.turn())) { seen.push(t); d.add(0.5); }
   for (const w of ['kid', 'dad']) {
-    const mine = seen.filter((x) => x.who === w), words = vocabOf(levels[w]);
+    const mine = seen.filter((x) => x.who === w), known = vocabOf(levels[w]), words = known.length < 3 ? [...known, 'ta', 'sh', 'ta-a'] : known; // мало слов — в запасе пауза и долгая нота
     assert.equal(new Set(mine.map((x) => x.level.pattern)).size, 4, `${w}: рисунки не повторяются`);
     for (const x of mine) {
       const p = parseRhythm(x.level.pattern, { meter: 4 });
@@ -120,3 +120,9 @@ test('ушли с экрана во время дуэли — ничего не 
   await until(() => byLabel(el, 'Готов')); byLabel(el, 'Готов').click(); await tick(30); assert.equal(n, 1); assert.equal(byLabel(el, 'Готов'), undefined);
 });
 test('экран зарегистрирован', () => { assert.equal(typeof registerRhythmHall, 'function'); assert.match(readFileSync(new URL('../app/js/main.js', import.meta.url), 'utf8'), /registerRhythmHall\(\)/); });
+test('дуэль у новичка: открыт один уровень «та» — круги всё равно разные (пауза и долгая нота в запасе)', () => {
+  const one = R.kid.slice(0, 1); assert.deepEqual(vocabOf(one), ['ta']);
+  const d = duel({ rounds: 4, levels: { kid: one, dad: R.dad.slice(0, 1) }, seed: 3 }), mine = []; let t;
+  while ((t = d.turn())) { if (t.who === 'kid') mine.push(t.level.pattern); d.add(0.5); }
+  assert.equal(new Set(mine).size, 4, mine.join(' | '));
+});

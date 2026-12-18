@@ -254,3 +254,9 @@ test('«Заново» в выступлении: сразу новое выст
     assert.equal(findAll(t.stage, (e) => /sg-result/.test(e.className ?? '') && !e.hidden).length, 0);
   } finally { t.cancel(); }
 });
+
+test('голос счёта «раз, два…» загружается заранее и для «Сам», не только для выступления', async () => {
+  const t = setup({ song: SLOW }); const pre = []; t.app.voice.preload = (lines) => pre.push(...lines);
+  const { run } = await import('../app/js/steps/song.js'); run(t.stage, t.step, t.app, t.ui).catch(() => {});
+  try { await tick(30); assert.ok(pre.some((l) => /countIn|^C-count/.test(l?.id ?? '')) || pre.length >= 2, `загружено: ${pre.map((l) => l?.id).join()}`); } finally { t.cancel(); }
+});
