@@ -89,9 +89,10 @@ export function toggleLoopBar(sel, i, n) {
 }
 /** Параметры timeline() для круга pass: те же такты; счёт — на первом круге и там, где есть затакт (он живёт внутри счёта). */
 export function loopPass(pass, range, song) {
-  if (!range) return { countInBars: 1 };
+  const bars = countIn(song?.meter?.[0] ?? 4).bars;
+  if (!range) return { countInBars: bars };
   const withPickup = Boolean(song?.pickup) && range[0] === 0;
-  return { bars: [range[0], range[1]], countInBars: pass === 0 || withPickup ? 1 : 0 };
+  return { bars: [range[0], range[1]], countInBars: pass === 0 || withPickup ? bars : 0 };
 }
 
 // ---------- темп ----------

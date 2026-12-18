@@ -68,8 +68,8 @@ test('на струне другая струна не считается', asyn
   const t = await start({ ways: ['string'], string: 1 });
   try { const t0 = await playing(t, 'string'); t.onset(t0, 196); await tick(5); assert.ok(cls(t.stage, 'rt-part').every((p) => !p.dataset.state)); t.onset(t0 + 2, 329.63); assert.equal(cls(t.stage, 'rt-part')[0].dataset.state, 'hit'); } finally { t.cancel(); }
 });
-test('в «хлопай» и «играй» щелчки звучат только на вступлении, в «стучи» — всё время', async () => {
-  for (const [ways, n] of [[['clap'], 4], [['string'], 4], [['tap'], 8]]) {
+test('в «хлопай» и «играй» щелчки звучат только на вступлении (два такта), в «стучи» — всё время', async () => {
+  for (const [ways, n] of [[['clap'], 8], [['string'], 8], [['tap'], 12]]) {
     const t = await start({ ways, string: 1 });
     try { await playing(t, ways[0]); assert.equal( // все щелчки круга назначены заранее
       t.sounds.filter(([k]) => k === 'click').length, n, ways[0]); } finally { t.cancel(); }

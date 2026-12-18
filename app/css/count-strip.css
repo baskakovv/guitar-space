@@ -1,0 +1,13 @@
+/* Полоска отсчёта «1 и 2 и 3 и 4 и» (ui/count-strip.js) */
+.cs { position: absolute; left: 50%; top: var(--cs-top, 10px); transform: translateX(-50%); z-index: 45; display: flex; align-items: flex-end; gap: 14px; padding: 10px 24px 12px; border-radius: 30px; background: rgba(8, 14, 40, .86); border: 3px solid rgba(255, 226, 122, .55); box-shadow: 0 8px 30px rgba(0, 0, 0, .45); pointer-events: none; transition: opacity .3s; white-space: nowrap; }
+.cs[data-done="1"] { opacity: 0; }
+.cs-bar { display: flex; align-items: flex-end; gap: 4px; }
+.cs-sep { align-self: stretch; width: 3px; border-radius: 2px; background: rgba(255, 255, 255, .35); }
+.cs-cell { position: relative; min-width: 46px; text-align: center; font-size: 48px; font-weight: 900; line-height: 1; color: rgba(207, 224, 255, .6); transition: transform .08s, color .08s; }
+.cs-cell.and { min-width: 30px; font-size: 26px; padding-bottom: 4px; }
+.cs-cell[data-st="now"] { color: #ffe27a; transform: scale(1.45); text-shadow: 0 0 18px rgba(255, 200, 61, .85); }
+.cs-cell[data-st="past"] { color: rgba(207, 224, 255, .22); }
+.cs-cell.entry { color: #7cf29a; }
+.cs-cell.entry::before { content: '♪'; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 26px; color: #7cf29a; }
+.cs-cell.entry[data-st="now"] { color: #7cf29a; text-shadow: 0 0 18px rgba(124, 242, 154, .9); }
+@media (max-height: 640px) { .cs { padding: 6px 16px 8px; gap: 10px; } .cs-cell { min-width: 36px; font-size: 36px; } .cs-cell.and { min-width: 22px; font-size: 20px; } }

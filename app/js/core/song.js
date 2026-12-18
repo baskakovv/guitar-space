@@ -72,8 +72,8 @@ export function syllable(d) { return SYLLABLES[d] ?? 'та'; }
 
 /** Раскладка тактов формы по долям: {placed: [{bar, formIdx, start, len, pickup}], countInBeats, beatsPerBar, totalBeats}. */
 export function layout(song, level, opts = {}) {
-  const countInBars = opts.countInBars ?? 1;
   const beatsPerBar = song.meter[0];
+  const countInBars = opts.countInBars ?? 1; // раскладка «по умолчанию» (оценки длительности, разбор); играют с countIn() — см. steps/song.js
   const countInBeats = countInBars * beatsPerBar;
   const form = formOf(song, level);
   const [from, to] = opts.bars ?? [0, form.length - 1];

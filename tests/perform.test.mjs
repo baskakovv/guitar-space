@@ -15,13 +15,14 @@ test('порог «Дальше»: ≥ 2★ при темпе ≥ 40', () => {
   assert.equal(passesGate(1, 80), false);
   assert.equal(passesGate(3, 35), false);
 });
-test('отсчёт: 4/4, 3/4 — такт; 2/4 — два такта; прочее — один такт по кругу', () => {
-  assert.deepEqual(countIn(4), { bars: 1, ids: ['C-count-1', 'C-count-2', 'C-count-3', 'C-count-4'] });
-  assert.deepEqual(countIn(3), { bars: 1, ids: ['C-count-1', 'C-count-2', 'C-count-3'] });
-  assert.deepEqual(countIn(2), { bars: 2, ids: ['C-count-1', 'C-count-2', 'C-count-1', 'C-count-2'] });
+test('отсчёт: 4/4, 3/4 — два такта; 2/4 — четыре такта; прочее — два такта, счёт по кругу 1..4', () => {
+  assert.deepEqual(countIn(4), { bars: 2, ids: ['C-count-1', 'C-count-2', 'C-count-3', 'C-count-4', 'C-count-1', 'C-count-2', 'C-count-3', 'C-count-4'] });
+  assert.deepEqual(countIn(3), { bars: 2, ids: ['C-count-1', 'C-count-2', 'C-count-3', 'C-count-1', 'C-count-2', 'C-count-3'] });
+  assert.equal(countIn(2).bars, 4);
+  assert.deepEqual(countIn(2).ids, ['C-count-1', 'C-count-2', 'C-count-1', 'C-count-2', 'C-count-1', 'C-count-2', 'C-count-1', 'C-count-2']);
   const six = countIn(6);
-  assert.equal(six.bars, 1);
-  assert.equal(six.ids.length, 6);
+  assert.equal(six.bars, 2);
+  assert.equal(six.ids.length, 12);
   assert.ok(six.ids.every(id => /^C-count-[1-4]$/.test(id)));
 });
 test('петля короткого куска', () => {

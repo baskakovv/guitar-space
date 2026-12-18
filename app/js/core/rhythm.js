@@ -65,5 +65,21 @@ export function judgeRhythm(onsets, tapsMs, msPerBeat, { startMs = 0, tol = 0.3 
     return { state: Math.abs(errMs) <= win / 3 ? 'hit' : errMs < 0 ? 'early' : 'late', errMs };
   });
   const sum = notes.reduce((a, n) => a + (n.state === 'hit' ? 1 : n.state === 'miss' ? 0 : 0.5), 0);
-  return { notes, extra: taps.length - used.size, accuracy: notes.length ? sum / notes.length : 0 };
+  // лишние удары внутри игры (от окна первой ноты до окна последней) — как пропущенные ноты: «пулемёт» не проходит.
+  // Хлопки вместе со счётом до игры и после конца не считаются: ребёнок честно считал вслух.
+  const lo = want.length ? Math.min(...want) - win : 0, hi = want.length ? Math.max(...want) + win : 0;
+  const extraAt = taps.filter((t, k) => !used.has(k) && t >= lo && t <= hi).map((t) => Math.round(((t - startMs) / msPerBeat) * 100) / 100);
+  return { notes, extra: taps.length - used.size, extraAt, accuracy: notes.length ? sum / (notes.length + extraAt.length) : 0 };
+}
+
+export const TAP_SHIFT_MAX = 120; // мс: экран планшета запаздывает, но не больше этого
+/** Оценка касаний экрана: постоянное запаздывание экрана (медиана ошибок совпавших касаний) подстраивается само,
+ *  как задержка микрофона; меньше четырёх совпадений — не сдвигаем. → judgeRhythm + offsetMs. */
+export function judgeTaps(onsets, tapsMs, msPerBeat, opts = {}) {
+  const raw = judgeRhythm(onsets, tapsMs, msPerBeat, opts);
+  const errs = raw.notes.filter((n) => n.errMs !== null).map((n) => n.errMs).sort((a, b) => a - b);
+  if (errs.length < 4) return { ...raw, offsetMs: 0 };
+  const med = errs[(errs.length - 1) >> 1], offsetMs = Math.round(Math.min(TAP_SHIFT_MAX, Math.max(-40, med)));
+  if (!offsetMs) return { ...raw, offsetMs: 0 };
+  return { ...judgeRhythm(onsets, tapsMs, msPerBeat, { ...opts, startMs: (opts.startMs ?? 0) + offsetMs }), offsetMs };
 }

@@ -19,6 +19,7 @@ import { timeline, orchestra, loadSong } from '../core/song.js';
 import { baseTempo, startTempo } from '../core/tempo.js';
 import { tempoText } from '../core/song-tempo.js';
 import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
+import { createCountStrip } from '../ui/count-strip.js';
 import { fingerTerm } from '../core/terms.js';
 import { freqToMidi } from '../core/notes.js';
 import { hearStrum, isStrum } from '../core/chords.js';
@@ -276,8 +277,8 @@ export async function run(stage, step, app, ui) {
     else if (it.kind === 'bell') synth.bell(it.midi, when, { gain: it.gain, dur: Math.max(0.5, sec) });
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
-  let transport = null, raf = 0, waitIv = 0, glideRaf = 0, wrongTimer = 0;
-  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); synth.cancel?.(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
+  let transport = null, raf = 0, waitIv = 0, glideRaf = 0, wrongTimer = 0, strip = null;
+  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); synth.cancel?.(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); strip?.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
 
   // ---------- микрофон ----------
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
@@ -346,7 +347,9 @@ export async function run(stage, step, app, ui) {
     const silent = !listenOnly && !double && !settingsNow().orchestraSolo;
     const parts = silent ? [] : bandParts(song, level, opts, musicians.filter((i) => band?.has(i)));
     const items = scheduleItems({ orch, events: tl.events, kidPlays: listenOnly, double: Boolean(double), silent, band: parts, countInBeats: tl.countInBeats });
-    return runPass({ tl, items, bars: opts.bars, judged, mute: listenOnly });
+    // счёт голосом «раз, два, три, четыре» — когда играет ребёнок; в «Слушаем» — только цифры и щелчки
+    const count = tl.countInBeats > 0 ? countInSchedule(song.meter[0], listenOnly ? null : common.countIn).slice(0, tl.countInBeats) : null;
+    return runPass({ tl, items, bars: opts.bars, judged, mute: listenOnly, count });
   }
   // Выступление и «Смотри»: счёт по размеру (2/4 — два такта), метроном весь проход, оркестра нет. «Смотри» — приложение играет
   // партию, микрофон глух. Выступление — короткий кусок петлёй до 10 нот, голосовой отсчёт на долях, строгая оценка без затакта.
@@ -366,6 +369,12 @@ export async function run(stage, step, app, ui) {
   // count — отсчёт [{beat, line, label}]: цифры на дорожке и голос на долях; strict — оценка выступления (judgePerform).
   function runPass({ tl, items, bars, judged, mute = false, count = null, strict = false }) {
     loadScene(tl, true, bars, count?.map((c) => c.label));
+    // полоска «1 и 2 и 3 и 4 и» над дорожкой, пока идёт счёт; затакт помечен «вступай здесь»
+    strip?.destroy(); strip = null;
+    if (tl.countInBeats > 0) {
+      strip = createCountStrip({ beatsPerBar: tl.beatsPerBar, bars: tl.countInBeats / tl.beatsPerBar, pickupBeats: tl.events.filter((e) => e.beat < tl.countInBeats).map((e) => e.beat) });
+      sceneHost.append(strip.el); strip.at(-1);
+    }
     ui.pose('guitar');
     speaker.cancel(); app.voice?.stop?.(); // реплики итога и совета не накладываются на счёт нового прогона (и не договариваются после)
     const msPerBeat = 60000 / passTempo;
@@ -389,7 +398,7 @@ export async function run(stage, step, app, ui) {
     const pass = cur;
     return new Promise((resolve) => {
       const end = (aborted) => {
-        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); calmDown(); delete document.body.dataset.run;
+        cancelAnimationFrame(raf); transport?.stop(); paintFinger(null); calmDown(); delete document.body.dataset.run; strip?.destroy(); strip = null;
         if (aborted) synth.cancel?.(); // долгая нота скрипки или тарелка не дотягивается после «Стоп»
         if (aborted && count) app.voice?.cancelScheduled?.(); // остановили на счёте: недосказанные «Три, Четыре» не звучат
         if (mute) shortenMute(app, 1000); // приложение замолчало: микрофон оживает через секунду, а не через конец песни
@@ -410,7 +419,7 @@ export async function run(stage, step, app, ui) {
         const b = (performance.now() - startMs) / msPerBeat;
         if (b >= tl.totalBeats + 0.6) return end(false);
         raf = requestAnimationFrame(frame); // следующий кадр заказан до рисования: сбой одного кадра не обрывает прогон и «Стоп»
-        scene.update(b);
+        scene.update(b); strip?.at(b);
         if (judged) for (const i of missedNow({ events: tl.events, marked: pass.marked, beatNow: b, msPerBeat, windowMs: pass.windowMs, latencyMs: pass.latencyMs, fromBeat: strict ? tl.countInBeats : 0 })) { pass.marked.add(i); scene.mark(i, 'miss'); }
         const nxt = tl.events.findIndex((e) => e.beat >= b - 0.3);
         paintFinger(nxt >= 0 ? fing[nxt] : null);
@@ -603,7 +612,7 @@ export async function run(stage, step, app, ui) {
     if (practice === 'song') {
       const solo = !together;
       const judged = canJudge(); // решаем на каждый прогон: микрофон мог включиться или пропасть
-      const out = await scoredPass({ bars: step.bars, countInBars: 1 }, { judged, double: !solo });
+      const out = await scoredPass({ bars: step.bars, countInBars: countIn(song.meter[0]).bars }, { judged, double: !solo });
       setRunning(false);
       if (out.aborted) { action = await afterAbort(); continue; }
       if (!solo) { // тренировка: метки на дорожке есть, итога нет

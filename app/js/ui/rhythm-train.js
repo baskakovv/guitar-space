@@ -13,11 +13,11 @@ function part(p, total) {
     h('div', { class: 'rt-syl' }, p.rest ? (p.dur < 1 ? '' : 'тихо') : tail ? 'а' : kind === 'eighth' ? 'ти' : 'та'), h('div', { class: 'rt-badge' }));
 }
 
-/** createTrain(parseRhythm(…)) → {el, at(beat), mark(idx, 'hit'|'early'|'late'|'miss'), reset(), destroy()}; idx — номер среди звучащих нот. */
+/** createTrain(parseRhythm(…)) → {el, at(beat), mark(idx, 'hit'|'early'|'late'|'miss'), extra(beat), reset(), destroy()}; idx — номер среди звучащих нот. */
 export function createTrain(parsed) {
   const sounding = parsed.notes.filter((n) => !n.rest);
   const parts = [], byNote = new Map(); // parts: {el, from, to}; byNote: номер ноты → её вагон с головкой
-  const bars = [];
+  const bars = [], wagonEls = []; // wagonEls[i] — вагон доли i
   wagons(parsed).forEach((w, i) => {
     let beat = i;
     const els = w.parts.map((p) => {
@@ -28,7 +28,7 @@ export function createTrain(parsed) {
     });
     const beam = els.length === 2 && w.parts.every((p) => !p.rest && p.from === undefined && sounding[p.note].dur === 0.5);
     const wagon = h('div', { class: `rt-wagon${w.beat === 0 ? ' strong' : ''}` }, h('div', { class: `rt-box${beam ? ' beam' : ''}` }, ...els), h('div', { class: 'rt-num' }, String(w.beat + 1)));
-    (bars[w.bar] ??= []).push(wagon);
+    (bars[w.bar] ??= []).push(wagon); wagonEls.push(wagon);
   });
   const rows = [];
   for (let b = 0; b < bars.length; b += BARS_IN_ROW) {
@@ -37,13 +37,15 @@ export function createTrain(parsed) {
   }
   const el = h('div', { class: 'rt-train', 'data-bars': String(parsed.bars) }, ...rows);
   el.style.setProperty('--rt-beats', String(Math.min(parsed.bars, BARS_IN_ROW) * parsed.meter));
-  const reset = () => { for (const p of parts) { p.el.dataset.state = ''; p.el.classList.remove('on'); } };
+  const reset = () => { for (const p of parts) { p.el.dataset.state = ''; p.el.classList.remove('on'); } for (const w of wagonEls) delete w.dataset.extra; };
   reset();
   return {
     el,
     /** Где сейчас поезд: светится вагон этой доли; мимо поезда — не светится ничего. */
     at(beat) { for (const p of parts) p.el.classList.toggle('on', beat >= p.from - 1e-6 && beat < p.to - 1e-6); },
     mark(idx, state) { const p = byNote.get(idx); if (p) p.dataset.state = state; },
+    /** Лишний удар на доле beat: красный крестик на вагоне этой доли (до reset). */
+    extra(beat) { const w = wagonEls[Math.floor(beat + 1e-6)]; if (w) w.dataset.extra = '1'; },
     reset,
     destroy() { el.remove(); },
   };

@@ -203,6 +203,7 @@ body[data-layout=wide] .pl-host { padding-inline: 20px; box-sizing: border-box; 
 .tn-chip-n { font-size: 34px; font-weight: 900; }
 .tn-chip-a { font-size: 26px; }
 .tn-chip.on { background: var(--c); color: var(--chip-ink, #fff); transform: translateY(-3px) scale(1.08); box-shadow: 0 0 24px var(--c); }
+.tn-chip.live { background: var(--c); color: var(--chip-ink, #fff); transform: translateY(-3px) scale(1.08); box-shadow: 0 0 24px var(--c); }
 .tn-chip.done::after { content: "✓"; position: absolute; top: -12px; right: -8px; width: 36px; height: 36px; border-radius: 50%; background: #3ddc84; color: #08210f; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
 .tn-dad { margin-top: 4px; }
 .screen-tuner { padding-left: 24px; }
@@ -268,7 +269,7 @@ body[data-screen=tuner] #akk .bubble::after { left: -26px; bottom: 30px; top: au
 
 /* ====== Пульс ====== */
 .pulse-host { align-items: center; position: relative; }
-.pulse-stage { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.pulse-stage { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .pulse-heart { width: min(52vh, 340px); height: min(52vh, 340px); border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 40%, rgba(255, 90, 120, .38), rgba(255, 90, 120, .06) 70%); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .pulse-heart-ico { font-size: min(32vh, 220px); line-height: 1; filter: drop-shadow(0 8px 24px rgba(255, 60, 100, .7)); }
 .pulse-heart.beat .pulse-heart-ico { animation: pulse-beat .42s ease-out; }

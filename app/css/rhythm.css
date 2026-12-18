@@ -56,3 +56,6 @@
 .rt-pad { position: absolute; left: 112px; bottom: 8px; min-width: 360px; min-height: 80px; border: 0; border-radius: 40px; font: inherit; font-size: 34px; font-weight: 900; color: #08112e; background: linear-gradient(180deg, #ffe27a, #ffb21e); box-shadow: 0 6px 0 rgba(0, 0, 0, .35); touch-action: manipulation; z-index: 30; }
 .rt-pad.hit { transform: translateY(5px) scale(.97); } .rt-pad[hidden] { display: none; }
 @media (max-height: 640px) { .rt-train[data-bars="3"], .rt-train[data-bars="4"] { --rt-h: 112px; gap: 4px; } .rt-train[data-bars="3"] .rt-num, .rt-train[data-bars="4"] .rt-num { margin-top: 14px; line-height: 28px; } .rt-train[data-bars="3"] .rt-loco, .rt-train[data-bars="4"] .rt-loco { margin-bottom: 46px; } .rt-way { font-size: 20px; padding: 4px 14px; } .rt-way.on { font-size: 28px; } .rt-num { font-size: 28px; margin-top: 18px; } .rt-count { font-size: 140px; } }
+/* лишний удар: вагон доли обведён красным и с крестиком (честный ритм: «пулемёт» видно сразу) */
+.rt-wagon[data-extra="1"] .rt-box { border-color: #ff5a5a; box-shadow: 0 0 0 4px rgba(255, 90, 90, .45), 0 0 24px rgba(255, 90, 90, .5); }
+.rt-wagon[data-extra="1"] .rt-box::after { content: '✕'; position: absolute; top: 6px; right: 8px; font-size: 30px; font-weight: 900; color: #ff5a5a; text-shadow: 0 2px 6px rgba(0, 0, 0, .5); z-index: 5; }

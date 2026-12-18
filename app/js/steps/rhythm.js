@@ -2,13 +2,15 @@
 // Крупный знак сверху говорит, что делать сейчас. Оценка — core/rhythm.js.
 import { h } from '../ui/screens.js';
 import { OPEN_STRINGS } from '../core/notes.js';
-import { parseRhythm, judgeRhythm } from '../core/rhythm.js';
+import { parseRhythm, judgeRhythm, judgeTaps } from '../core/rhythm.js';
 import { startTempo } from '../core/tempo.js';
 import { createTempoControl } from '../ui/tempo-ctl.js';
 import { createTrain } from '../ui/rhythm-train.js';
 import { rhythmTolerances } from './echo-logic.js';
 import { createRoundGate } from './pulse-logic.js';
 import { countInSchedule } from './song-logic.js';
+import { countIn } from '../core/perform.js';
+import { createCountStrip } from '../ui/count-strip.js';
 import { stringFromOnset, openMidis, ensureMic, micOk, listen, voiceTalking, muteFor, micTime, createManual } from './mic-util.js';
 
 const START_MS = 300;  // запас до первого щелчка
@@ -35,30 +37,34 @@ export async function run(stage, step, app, ui) {
 
   const train = createTrain(parsed);
   const chips = step.ways.map((w) => h('div', { class: 'rt-way', 'data-way': w }, h('span', { class: 'rt-way-ico' }, WAYS[w][0]), h('span', {}, w === 'string' ? `${WAYS[w][1]}: ${string}-я струна` : WAYS[w][1])));
-  const count = h('div', { class: 'rt-count' });
   const pad = h('button', { class: 'rt-pad', hidden: true }, '👆 Стучи сюда');
+  const track = h('div', { class: 'rt-track' }, train.el);
   let release = null; // ждём «Получилось ✓»
   const manual = createManual({ app, ui, onClick: () => release?.() });
-  const host = h('div', { class: 'pl-host rt-host' }, h('div', { class: 'rt-ways' }, ...chips), h('div', { class: 'rt-track' }, train.el, count), pad);
+  const host = h('div', { class: 'pl-host rt-host' }, h('div', { class: 'rt-ways' }, ...chips), track, pad);
   stage.append(host, h('div', { class: 'pl-ctl' }, tempoCtl.el, manual.el));
   app.voice?.preload?.(Object.values(common.countIn ?? {}));
 
-  let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [];
+  let phase = 'wait', way = null, t0 = 0, mpb = 1000, hits = [], strip = null;
   const setPhase = (p) => { phase = p; host.dataset.phase = p; };
   setPhase('wait');
   const tol = () => rhythmTolerances(strict ? { rhythmStrict: true } : app.progress.get().settings).pulse;
-  const judge = () => judgeRhythm(onsets, hits, mpb, { startMs: t0, tol: tol() });
-  const paint = (r, final) => { const now = (performance.now() - t0) / mpb, lap = Math.min(rounds - 1, Math.max(0, Math.floor(now / parsed.totalBeats))); r.notes.forEach((n, i) => { if (Math.floor(i / perRound) === lap && (final || n.state !== 'miss')) train.mark(i % perRound, n.state); }); };
+  const judge = () => (way === 'tap' ? judgeTaps : judgeRhythm)(onsets, hits, mpb, { startMs: t0, tol: tol() }); // экран: его запаздывание подстраивается само
+  const paint = (r, final) => {
+    const now = (performance.now() - t0) / mpb, lap = Math.min(rounds - 1, Math.max(0, Math.floor(now / parsed.totalBeats)));
+    r.notes.forEach((n, i) => { if (Math.floor(i / perRound) === lap && (final || n.state !== 'miss')) train.mark(i % perRound, n.state); });
+    for (const b of r.extraAt ?? []) if (Math.floor(b / parsed.totalBeats) === lap) train.extra(b - lap * parsed.totalBeats); // лишний удар — красный крестик
+  };
   function hit(t) {
     if (phase !== 'play') return;
     hits.push(t); paint(judge(), false);
   }
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110); if (way === 'tap') hit(performance.now()); });
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110); if (way === 'tap') hit(e.timeStamp > 0 ? e.timeStamp : performance.now()); }); // время самого касания, а не когда браузер дошёл до обработчика
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app)) return;
     if (way === 'clap' || (way === 'string' && stringFromOnset(ev) === string)) hit(micTime(app, ev));
   }, () => (way === 'string' ? openMidis([string]) : null));
-  ui.onCancel(() => { setPhase('wait'); hush(); });
+  ui.onCancel(() => { setPhase('wait'); hush(); strip?.destroy(); });
   ui.onExplain({ pause() { gate.pause(); setPhase('wait'); hush(); }, resume() { gate.resume(); } });
 
   /** Ждём момент по часам, а не суммой пауз: таймеры опаздывают, и к концу поезд бы отстал. → false, если круг оборвали. */
@@ -71,23 +77,26 @@ export async function run(stage, step, app, ui) {
   async function round() {
     const my = gate.begin();
     mpb = 60000 / tempo; hits = []; train.reset(); train.at(-1);
-    const wait0 = START_MS + meter * mpb;
+    // отсчёт: два такта (2/4 — четыре), в «Слушай» хватает одного — играть пока не нужно
+    const bars = way === 'listen' ? 1 : countIn(meter).bars, n = bars * meter;
+    const wait0 = START_MS + n * mpb;
     t0 = performance.now() + wait0; const audio0 = app.audio.ctx.currentTime + wait0 / 1000, spb = mpb / 1000;
     const mic = micOk(app) && (way === 'clap' || way === 'string');
     const words = countInSchedule(meter, common.countIn);
-    for (let i = 0; i < meter; i++) { app.audio.synth.click(audio0 + (i - meter) * spb, i === 0); if (way !== 'listen') app.voice?.scheduleAt?.(words[words.length - meter + i]?.line, audio0 + (i - meter) * spb); }
+    for (let i = 0; i < n; i++) { app.audio.synth.click(audio0 + (i - n) * spb, i % meter === 0); if (way !== 'listen') app.voice?.scheduleAt?.(words[i % words.length]?.line, audio0 + (i - n) * spb); }
     // дальше щёлкаем, только если микрофон не слушает: иначе щелчки засчитаются за игру
     if (!mic) for (let b = 0; b < total; b++) app.audio.synth.click(audio0 + b * spb, b % meter === 0);
     if (way === 'listen') for (const b of onsets) { if (step.ways.includes('string')) app.audio.synth.pluck(OPEN_STRINGS[string - 1].midi, audio0 + b * spb, { dur: 0.8 }); else app.audio.synth.clap(audio0 + b * spb); }
     // микрофон просыпается чуть раньше первой доли: удар «с опережением» должен дойти
     muteFor(app, way === 'listen' ? wait0 + total * mpb + 600 : Math.max(0, wait0 - 0.45 * mpb));
     setPhase('count');
-    for (let i = 0; i < meter; i++) { if (!await reach(t0 - (meter - i) * mpb, my)) return ABORT; count.textContent = String(i + 1); }
+    strip?.destroy(); strip = createCountStrip({ beatsPerBar: meter, bars }); track.append(strip.el); strip.at(-1);
+    for (let k = 0; k < n * 2; k++) { if (!await reach(t0 - (n - k / 2) * mpb, my)) return ABORT; strip.at(k / 2); }
     if (!await reach(t0 - tol() * mpb, my)) return ABORT;
     host.dataset.t0 = String(t0); host.dataset.way = way; setPhase('play');
     for (let b = 0; b < total; b += 0.5) {
       if (!await reach(t0 + b * mpb, my)) return ABORT;
-      if (b === 0) count.textContent = '';
+      if (b === 0) strip?.at(n);
       if (b > 0 && b % parsed.totalBeats === 0) train.reset();
       train.at(b % parsed.totalBeats);
     }
@@ -99,8 +108,8 @@ export async function run(stage, step, app, ui) {
   async function attempt() {
     for (;;) { const r = await round(); if (r !== ABORT) return r; if (!ui.alive()) return null; setPhase('wait'); await gate.whenResumed(); if (!ui.alive()) return null; }
   }
-  // колотить без разбора не помогает: лишних ударов больше, чем нот, — не выше половины
-  const scoreOf = (r) => (hits.length === 0 ? null : r.extra > onsets.length ? Math.min(0.5, r.accuracy) : r.accuracy);
+  // колотить без разбора не помогает: каждый лишний удар внутри игры уже снижает точность (judgeRhythm)
+  const scoreOf = (r) => (hits.length === 0 ? null : r.accuracy);
 
   const scores = [];
   await ui.say(step.prompt);

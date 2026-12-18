@@ -12,9 +12,9 @@ export function tempoLadder(target) {
 /** Порог «Дальше»: не меньше двух звёзд при темпе не ниже LADDER_MIN. */
 export function passesGate(stars, tempo) { return stars >= 2 && tempo >= LADDER_MIN; }
 
-/** Отсчёт: 4/4 и 3/4 — один такт; 2/4 — два такта; прочие размеры — один такт, id по кругу 1..4. */
+/** Отсчёт перед игрой: два такта (2/4 — четыре, чтобы счёта хватило вступить); id слов счёта по кругу 1..4. */
 export function countIn(beatsPerBar) {
-  const bars = beatsPerBar === 2 ? 2 : 1;
+  const bars = beatsPerBar === 2 ? 4 : 2;
   const n = bars * beatsPerBar;
   const cycle = beatsPerBar <= 4 ? beatsPerBar : 4;
   return { bars, ids: Array.from({ length: n }, (_, i) => `C-count-${(i % cycle) + 1}`) };

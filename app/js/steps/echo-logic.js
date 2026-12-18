@@ -30,9 +30,12 @@ export function rhythmTolerances(settings = {}) {
   return settings?.rhythmStrict === true ? { echo: 0.35, pulse: 0.2 } : { echo: 0.5, pulse: 0.3 };
 }
 
-/** Ошибка относительно сетки от первого касания; steady — средняя ошибка < steadyShare доли (0,2 — строго). */
-export function judgePulse(tapMs, msPerBeat, steadyShare = 0.2) {
+/** Ошибка относительно сетки от первого касания; steady — средняя ошибка < steadyShare доли (0,2 — строго).
+ *  beats — сколько было ударов сердца: касаний больше или меньше на четверть — не ровно. */
+export function judgePulse(tapMs, msPerBeat, steadyShare = 0.2, { beats = null } = {}) {
   if (tapMs.length < 2) return { steady: false, meanErrMs: Infinity };
+  // касаний заметно больше или меньше, чем ударов сердца (вдвое чаще, «пулемёт», пропуски) — не ровно
+  if (beats && Math.abs(tapMs.length - beats) > beats / 4) return { steady: false, meanErrMs: Infinity, count: tapMs.length };
   const t0 = tapMs[0];
   const errs = tapMs.slice(1).map((t) => { const d = t - t0; return Math.abs(d - Math.round(d / msPerBeat) * msPerBeat); });
   const meanErrMs = errs.reduce((a, b) => a + b, 0) / errs.length;

@@ -96,9 +96,9 @@ test('повтор: тап по тактам — один такт, диапаз
 });
 test('повтор: каждый круг — те же такты; счёт на первом круге и там, где есть затакт', () => {
   const a = loopPass(0, [2, 3], eloc);
-  assert.deepEqual(a.bars, [2, 3]); assert.equal(a.countInBars, 1);
+  assert.deepEqual(a.bars, [2, 3]); assert.equal(a.countInBars, 4); // «Ёлочка» в 2/4: отсчёт четыре такта
   assert.equal(loopPass(1, [2, 3], eloc).countInBars, 0);
-  assert.equal(loopPass(1, [0, 1], eloc).countInBars, 1);   // затакт живёт внутри счёта
+  assert.equal(loopPass(1, [0, 1], eloc).countInBars, 4);   // затакт живёт внутри счёта
   assert.equal(loopPass(4, null, eloc).bars, undefined);
 });
 test('повтор: timeline по выбранным тактам даёт только их ноты', () => {
@@ -418,8 +418,8 @@ test('выступление: короткий кусок петлёй — то�
   const loops = loopsForMinNotes(tl.events.length);
   assert.equal(loops, 2);
   const lt = loopTimeline(tl, loops);
-  assert.equal(lt.countInBeats, 4);
-  assert.equal(lt.totalBeats, 4 + 8 * 2);
+  assert.equal(lt.countInBeats, 8); // два такта счёта
+  assert.equal(lt.totalBeats, 8 + 8 * 2);
   assert.equal(lt.events.length, 14);
   assert.deepEqual(lt.events.slice(7).map(e => e.beat), tl.events.map(e => e.beat + 8));
   assert.deepEqual(lt.events.slice(7).map(e => e.midis), tl.events.map(e => e.midis));
@@ -427,7 +427,7 @@ test('выступление: короткий кусок петлёй — то�
 });
 test('выступление: затакт (ноты внутри счёта) только в первом круге', () => {
   const tl = timeline(eloc, 'green', { bars: [0, 1], countInBars: countIn(2).bars });
-  assert.equal(tl.countInBeats, 4);
+  assert.equal(tl.countInBeats, 8); // 2/4: четыре такта счёта
   const pick = tl.events.filter(e => e.beat < tl.countInBeats).length;
   assert.ok(pick > 0);
   const lt = loopTimeline(tl, 3);
@@ -446,13 +446,15 @@ test('звуки выступления: только метроном на ка
   assert.deepEqual(plucks.map(p => p.midi), tl.events.map(e => e.midis[0]));
   assert.ok(watch.every((it, i) => i === 0 || watch[i - 1].beat <= it.beat), 'по порядку долей');
 });
-test('голосовой отсчёт: «Раз, Два, Три, Четыре» на долях такта счёта; 2/4 — «Раз, Два, Раз, Два»; цифры для дорожки', () => {
+test('голосовой отсчёт: «Раз, Два, Три, Четыре» в каждом из двух тактов счёта; 2/4 — четыре такта «Раз, Два»; цифры для дорожки', () => {
   const lines = { one: { id: 'C-count-1', text: 'Раз!' }, two: { id: 'C-count-2', text: 'Два!' }, three: { id: 'C-count-3', text: 'Три!' }, four: { id: 'C-count-4', text: 'Четыре!' } };
-  assert.deepEqual(countInSchedule(4, lines).map(c => [c.beat, c.line.text, c.label]), [[0, 'Раз!', '1'], [1, 'Два!', '2'], [2, 'Три!', '3'], [3, 'Четыре!', '4']]);
-  assert.deepEqual(countInSchedule(3, lines).map(c => c.line.id), ['C-count-1', 'C-count-2', 'C-count-3']);
-  assert.deepEqual(countInSchedule(2, lines).map(c => [c.beat, c.line.id, c.label]), [[0, 'C-count-1', '1'], [1, 'C-count-2', '2'], [2, 'C-count-1', '1'], [3, 'C-count-2', '2']]);
+  const four = [[0, 'Раз!', '1'], [1, 'Два!', '2'], [2, 'Три!', '3'], [3, 'Четыре!', '4']];
+  assert.deepEqual(countInSchedule(4, lines).map(c => [c.beat, c.line.text, c.label]), [...four, ...four.map(([b, t, l]) => [b + 4, t, l])]);
+  assert.deepEqual(countInSchedule(3, lines).map(c => c.line.id), ['C-count-1', 'C-count-2', 'C-count-3', 'C-count-1', 'C-count-2', 'C-count-3']);
+  assert.deepEqual(countInSchedule(2, lines).map(c => c.line.id), Array(4).fill(['C-count-1', 'C-count-2']).flat());
   // реплик нет (старый common.json): доли и цифры остаются, голоса нет
-  assert.deepEqual(countInSchedule(4, undefined).map(c => [c.beat, c.line, c.label]), [[0, null, '1'], [1, null, '2'], [2, null, '3'], [3, null, '4']]);
+  assert.deepEqual(countInSchedule(4, undefined).slice(0, 4).map(c => [c.beat, c.line, c.label]), [[0, null, '1'], [1, null, '2'], [2, null, '3'], [3, null, '4']]);
+  assert.equal(countInSchedule(4, undefined).length, 8);
 });
 
 const at = (tl, k, dMs = 0, midi = tl.events[k].midis[0]) => ({ tMs: tl.events[k].beat * 1000 + dMs, freq: midiToFreq(midi) });
@@ -724,4 +726,12 @@ test('ноты музыкантов — в списке утечек, удары
   const items = [{ beat: 0, kind: 'band', inst: 'drums', hit: 'kick', midi: 0 }, { beat: 1, kind: 'band', inst: 'drums', hit: 'triangle', midi: RING.triangle }, { beat: 2, kind: 'band', inst: 'bass', hit: null, midi: 36 }];
   assert.deepEqual(leakItems(items, 0, 1000), [{ tSec: 1, midi: 77 }, { tSec: 2, midi: 36 }]);
   const { tl, orch } = bandOf([]), band = [{ beat: 2, durBeats: 1, inst: 'drums', hit: 'triangle', gain: 0.1 }, { beat: 2, durBeats: 1, inst: 'drums', hit: 'kick', gain: 0.3 }]; assert.deepEqual(scheduleItems({ orch: [], events: tl.events, band }).map((i) => i.midi), [77, 0]); assert.ok(orch.length);
+});
+
+test('отсчёт перед игрой — два такта (2/4 — четыре): дорожка и петля кусочка', () => {
+  assert.equal(timeline(etude, 'green', { countInBars: countIn(4).bars }).countInBeats, 8);
+  assert.equal(timeline(eloc, 'green', { countInBars: countIn(2).bars }).countInBeats, 8);
+  assert.deepEqual(loopPass(0, [0, 1], etude), { bars: [0, 1], countInBars: 2 });
+  assert.deepEqual(loopPass(1, [0, 1], etude), { bars: [0, 1], countInBars: 0 });
+  assert.equal(loopPass(0, null, etude).countInBars, 2);
 });

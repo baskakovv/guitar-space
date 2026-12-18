@@ -1,7 +1,7 @@
 // Ритм: такты, вагоны и оценка ударов (app/js/core/rhythm.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRhythm, wagons, judgeRhythm, countWords } from '../app/js/core/rhythm.js';
+import { parseRhythm, wagons, judgeRhythm, judgeTaps, countWords } from '../app/js/core/rhythm.js';
 
 test('четверти, половинные, восьмые, точка и целая заполняют такт ровно', () => {
   for (const p of ['ta ta ta ta', 'ta-a ta-a', 'ti-ti ti-ti ta sh', 'ta.ti ta-a', 'ta-a-a ta', 'ta-a-a-a']) assert.equal(parseRhythm(p).bars, 1, p);
@@ -40,4 +40,34 @@ test('сбивчивое «молотилово» видно: лишние уд�
 test('стук двумя пальцами сразу не делает верные касания ошибками', async () => {
   const { judgeRhythm: j } = await import('../app/js/core/rhythm.js'); const on = [0, 1, 2, 3], taps = on.flatMap((b) => [b * 800, b * 800 + 15]);
   const r = j(on, taps, 800); assert.equal(r.accuracy, 1); assert.equal(r.extra, 0);
+});
+
+// ---- честный ритм: лишние удары внутри игры снижают оценку, хлопки на счёт — нет ----
+test('пулемёт по четвертям не проходит: ниже половины', () => {
+  const t = []; for (let x = 0; x < 3400; x += 100) t.push(x);
+  const r = J(t);
+  assert.ok(r.accuracy < 0.5, `точность ${r.accuracy}`);
+  assert.ok(r.extraAt.length > 20);
+});
+test('хлопки вдвое чаще четвертей — ниже порога «хорошо» (0,6)', () => {
+  const on = [0, 1, 2, 3, 4, 5, 6, 7], taps = []; for (let x = 0; x < 8000; x += 500) taps.push(x);
+  const r = judgeRhythm(on, taps, 1000, { startMs: 0, tol: 0.3 });
+  assert.ok(r.accuracy < 0.6, `точность ${r.accuracy}`);
+  assert.deepEqual(r.extraAt.slice(0, 3), [0.5, 1.5, 2.5]);
+});
+test('один случайный лишний хлопок из восьми почти не снижает', () => {
+  const on = [0, 1, 2, 3, 4, 5, 6, 7], taps = [...on.map((b) => b * 1000), 3500];
+  assert.ok(judgeRhythm(on, taps, 1000, { startMs: 0, tol: 0.3 }).accuracy >= 0.85);
+});
+test('хлопки вместе со счётом до игры и после конца не считаются лишними', () => {
+  const r = J([-4000, -3000, -2000, -1000, 0, 1000, 2000, 3000, 4500]);
+  assert.equal(r.accuracy, 1); assert.deepEqual(r.extraAt, []);
+});
+test('экран планшета запаздывает ровно — сдвиг подстраивается сам (не больше 120 мс)', () => {
+  const on = [0, 1, 2, 3, 4, 5], late = on.map((b) => b * 1000 + 115);
+  assert.ok(judgeRhythm(on, late, 1000, { startMs: 0, tol: 0.3 }).accuracy < 0.6);
+  const r = judgeTaps(on, late, 1000, { startMs: 0, tol: 0.3 });
+  assert.equal(r.accuracy, 1); assert.equal(r.offsetMs, 115);
+  assert.equal(judgeTaps(on, on.map((b) => b * 1000 + 250), 1000, { startMs: 0, tol: 0.3 }).offsetMs, 120);
+  assert.equal(judgeTaps([0, 1], [110, 1110], 1000, { startMs: 0, tol: 0.3 }).offsetMs, 0); // мало касаний — не сдвигаем
 });

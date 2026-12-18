@@ -89,6 +89,7 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
   }
   function idle() {
     setNeedle(0, 'idle');
+    chipEls.forEach((c) => c.classList.remove('live'));
     hint.textContent = logic.isDone() ? '' : 'Играй струну';
     cents.textContent = '';
   }
@@ -109,22 +110,29 @@ export function createTuner(el, { strings, mic, onEvent, dadButton = false, onDo
     if (dead || !(ev.freq > 0)) return;
     if (isTalking?.()) { logic.resetHold(); return; }
     const wasCur = logic.current();
-    if (wasCur == null) return;
     const r = logic.feed({ freq: ev.freq, tMs: ev.tMs ?? performance.now() });
     clearTimeout(quietTimer);
     quietTimer = setTimeout(() => { if (!dead) idle(); }, 3200);
-    const quiet = r.state === 'other' || r.state === 'prev';
+    const liveSt = r.free ? r.string : r.prev; // стрелка живая и для «все готовы», и для уже настроенной струны
+    const quiet = r.state === 'other';
     const col = setNeedle(quiet ? 0 : r.cents, quiet ? 'idle' : 'on');
     const c = Math.round(r.cents);
     hint.style.color = col;
+    chipEls.forEach((el2, i) => el2.classList.toggle('live', liveSt != null && strings[i] === liveSt));
+    if (liveSt != null) { // «2-я струна си: подтяни ↑» — без реплик Аккордия, отсчёт текущей струны не трогаем
+      const who = `${liveSt}-я струна ${STRING_NAMES[liveSt]}`;
+      if (r.state === 'ok') { hint.textContent = `${who}: зелёный!`; cents.textContent = ''; }
+      else if (r.state === 'low') { hint.textContent = `${who}: подтяни ↑`; cents.textContent = `${c} центов`; }
+      else { hint.textContent = `${who}: ослабь ↓`; cents.textContent = `+${c} центов`; }
+      return;
+    }
     if (r.state === 'ok') { hint.textContent = 'Зелёный! Держи'; cents.textContent = ''; }
     else if (r.state === 'low') { hint.textContent = 'Подтяни ↑'; cents.textContent = `${c} центов`; }
     else if (r.state === 'high') { hint.textContent = 'Ослабь ↓'; cents.textContent = `+${c} центов`; }
-    else if (r.state === 'prev') { hint.textContent = `✓ ${ORD[r.prev]} уже настроена`; hint.style.color = COL.ok; cents.textContent = ''; }
     else { hint.textContent = 'Это другая струна'; hint.style.color = COL.mid; cents.textContent = ''; }
     const now = performance.now();
     if (r.state !== lastState || (now - since > 6000 && r.state !== 'ok')) { lastState = r.state; since = now; fire(r.state, r.string); }
-    if (logic.current() !== wasCur) { // держали зелёную зону достаточно долго
+    if (wasCur != null && logic.current() !== wasCur) { // держали зелёную зону достаточно долго
       doneSet.add(wasCur);
       try { ding?.(); } catch { /* звук не обязателен */ }
       fire('advance', wasCur);

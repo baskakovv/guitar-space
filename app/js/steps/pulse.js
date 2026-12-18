@@ -5,8 +5,10 @@ import { judgePulse, rhythmTolerances } from './echo-logic.js';
 import { createRoundGate } from './pulse-logic.js';
 import { startTempo } from '../core/tempo.js';
 import { ensureMic, listen, voiceTalking, muteFor, micTime } from './mic-util.js';
+import { countIn } from '../core/perform.js';
+import { createCountStrip } from '../ui/count-strip.js';
 
-const COUNT_IN = 4;
+const COUNT_IN = countIn(4).bars * 4; // два такта счёта, как перед песней
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export async function run(stage, step, app, ui) {
@@ -27,7 +29,10 @@ export async function run(stage, step, app, ui) {
   const hintTxt = { step: 'Шагай на месте: левая, правая…', clap: 'Хлопай в такт или нажимай на сердце', tap: 'Нажимай на сердце в такт' }[action];
   const sub = h('div', { class: 'pulse-sub' }, hintTxt);
   ui.hotkeys?.bind({ slower: tempoCtl.down, faster: tempoCtl.up });
-  stage.append(h('div', { class: 'pl-host pulse-host' }, h('div', { class: 'pulse-stage' }, heart, count), sub), h('div', { class: 'pl-ctl' }, tempoCtl.el));
+  const stageEl = h('div', { class: 'pulse-stage' }, heart, count);
+  stage.append(h('div', { class: 'pl-host pulse-host' }, stageEl, sub), h('div', { class: 'pl-ctl' }, tempoCtl.el));
+  let strip = null;
+  ui.onCancel(() => strip?.destroy());
 
   let taps = [];
   let recording = false;
@@ -56,13 +61,15 @@ export async function run(stage, step, app, ui) {
     const clickAlways = action !== 'clap';
     sub.textContent = 'Приготовься…';
     muteFor(app, COUNT_IN * mpb() + 300); // щелчки вступления не должны читаться как хлопки
-    for (let i = COUNT_IN; i >= 1; i--) {
-      count.textContent = String(i);
-      beat(0, true);
-      await new Promise((r) => ui.later(mpb(), r));
+    strip?.destroy(); strip = createCountStrip({ beatsPerBar: 4, bars: COUNT_IN / 4 }); stageEl.append(strip.el); count.textContent = '';
+    for (let i = 0; i < COUNT_IN * 2; i++) {
+      strip.at(i / 2);
+      if (i % 2 === 0) beat(i / 2, true);
+      await new Promise((r) => ui.later(mpb() / 2, r));
       if (!ui.alive()) return null;
-      if (!gate.alive(my)) return ABORT;
+      if (!gate.alive(my)) { strip.destroy(); return ABORT; }
     }
+    strip.destroy(); strip = null;
     sub.textContent = hintTxt;
     recording = true;
     for (let i = 0; i < beats; i++) {
@@ -74,7 +81,7 @@ export async function run(stage, step, app, ui) {
     }
     recording = false;
     count.textContent = '';
-    return action === 'step' ? null : taps.length >= Math.max(3, Math.floor(beats / 2)) ? judgePulse(taps, mpb(), rhythmTolerances(app.progress.get().settings).pulse) : null;
+    return action === 'step' ? null : taps.length >= Math.max(3, Math.floor(beats / 2)) ? judgePulse(taps, mpb(), rhythmTolerances(app.progress.get().settings).pulse, { beats }) : null;
   }
 
   /** Круг с повтором после паузы: пауза не тратит попытку. */
