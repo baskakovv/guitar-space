@@ -36,6 +36,7 @@ import {
   dropLeaks, leakItems, isScorableOnset, firstBarNo, isFullSong, defaultTogether, applySongResult, noStarsPlan, afterWaitPass,
   songGate, judgeTiming, rhythmBonus, perfTakeAction, saveTake, nextLadderStep, slowerStep, perfNextAllowed, loopTimeline, perfItems, countInSchedule,
   perfSummary, perfSummaryText, stepBest, songNextAllowed, createSpeaker, perfOptions, hasGreenLevel, judgePass, trustLatency, sceneView,
+  wasSeen, markSeen,
 } from './song-logic.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -56,6 +57,9 @@ export async function run(stage, step, app, ui) {
   const concert = perform && Boolean(step.concert); // концерт: сразу выступление, без порога
   const training = ui.info?.training ?? null; // id тренировки: экран «Тренировки» передаёт его через inline-урок
   const gated = songGate({ training, lessonId: ui.lesson?.id, listenOnly }); // порог «Дальше» ≥ 2★ — только в уроке
+  // «уже было в этом уроке»: показ — на урок и песню, «Теперь репетиция» — на урок, вступление и репетиция — ещё и на сам шаг
+  const stepAt = `${ui.info?.index ?? 0}|${step.level ?? 'green'}|${(step.bars ?? []).join('-')}`;
+  const seenKey = (what, at = stepAt) => [what, ui.lesson?.id ?? training ?? 'free', what === 'rehsay' ? '' : song.id, at ?? ''].join('|');
   // песня на аккордах: удар по трём струнам микрофон слышит не так уверенно, как ноту, — порог звёзд такую песню не держит
   const strums = Object.values(song.bars ?? {}).flat(2).some((n) => Array.isArray(n?.sf) && n.sf.length >= 3);
   const settingsNow = () => app.progress.get().settings;
@@ -133,7 +137,10 @@ export async function run(stage, step, app, ui) {
   const rehLabel = h('span', {}, 'Ещё раз');
   const rehBtn = h('button', { class: 'btn btn-ghost sg-toggle', hidden: true, onclick: () => choose('rehearse') }, '🐾', rehLabel);
   const perfBtn = h('button', { class: 'btn btn-gold sg-go', hidden: true, onclick: () => choose('perform') }, '🎤 Выступление');
-  ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, rehBtn, manual.el, perfBtn, restartBtn, goBtn);
+  // выступление: объяснение шага и показ заново — только по кнопке (сам показ — один раз за урок)
+  const showBtn = h('button', { class: 'btn btn-ghost sg-toggle sg-show', hidden: true, 'aria-label': 'Покажи', onclick: () => { showAsked = true; choose('watch'); } }, '👀', h('span', {}, 'Покажи'));
+  let showAsked = false;
+  ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, rehBtn, showBtn, manual.el, perfBtn, restartBtn, goBtn);
   // выступление без микрофона: ни репетиции, ни выступления не будет — даём включить его прямо тут (кнопка прячется сама, когда микрофон ok)
   if (perform && !micOk(app)) ctl.append(micEnableButton(app, { onOk: () => manual.hide() }));
   // горячие клавиши и педаль: тот же обработчик, что у кнопки; пока идёт прогон, режимы и темп заблокированы (кнопки disabled), и клавиши молчат
@@ -214,6 +221,7 @@ export async function run(stage, step, app, ui) {
     const busy = overlay || (running && phase !== 'rehearse'); // репетицию можно перезапустить или сменить на выступление прямо по ходу
     rehBtn.hidden = busy || phase === 'watch' || (running && phase === 'rehearse'); // во время репетиции — «Заново»
     perfBtn.hidden = busy || !rehearsed;
+    showBtn.hidden = busy || concert || phase === 'watch';
     restartBtn.hidden = overlay || !running || phase === 'watch';
     goBtn.hidden = overlay || !running || phase === 'rehearse';
     goBtn.textContent = '■ Стоп';
@@ -615,9 +623,10 @@ export async function run(stage, step, app, ui) {
   const speak = (lines, pose) => speaker.speak(lines, pose); // реплики итога: новый прогон их обрывает (runPass/waitPass)
   showStatic();
   if (!listenOnly) app.voice?.preload?.(Object.values(common.countIn ?? {})); // слова отсчёта — заранее, чтобы встать точно на доли (и в «Сам», и в выступлении)
-  await ui.say(step.prompt, 'explain');
+  // выступление второй раз в этом уроке (шаг заново, вернулись с корабля) — без вступления: сразу игра, объяснение — по «👀 Покажи»
+  if (!(perform && wasSeen(app, seenKey('intro')))) await ui.say(step.prompt, 'explain');
   if (!ui.alive()) return { score: null };
-  if (perform) return performFlow();
+  if (perform) { markSeen(app, seenKey('intro')); return performFlow(); }
 
   let action = 'play';
   while (ui.alive()) {
@@ -691,18 +700,19 @@ export async function run(stage, step, app, ui) {
   // ---------- выступление: 👀 Смотри → 🐾 Репетиция → 🎤 Выступление ----------
   async function performFlow() {
     let ladder = step.ladder ?? tempoLadder(base); // первое выступление — на нижней ступени
-    let idx = 0, failStreak = 0, saidRehearse = false;
+    let idx = 0, failStreak = 0, saidRehearse = wasSeen(app, seenKey('rehsay', null));
     // запасной зелёный путь: у песни есть зелёный уровень с этими тактами, а шаг — жёлтый или красный
     const greenOk = level !== 'green' && hasGreenLevel(song, step.bars, formLength(song, 'green'));
     if (!gated) showNext(); // тренировка (и любая игра вне урока): «Дальше ▶» есть всегда
-    rehearsed = concert; // концерт: «Выступление» открыто сразу, репетиция — по желанию
+    rehearsed = concert || wasSeen(app, seenKey('reh')); // концерт: «Выступление» открыто сразу, репетиция — по желанию; репетировал в этом уроке — тоже
     const waitChoice = () => {
       paintFinger(null); refreshCtl();
       return Promise.race([new Promise((r) => { choiceRes = r; }), finished]).then((v) => { choiceRes = null; return v === 'next' ? 'finish' : v; });
     };
     // прогон прерван: кнопкой («Ещё раз», «Выступление») — её выбор; объяснением или «Стоп» — ждём кнопку, сами не стартуем
     const afterStop = async () => { if (pending) return pending; if (gate) await gate; return waitChoice(); };
-    let next = concert ? 'perform' : 'watch'; // концерт: сразу отсчёт и выступление
+    // концерт — сразу отсчёт и выступление; показ уже был в этом уроке — сразу репетиция, а репетиция уже пройдена — сразу выступление
+    let next = concert ? 'perform' : !wasSeen(app, seenKey('watch', null)) ? 'watch' : rehearsed ? 'perform' : 'rehearse';
     while (ui.alive() && !over && next !== 'finish' && next !== 'stop') {
       if (!result.hidden) closeResult('stop');
       stopReq = false; pending = null;
@@ -710,7 +720,9 @@ export async function run(stage, step, app, ui) {
         // 1. Смотри: приложение играет партию со щелчками (на нижней ступени, как будет первое выступление), микрофон глух
         tempo = ladder[0];
         setPhase('watch');
+        if (showAsked) { showAsked = false; await say(step.prompt, 'explain'); if (!ui.alive() || over) break; } // «👀 Покажи»: сначала объяснение шага
         await say(common.perf.watch);
+        markSeen(app, seenKey('watch', null));
         if (!ui.alive() || over) break;
         setRunning(true);
         await perfPass('watch');
@@ -722,13 +734,13 @@ export async function run(stage, step, app, ui) {
       if (next === 'rehearse') {
         // 2. Репетиция: «Жду» на всю пьесу; «Выступление» — после одного полного прохода; «Ещё раз» — всегда
         setPhase('rehearse');
-        if (!saidRehearse) { saidRehearse = true; await say(common.perf.rehearse); if (!ui.alive() || over) break; }
+        if (!saidRehearse) { saidRehearse = true; markSeen(app, seenKey('rehsay', null)); await say(common.perf.rehearse); if (!ui.alive() || over) break; }
         setRunning(true);
         const out = await waitPass({ bars: step.bars, countInBars: 1 });
         setRunning(false);
         if (out !== 'done') { next = await afterStop(); continue; }
         const first = !rehearsed;
-        rehearsed = tried = true;
+        rehearsed = tried = true; markSeen(app, seenKey('reh'));
         speak([first ? common.perf.ready : pick(common.praise)], 'celebrate');
         next = await waitChoice();
         continue;

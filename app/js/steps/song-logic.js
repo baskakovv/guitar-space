@@ -11,6 +11,12 @@ import { fingerFor, defaultFingerMap } from '../ui/visuals/geometry.js';
 
 // ---------- рано / вовремя / поздно ----------
 /** Ошибка errMs = момент атаки − момент ноты (минус — рано). Окно то же, что у judgeSong; «вовремя» — внутри трети окна. */
+/** Что уже было в этом уроке (вступление шага, показ «Смотри», «Теперь репетиция», пройденная репетиция) — память на app.
+ *  Повтор шага не проигрывает всё сначала (папа: «показ один раз за урок, дальше сразу играешь»). Живёт SEEN_MS: назавтра — снова показ. */
+export const SEEN_MS = 3 * 3600 * 1000;
+export function wasSeen(app, key, now = Date.now()) { const t = app?.seen?.get?.(key); return t != null && now - t < SEEN_MS; }
+export function markSeen(app, key, now = Date.now()) { if (app) (app.seen ??= new Map()).set(key, now); }
+
 export function classifyTiming(errMs, windowMs = WINDOW_MS) {
   if (!Number.isFinite(errMs) || Math.abs(errMs) > windowMs) return null;
   if (Math.abs(errMs) <= windowMs / 3) return 'ok';

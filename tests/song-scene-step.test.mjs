@@ -268,3 +268,51 @@ test('«Жду» (и репетиция) — тоже «идёт игра»: bod
     await until(() => t.sc().view === 'song'); await until(() => document.body.dataset.run === undefined, 3000);
   } finally { t.cancel(); }
 });
+// Выступление: показ «Смотри» — один раз за урок; повтор шага — сразу игра; объяснение и показ заново — по «👀 Покажи» (решение папы 18.12)
+const modeOf = (t) => findAll(t.stage, (e) => e.dataset?.mode)[0]?.dataset.mode;
+const ids = (t) => t.said.map((l) => l?.id);
+async function again(prev, opts) { // тот же урок, тот же app: шаг заново («Шаг заново» у папы или вернулись с корабля)
+  const t = setup(opts); t.ui.lesson = prev.ui.lesson; t.ui.info = prev.ui.info;
+  const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, prev.app, t.ui); t.done.catch((e) => { t.error = e; }); await tick(20); return t;
+}
+test('выступление: первый раз — вступление и показ; шаг заново — без речи и показа, сразу репетиция', async () => {
+  const t1 = setup({ step: { perform: true } }); t1.ui.lesson = { id: 'Z9' }; t1.ui.info = { index: 4 };
+  const { run } = await import('../app/js/steps/song.js'); run(t1.stage, t1.step, t1.app, t1.ui).catch(() => {});
+  try { await until(() => modeOf(t1) === 'watch'); assert.ok(ids(t1).includes('x') && ids(t1).includes('C-perf-watch'), ids(t1).join()); } finally { t1.cancel(); }
+  const t2 = await again(t1, { step: { perform: true } });
+  try {
+    await until(() => modeOf(t2) === 'rehearse');
+    assert.ok(!ids(t2).includes('x') && !ids(t2).includes('C-perf-watch'), `без вступления и показа: ${ids(t2).join()}`);
+    assert.equal(Boolean(byLabel(t2.stage, 'Покажи')?.hidden), false, '«👀 Покажи» есть');
+  } finally { t2.cancel(); }
+});
+test('выступление: «👀 Покажи» — снова объяснение шага и показ', async () => {
+  const t1 = setup({ step: { perform: true } }); t1.ui.lesson = { id: 'Z9' }; t1.ui.info = { index: 4 };
+  const { run } = await import('../app/js/steps/song.js'); run(t1.stage, t1.step, t1.app, t1.ui).catch(() => {});
+  try { await until(() => modeOf(t1) === 'watch'); } finally { t1.cancel(); }
+  const t2 = await again(t1, { step: { perform: true } });
+  try {
+    await until(() => modeOf(t2) === 'rehearse'); byLabel(t2.stage, 'Покажи').click();
+    await until(() => modeOf(t2) === 'watch'); assert.deepEqual(ids(t2).filter((i) => i === 'x' || i === 'C-perf-watch'), ['x', 'C-perf-watch']);
+  } finally { t2.cancel(); }
+});
+test('выступление: репетиция уже пройдена в этом уроке — шаг заново сразу выступает (отсчёт и игра)', async () => {
+  const t1 = setup({ step: { perform: true } }); t1.ui.lesson = { id: 'Z9' }; t1.ui.info = { index: 4 };
+  const { run } = await import('../app/js/steps/song.js'); run(t1.stage, t1.step, t1.app, t1.ui).catch(() => {});
+  try {
+    await until(() => modeOf(t1) === 'watch'); byLabel(t1.stage, 'Стоп').click();
+    await until(() => modeOf(t1) === 'rehearse' && t1.sc()?.now === '1-0', 6000);
+    for (const n of ['1-0', '2-1', '2-3', '1-0']) t1.play(freqOf(n));
+    await until(() => ids(t1).includes('C-perf-ready'), 4000);
+  } finally { t1.cancel(); }
+  const t2 = await again(t1, { step: { perform: true } });
+  try { await until(() => modeOf(t2) === 'perform'); assert.ok(!ids(t2).includes('C-perf-rehearse'), ids(t2).join()); } finally { t2.cancel(); }
+});
+test('показ одного урока не отменяет показ в другом уроке', async () => {
+  const t1 = setup({ step: { perform: true } }); t1.ui.lesson = { id: 'Z9' }; t1.ui.info = { index: 4 };
+  const { run } = await import('../app/js/steps/song.js'); run(t1.stage, t1.step, t1.app, t1.ui).catch(() => {});
+  try { await until(() => modeOf(t1) === 'watch'); } finally { t1.cancel(); }
+  const t2 = setup({ step: { perform: true } }); t2.ui.lesson = { id: 'Z10' }; t2.ui.info = { index: 4 };
+  run(t2.stage, t2.step, t1.app, t2.ui).catch(() => {});
+  try { await until(() => modeOf(t2) === 'watch'); } finally { t2.cancel(); }
+});
