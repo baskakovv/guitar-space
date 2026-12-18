@@ -126,12 +126,14 @@ export async function run(stage, step, app, ui) {
   const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => pickPractice('loop') }, '🔁', h('span', {}, 'Кусочек'));
   const modeBtn = h('button', { class: 'btn btn-ghost sg-mode-btn', hidden: listenOnly, onclick: () => setTogether(!together) });
   const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
+  // ошибся посреди песни — сразу этот же прогон заново: только отсчёт, без реплик и без показа
+  const restartBtn = h('button', { class: 'btn btn-ghost sg-restart', hidden: true, onclick: () => restart() }, '⟲ Заново');
   const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => manualHit() });
   // выступление: свои кнопки фаз вместо «Вместе/Сам», «Жду», «Кусочек» и темпа (темп ведёт лесенка)
   const rehLabel = h('span', {}, 'Ещё раз');
   const rehBtn = h('button', { class: 'btn btn-ghost sg-toggle', hidden: true, onclick: () => choose('rehearse') }, '🐾', rehLabel);
   const perfBtn = h('button', { class: 'btn btn-gold sg-go', hidden: true, onclick: () => choose('perform') }, '🎤 Выступление');
-  ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, rehBtn, manual.el, perfBtn, goBtn);
+  ctl.append(tempoCtl.el, modeBtn, waitBtn, loopBtn, rehBtn, manual.el, perfBtn, restartBtn, goBtn);
   // выступление без микрофона: ни репетиции, ни выступления не будет — даём включить его прямо тут (кнопка прячется сама, когда микрофон ok)
   if (perform && !micOk(app)) ctl.append(micEnableButton(app, { onOk: () => manual.hide() }));
   // горячие клавиши и педаль: тот же обработчик, что у кнопки; пока идёт прогон, режимы и темп заблокированы (кнопки disabled), и клавиши молчат
@@ -140,12 +142,12 @@ export async function run(stage, step, app, ui) {
     // Пробел/педаль: «Стоп» во время прогона, иначе «Выступление»; W и R/PageUp — репетиция. Пока идёт прогон, а нажать нечего
     // (репетиция до первого полного прохода), клавиша молчит: не уходит ни в «Дальше», ни в «Шаг заново» плеера
     main: () => { const b = [goBtn, perfBtn].find(live); if (!b) return running; b.click(); return true; },
-    again: () => { if (!live(rehBtn)) return running; rehBtn.click(); return true; },
+    again: () => { const b = [restartBtn, rehBtn].find(live); if (!b) return running; b.click(); return true; },
     wait: rehBtn,
   } : {
     main: goBtn, slower: tempoCtl.down, faster: tempoCtl.up, loop: loopBtn, wait: waitBtn, mode: modeBtn,
     // R/PageUp: пока ждём «Играть» — сыграть, иначе шаг заново (базовый «Ещё раз»); итог перекрывает это своим слоем
-    again: () => { if (playResolve && result.hidden) { onGo(); return true; } return false; },
+    again: () => { if (running) { restart(); return true; } if (playResolve && result.hidden) { onGo(); return true; } return false; },
   });
   if (!micOk(app) && !listenOnly) { manual.show(); manual.note(true); }
 
@@ -210,8 +212,9 @@ export async function run(stage, step, app, ui) {
     tempoCtl.el.hidden = true;
     for (const b of [waitBtn, loopBtn, modeBtn]) b.hidden = true;
     const busy = overlay || (running && phase !== 'rehearse'); // репетицию можно перезапустить или сменить на выступление прямо по ходу
-    rehBtn.hidden = busy || phase === 'watch';
+    rehBtn.hidden = busy || phase === 'watch' || (running && phase === 'rehearse'); // во время репетиции — «Заново»
     perfBtn.hidden = busy || !rehearsed;
+    restartBtn.hidden = overlay || !running || phase === 'watch';
     goBtn.hidden = overlay || !running || phase === 'rehearse';
     goBtn.textContent = '■ Стоп';
     goBtn.classList.remove('btn-gold'); goBtn.classList.add('btn-ghost');
@@ -227,9 +230,11 @@ export async function run(stage, step, app, ui) {
     if (perform) { refreshPerformCtl(overlay); return; }
     waitBtn.disabled = loopBtn.disabled = modeBtn.disabled = running || overlay;
     tempoCtl.setDisabled(running);
+    tempoCtl.el.hidden = running || overlay; // во время игры — только «Стоп» и «Заново»: выключенные кнопки не мешают
+    restartBtn.hidden = !running || overlay;
     // под итогом кнопки внизу прячем: они закрыты карточкой или выключены, а слова на них мешают «Дальше»
     // «Дальше» урока занимает правый нижний угол: «Играть» уступает ему место, а во время прогона уступают переключатели (они выключены)
-    const tight = overlay || (running && (nextShown || (waiting && !micOk(app))));
+    const tight = overlay || running;
     for (const b of [waitBtn, loopBtn]) b.hidden = tight;
     modeBtn.hidden = tight || listenOnly;
     goBtn.hidden = overlay || (nextShown && !running);
@@ -240,6 +245,14 @@ export async function run(stage, step, app, ui) {
   }
   function setRunning(on) { running = on; refreshCtl(); }
   if (perform) refreshCtl(); // выступление: с самого начала только свои кнопки (пока Аккордий говорит — ни одной)
+  let restartReq = false;
+  function restart() {
+    if (!running) return;
+    if (perform) { if (phase !== 'watch') choose(phase === 'rehearse' ? 'rehearse' : 'perform'); return; }
+    restartReq = true; stopReq = true;
+  }
+  /** Прогон оборвали кнопкой «Заново»: сразу этот же прогон. */
+  const takeRestart = () => { if (!restartReq) return false; restartReq = false; return true; };
   function onGo() {
     if (running) { stopReq = true; return; }
     if (!result.hidden) { closeResult('again'); return; } // «Играть» при открытом итоге = ещё раз
@@ -614,7 +627,7 @@ export async function run(stage, step, app, ui) {
       const judged = canJudge(); // решаем на каждый прогон: микрофон мог включиться или пропасть
       const out = await scoredPass({ bars: step.bars, countInBars: countIn(song.meter[0]).bars }, { judged, double: !solo });
       setRunning(false);
-      if (out.aborted) { action = await afterAbort(); continue; }
+      if (out.aborted) { action = takeRestart() ? 'play' : await afterAbort(); continue; }
       if (!solo) { // тренировка: метки на дорожке есть, итога нет
         if (out.verdict?.accuracy >= 0.3) tried = true;
         const c = await Promise.race([(say(settingsNow().orchestraSolo ? common.song.nowSoloBand : common.song.nowSolo), showTogetherDone()), finished]);
@@ -650,6 +663,7 @@ export async function run(stage, step, app, ui) {
     } else if (practice === 'wait') {
       const out = await waitPass({ bars: step.bars, countInBars: 1 });
       setRunning(false);
+      if (out === 'stop' && takeRestart()) { action = 'play'; continue; }
       // Полный проход «Жду» — настоящая практика (ребёнок сам играл каждую ноту), он идёт в счёт прогонов; «Дальше» он открывает
       // только без порога («Мои песни»): в уроке порог — «Сам» на ≥ 2★. Проход «Вместе» в счёт не идёт: оркестр играет за ребёнка.
       if (out === 'done') tried = true;
@@ -664,7 +678,7 @@ export async function run(stage, step, app, ui) {
         await new Promise((r) => ui.later(500, r));
       }
       setRunning(false);
-      action = await afterAbort();
+      action = takeRestart() ? 'play' : await afterAbort();
     }
   }
   if (!ui.alive()) return { score: null };

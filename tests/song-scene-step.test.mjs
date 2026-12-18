@@ -75,8 +75,8 @@ test('песня: верная, неверная и пропущенная но�
   try {
     await until(() => t.sc()?.next); const t0 = performance.now(); await until(() => findAll(t.stage, (e) => e.className === 'sc-count')[0].textContent === '1');
     const s0 = performance.now(), beat = 400; void t0;
-    await tick(s0 + 2 * beat - performance.now()); t.play(freqOf('1-0'));
-    await tick(s0 + 3 * beat - performance.now()); t.play(freqOf('2-3'));
+    await tick(s0 + 8 * beat - performance.now()); t.play(freqOf('1-0')); // счёт 2/4 — четыре такта, первая нота на восьмой доле
+    await tick(s0 + 9 * beat - performance.now()); t.play(freqOf('2-3'));
     await until(() => t.sc().misses === '1', 2500);
     assert.deepEqual([t.sc().hits, t.sc().wrongs, t.sc().view], ['1', '1', 'song']);
   } finally { t.cancel(); }
@@ -85,13 +85,13 @@ test('ошибка рисования одного кадра не обрыва�
   const t = await start();
   try {
     await until(() => document.body.dataset.run); await tick(50); document.mainCanvas.failDraws = 3;
-    await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 5000);
+    await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 9000);
     assert.ok(t.frameErrors.length >= 1, 'сбой кадра был');
   } finally { t.cancel(); }
 });
 test('без микрофона пропусков и ошибок нет', async () => {
   const t = await start({ mic: 'denied' });
-  try { await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 4000); assert.deepEqual([t.sc().misses, t.sc().wrongs], ['0', '0']); } finally { t.cancel(); }
+  try { await until(() => /Теперь сам|Звёзды появятся/.test(textOf(t.stage)), 8000); assert.deepEqual([t.sc().misses, t.sc().wrongs], ['0', '0']); } finally { t.cancel(); }
 });
 test('без микрофона: «Получилось ✓» видна, только пока дорожка ждёт, и не теснится с выключенными переключателями', async () => {
   const t = await start({ mic: 'denied', step: { practice: 'wait' } }), ctl = () => findAll(t.stage, (e) => e.className === 'sg-ctl')[0], hidden = (l) => Boolean(byLabel(t.stage, l).hidden);
@@ -166,7 +166,7 @@ test('гость урока играет, хотя ещё не спасён; с�
 test('концерт с оркестром: в выступлении играют музыканты, без гостей — только метроном', async () => {
   const run = async (step) => {
     const t = await withBand({ ready: ['drums', 'bass'], step: { songData: LONG, perform: true, concert: true, ...step } });
-    try { await until(() => t.log.clicks > 6, 8000); return t.log.played.length; } finally { t.cancel(); }
+    try { await until(() => t.log.clicks > 14, 8000); return t.log.played.length; } finally { t.cancel(); } // счёт — два такта щелчков, дальше играет оркестр
   };
   assert.equal(await run({}), 0); assert.ok(await run({ guests: ['drums'] }) > 0);
 });
@@ -191,7 +191,7 @@ test('«Сам» на аккордах: удары вовремя дают по�
   const t = setup({ song: STRUMMED, step: {}, settings: {} }); t.app.progress.update((s) => ({ ...s, songs: { [STRUMMED.id]: { green: { accuracy: 0.9, tempo: 60, stars: 3 } } } }));
   let frame = ringing('Em'); t.app.mic.frame = () => frame; const { run } = await import('../app/js/steps/song.js'); t.done = run(t.stage, t.step, t.app, t.ui); t.done.catch((e) => { t.error = e; });
   try {
-    await until(() => document.body.dataset.run === '1', 5000); const t0 = performance.now() + 400 + 2000; // запас и такт счёта
+    await until(() => document.body.dataset.run === '1', 5000); const t0 = performance.now() + 400 + 8000; // запас и счёт (2/4 — четыре такта)
     await tick(t0 - performance.now()); t.play(null); await tick(1500); frame = ringing('C'); await tick(t0 + 2000 - performance.now()); t.play(null); await tick(300);
     assert.equal(t.sc().hits, '2'); assert.equal(t.error, undefined);
   } finally { t.cancel(); }
@@ -219,5 +219,38 @@ test('посторонний звук перед верной нотой не з
     await tick(160);
     t.play(freqOf('3-0')); assert.equal(t.sc().wrongs, '1');
     t.play(freqOf('1-0')); assert.deepEqual([t.sc().wrongs, t.sc().hits], ['0', '1']);
+  } finally { t.cancel(); }
+});
+
+// ---------- «⟲ Заново»: ошибся посреди песни — сразу заново, без реплик и показа ----------
+const SLOW = { ...SONG, form: [0, 1, 0, 1], tempo: { green: 120, yellow: 120, red: 120 } };
+const shown = (t, l) => { const b = byLabel(t.stage, l); return Boolean(b) && !b.hidden; };
+test('во время игры видны только «Стоп» и «Заново»: темп и переключатели прячутся', async () => {
+  const t = await start({ song: SLOW });
+  try {
+    await until(() => shown(t, 'Стоп'));
+    assert.deepEqual(['Заново', 'Жду', 'Кусочек'].map((l) => shown(t, l)), [true, false, false]);
+    assert.equal(findAll(t.stage, (e) => /sg-tempo|song-tempo|tc-/.test(e.className ?? '') && !e.hidden && e.parentElement?.className?.includes?.('sg-ctl')).length, 0);
+  } finally { t.cancel(); }
+});
+test('«Заново» посреди «Сам»: тот же прогон сразу с отсчёта, без реплик и без остановки', async () => {
+  const t = await start({ song: SLOW });
+  try {
+    await until(() => shown(t, 'Заново')); await tick(150);
+    const said = t.said.length;
+    byLabel(t.stage, 'Заново').click(); await tick(120);
+    assert.ok(shown(t, 'Стоп') && /Стоп/.test(byLabel(t.stage, 'Стоп').textContent), 'прогон идёт, «Играть» не ждём');
+    assert.equal(t.said.length, said, 'без реплик');
+    assert.ok(findAll(t.stage, (e) => e.className === 'cs').length === 1, 'снова счёт «1 и 2 и»');
+  } finally { t.cancel(); }
+});
+test('«Заново» в выступлении: сразу новое выступление с отсчётом, без итога и без «Смотри»', async () => {
+  const t = await start({ song: SLOW, step: { perform: true, concert: true } });
+  try {
+    await until(() => shown(t, 'Заново'), 6000); await tick(100);
+    const said = t.said.length;
+    byLabel(t.stage, 'Заново').click(); await tick(150);
+    assert.ok(shown(t, 'Стоп')); assert.equal(t.said.length, said);
+    assert.equal(findAll(t.stage, (e) => /sg-result/.test(e.className ?? '') && !e.hidden).length, 0);
   } finally { t.cancel(); }
 });
