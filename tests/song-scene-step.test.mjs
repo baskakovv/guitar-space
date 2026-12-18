@@ -260,3 +260,11 @@ test('голос счёта «раз, два…» загружается зар�
   const { run } = await import('../app/js/steps/song.js'); run(t.stage, t.step, t.app, t.ui).catch(() => {});
   try { await tick(30); assert.ok(pre.some((l) => /countIn|^C-count/.test(l?.id ?? '')) || pre.length >= 2, `загружено: ${pre.map((l) => l?.id).join()}`); } finally { t.cancel(); }
 });
+test('«Жду» (и репетиция) — тоже «идёт игра»: body[data-run], пальчик-подсказка молчит; после прохода признак снят', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); assert.equal(document.body.dataset.run, '1', 'ждём ноту — идёт игра');
+    for (const n of ['1-0', '2-1', '2-3', '1-0']) t.play(freqOf(n));
+    await until(() => t.sc().view === 'song'); await until(() => document.body.dataset.run === undefined, 3000);
+  } finally { t.cancel(); }
+});

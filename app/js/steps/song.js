@@ -243,7 +243,10 @@ export async function run(stage, step, app, ui) {
     goBtn.textContent = running ? '■ Стоп' : '▶ Играть';
     goBtn.classList.toggle('btn-gold', !running); goBtn.classList.toggle('btn-ghost', running);
   }
-  function setRunning(on) { running = on; refreshCtl(); if (on) goBtn.removeAttribute('data-main'); else goBtn.setAttribute('data-main', ''); } // пальчик-подсказка — к «Играть», но не к «Стоп» во время игры
+  function setRunning(on) { // пальчик-подсказка — к «Играть», но не к «Стоп» во время игры; body[data-run] — «идёт игра» для любого прогона («Жду», репетиция, «Смотри»)
+    running = on; refreshCtl();
+    if (on) { goBtn.removeAttribute('data-main'); document.body.dataset.run = '1'; } else { goBtn.setAttribute('data-main', ''); delete document.body.dataset.run; }
+  }
   if (perform) refreshCtl(); // выступление: с самого начала только свои кнопки (пока Аккордий говорит — ни одной)
   let restartReq = false;
   function restart() {
