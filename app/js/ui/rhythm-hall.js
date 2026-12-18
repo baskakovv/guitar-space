@@ -81,7 +81,7 @@ export async function hallRun(el, { tab = 'kid' } = {}, app, { play = playLesson
     const t = d.turn();
     if (!t) return duelEnd(d);
     app.akkordiy.pose('guitar');
-    const ready = h('button', { class: 'btn btn-gold btn-huge', onclick: () => duelPlay(d, t) }, '👆 Готов!');
+    const ready = h('button', { class: 'btn btn-gold btn-huge', 'data-main': true, onclick: () => duelPlay(d, t) }, '👆 Готов!');
     frame('duel', h('div', { class: 'rh-duel' }, board(d, t), h('div', { class: 'rh-turn' }, h('div', { class: 'rh-round' }, `Круг ${t.round} из ${ROUNDS}`), h('div', { class: `rh-who ${t.who}` }, `Ходит ${t.who === 'kid' ? 'капитан' : 'папа'}`), strip(t.level), ready)));
   }
   async function duelPlay(d, t) {

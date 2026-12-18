@@ -9,6 +9,7 @@ export function fakeDom() {
       replaceChildren(...k) { e.children = []; e.append(...k); },
       remove() { if (e.parent) e.parent.children = e.parent.children.filter((c) => c !== e); e.parent = null; },
       setAttribute(k, v) { e.attrs[k] = v; if (k === 'disabled') e.disabled = true; if (k === 'hidden') e.hidden = true; }, getAttribute: (k) => e.attrs[k],
+      removeAttribute(k) { delete e.attrs[k]; if (k === 'disabled') e.disabled = false; if (k === 'hidden') e.hidden = false; },
       addEventListener(t, f) { (e.listeners[t] ??= []).push(f); }, click() { if (!e.disabled) (e.listeners.click ?? []).forEach((f) => f({ target: e, stopPropagation() {} })); },
       focus() { globalThis.document.activeElement = e; }, querySelector: () => null };
     return e;

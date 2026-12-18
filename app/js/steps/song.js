@@ -125,7 +125,7 @@ export async function run(stage, step, app, ui) {
   const waitBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Жду', onclick: () => pickPractice('wait') }, '🐾', h('span', {}, 'Жду'));
   const loopBtn = h('button', { class: 'btn btn-ghost sg-toggle', 'aria-pressed': 'false', 'aria-label': 'Кусочек', onclick: () => pickPractice('loop') }, '🔁', h('span', {}, 'Кусочек'));
   const modeBtn = h('button', { class: 'btn btn-ghost sg-mode-btn', hidden: listenOnly, onclick: () => setTogether(!together) });
-  const goBtn = h('button', { class: 'btn btn-gold sg-go', onclick: () => onGo() }, '▶ Играть');
+  const goBtn = h('button', { class: 'btn btn-gold sg-go', 'data-main': true, onclick: () => onGo() }, '▶ Играть');
   // ошибся посреди песни — сразу этот же прогон заново: только отсчёт, без реплик и без показа
   const restartBtn = h('button', { class: 'btn btn-ghost sg-restart', hidden: true, onclick: () => restart() }, '⟲ Заново');
   const manual = createManual({ app, ui, label: 'Получилось ✓', onClick: () => manualHit() });
@@ -243,7 +243,7 @@ export async function run(stage, step, app, ui) {
     goBtn.textContent = running ? '■ Стоп' : '▶ Играть';
     goBtn.classList.toggle('btn-gold', !running); goBtn.classList.toggle('btn-ghost', running);
   }
-  function setRunning(on) { running = on; refreshCtl(); }
+  function setRunning(on) { running = on; refreshCtl(); if (on) goBtn.removeAttribute('data-main'); else goBtn.setAttribute('data-main', ''); } // пальчик-подсказка — к «Играть», но не к «Стоп» во время игры
   if (perform) refreshCtl(); // выступление: с самого начала только свои кнопки (пока Аккордий говорит — ни одной)
   let restartReq = false;
   function restart() {

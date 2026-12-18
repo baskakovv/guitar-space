@@ -1,4 +1,4 @@
-// Знак «что делать»: ребёнок сразу видит, хлопать сейчас, стучать, петь или играть на гитаре. Сначала крупно, потом маленьким вверху.
+// Знак «что делать»: ребёнок сразу видит, хлопать сейчас, стучать, петь или играть на гитаре. Сначала крупно, потом табличкой «значок + слово» вверху.
 import { h } from './screens.js';
 
 export const CUES = { listen: ['👂', 'Слушаем'], clap: ['👏', 'Хлопаем'], tap: ['👆', 'Стучим по экрану'], sing: ['🎤', 'Поём'], guitar: ['🎸', 'Играем на гитаре'] };
@@ -31,7 +31,7 @@ export function createCue({ host, slot, lines, say, later }) {
       if (k && k === kind) return; // тот же способ — крупно не повторяем
       kind = k && CUES[k] ? k : null; small.hidden = !kind; turn++;
       if (!kind) { shrink(); return; }
-      small.textContent = CUES[kind][0];
+      small.replaceChildren(h('span', { class: 'cue-small-ico' }, CUES[kind][0]), h('span', { class: 'cue-small-word' }, CUES[kind][1])); // значок и слово: понятно без крупного знака
       if (large) enlarge(); else shrink();
     },
   };

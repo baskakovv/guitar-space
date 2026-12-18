@@ -23,7 +23,7 @@ function bridge(app, { go }) {
   const st = app.progress.get(), next = nextLesson(st, app.content.planets.order), C = app.content.common;
   const fly = () => { if (next) return go('lesson', { lessonId: next }); app.akkordiy.pose('celebrate'); app.akkordiy.say(C.allDone); };
   const main = st.current
-    ? [h('button', { class: 'btn btn-gold btn-huge', onclick: () => go('lesson', { lessonId: st.current.lessonId, step: st.current.step }) }, '▶️ Продолжить полёт'), h('button', { class: 'btn btn-teal', onclick: fly }, '🚀 Полёт дня')]
+    ? [h('button', { class: 'btn btn-gold btn-huge', 'data-main': true, onclick: () => go('lesson', { lessonId: st.current.lessonId, step: st.current.step }) }, '▶️ Продолжить полёт'), h('button', { class: 'btn btn-teal', onclick: fly }, '🚀 Полёт дня')]
     : [h('button', { class: 'btn btn-gold btn-huge', onclick: fly }, '🚀 Полёт дня')];
   return h('div', { class: 'room-side' }, main, h('div', { class: 'row3' }, big('🗺', 'Карта', () => go('map')), big('🎸', 'Тюнер', () => go('tuner')), big('📖', 'Грамота', () => go('gramota'))));
 }

@@ -311,7 +311,9 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
 
 /* Знак «что делать»: крупно две секунды, потом маленьким в верхнем ряду */
 .lp-cue { flex: none; display: flex; }
-.cue-small { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--gold); background: rgba(10, 16, 48, .9); font-size: 34px; line-height: 1; padding: 0; cursor: pointer; }
+.cue-small { display: inline-flex; align-items: center; gap: 8px; height: 64px; padding: 0 18px 0 12px; border-radius: 32px; border: 3px solid var(--gold); background: rgba(10, 16, 48, .9); color: #fff; font: inherit; line-height: 1; cursor: pointer; white-space: nowrap; }
+.cue-small-ico { font-size: 34px; }
+.cue-small-word { font-size: 22px; font-weight: 800; }
 .cue-small[hidden] { display: none; }
 .cue-big { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 54px 30px; border-radius: 48px; background: rgba(10, 16, 48, .94); border: 5px solid var(--gold); box-shadow: 0 0 80px rgba(255, 200, 61, .55); animation: cue-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
 .cue-ico { font-size: 150px; line-height: 1.1; } .cue-word { font-size: 52px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
@@ -321,3 +323,10 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
 /* новость корабля после урока */
 .lp-news { display: flex; align-items: center; gap: 26px; } .lp-news-pic { height: 210px; font-size: 130px; line-height: 210px; object-fit: contain; } .lp-news-title { font-size: 52px; font-weight: 900; color: #ffe27a; } .lp-news-sub { font-size: 30px; font-weight: 700; }
 @media (max-height: 680px) { .lp-news-pic { height: 130px; font-size: 84px; line-height: 130px; } .lp-news-title { font-size: 38px; } .lp-news-sub { font-size: 24px; } }
+
+/* пальчик-подсказка над главной кнопкой (ui/nudge.js) */
+.nudge { position: fixed; z-index: 90; font-size: 64px; line-height: 1; pointer-events: none; transform: translate(-50%, -100%); animation: nudge-bob 0.9s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
+.nudge.below { transform: translate(-50%, 0) rotate(180deg); }
+.nudge[hidden] { display: none; }
+@keyframes nudge-bob { 0%, 100% { margin-top: -14px; } 50% { margin-top: 0; } }
+@media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }

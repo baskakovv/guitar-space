@@ -145,7 +145,7 @@ async function run(lessonId, opts, app, hooks) {
   const again = () => ctl?.trigger('again');
   const dadBtn = h('button', { class: 'btn btn-ghost', onclick: () => toggleDad() }, '👨 Папе');
   const stageBox = h('div', { class: 'lp-stage' });
-  const nextBtn = h('button', { class: 'btn btn-gold btn-huge lp-next', hidden: true }, 'Дальше ▶');
+  const nextBtn = h('button', { class: 'btn btn-gold btn-huge lp-next', hidden: true, 'data-main': true }, 'Дальше ▶');
   const dadPanel = h('div', { class: 'panel lp-dad', hidden: true });
   const cueSlot = h('div', { class: 'lp-cue' });
   const top = h('div', { class: 'lp-top' }, homeBtn, backBtn, cueSlot,

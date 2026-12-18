@@ -1,6 +1,7 @@
 // Знак «что делать»: хлопать, стучать, петь или играть (app/js/ui/action-cue.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+const textOfEl = (e) => [e.textContent ?? '', ...(e.children ?? []).map((c) => (typeof c === 'string' ? c : textOfEl(c)))].join(' ');
 import { readFileSync, readdirSync } from 'node:fs';
 import { fakeDom, findAll, textOf } from './fixtures/fake-dom.mjs';
 fakeDom();
@@ -24,7 +25,8 @@ function make() { const timers = [], said = [], host = document.createElement('d
 test('сначала крупно, через две секунды — маленький в углу; нажатие повторяет голосом', () => {
   const t = make(); t.cue.show('guitar'); assert.match(textOf(t.host), /Играем на гитаре/); assert.equal(cls(t.host, 'cue-big').length, 1);
   assert.equal(t.timers[0][0], BIG_MS); assert.ok(BIG_MS >= 1800 && BIG_MS <= 2500); t.timers[0][1](); assert.equal(cls(t.host, 'cue-big').length, 0);
-  const small = cls(t.slot, 'cue-small')[0]; assert.equal(small.hidden, false); small.click(); assert.deepEqual(t.said, ['C-cue-guitar']); assert.equal(cls(t.host, 'cue-big').length, 1);
+  const small = cls(t.slot, 'cue-small')[0]; assert.equal(small.hidden, false);
+  assert.match(textOfEl(small), /🎸.*Играем/, 'маленькая табличка: значок и слово — понятно без крупного знака'); small.click(); assert.deepEqual(t.said, ['C-cue-guitar']); assert.equal(cls(t.host, 'cue-big').length, 1);
 });
 test('смена способа меняет знак, шаг без знака и конец шага его снимают', () => {
   const t = make(); t.cue.show('clap'); t.cue.show('sing'); assert.equal(cls(t.host, 'cue-big').length, 1); assert.match(textOf(t.host), /Поём/);

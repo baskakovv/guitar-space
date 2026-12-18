@@ -29,6 +29,7 @@ import { explain } from './ui/explain.js';
 import { createBand } from './audio/band.js';
 import { registerCabin } from './ui/cabin.js';
 import { hotkeys } from './ui/hotkeys.js';
+import { createNudge } from './ui/nudge.js';
 import { buildTermMatcher } from './core/terms.js';
 import { installMicDebug } from './ui/mic-debug.js';
 import { keepAwake } from './ui/wake-lock.js';
@@ -122,6 +123,7 @@ async function boot() {
 
   app.akkordiy.wear(store.get().look?.cap ?? null);
   initScreens(document.getElementById('app'), app);
+  createNudge({ root: document.body }); // 5 с без касаний — пальчик над главной кнопкой экрана
   registerHome();
   registerCabin();
   registerMap();

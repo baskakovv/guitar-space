@@ -28,7 +28,7 @@ function startScreen(el, params, app) {
     h('div', { class: 'start-title' },
       h('div', { class: 'logo' }, 'Космический экипаж'),
       h('div', { class: 'logo logo-big' }, 'Аккордия')),
-    h('button', { class: 'btn btn-gold btn-huge start-btn', onclick: go }, '🚀 Взлетаем!'),
+    h('button', { class: 'btn btn-gold btn-huge start-btn', 'data-main': true, onclick: go }, '🚀 Взлетаем!'),
   );
 }
 

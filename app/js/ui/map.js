@@ -12,7 +12,7 @@ function lessonStar(app, st, order, id, idx, go) {
   const kind = done ? 'done' : open ? 'open' : 'locked';
   const stars = done ? '★'.repeat(done.stars) + '☆'.repeat(3 - done.stars) : '';
   const btn = h('button', {
-    class: `star star-${kind}`,
+    class: `star star-${kind}`, 'data-main': kind === 'open' ? true : null, // следующий урок — сюда покажет пальчик
     'aria-label': `Урок ${idx + 1}${done ? `, звёзд: ${done.stars}` : open ? '' : ', закрыт'}`,
     onclick: () => {
       if (kind === 'locked') {
