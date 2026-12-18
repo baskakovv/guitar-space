@@ -241,7 +241,7 @@ test('«Заново» посреди «Сам»: тот же прогон ср�
     byLabel(t.stage, 'Заново').click(); await tick(120);
     assert.ok(shown(t, 'Стоп') && /Стоп/.test(byLabel(t.stage, 'Стоп').textContent), 'прогон идёт, «Играть» не ждём');
     assert.equal(t.said.length, said, 'без реплик');
-    assert.ok(findAll(t.stage, (e) => e.className === 'cs').length === 1, 'снова счёт «1 и 2 и»');
+    assert.ok(findAll(t.stage, (e) => e.className === 'cnt').length === 1, 'снова счёт «1 и 2 и»');
   } finally { t.cancel(); }
 });
 test('«Заново» в выступлении: сразу новое выступление с отсчётом, без итога и без «Смотри»', async () => {

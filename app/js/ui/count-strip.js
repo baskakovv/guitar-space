@@ -6,13 +6,13 @@ import { countCells, cellState } from './count-strip-logic.js';
 /** createCountStrip({beatsPerBar, bars, pickupBeats}) → {el, at(beat), destroy()}; beat — доля от начала счёта. */
 export function createCountStrip({ beatsPerBar, bars, pickupBeats = [] }) {
   const cells = countCells({ beatsPerBar, bars, pickupBeats });
-  const els = cells.map((c) => h('span', { class: `cs-cell${c.and ? ' and' : ''}${c.entry ? ' entry' : ''}`, 'data-st': 'next' }, c.label));
+  const els = cells.map((c) => h('span', { class: `cnt-cell${c.and ? ' and' : ''}${c.entry ? ' entry' : ''}`, 'data-st': 'next' }, c.label));
   const groups = [];
   for (let b = 0; b < bars; b++) {
-    if (b) groups.push(h('i', { class: 'cs-sep', 'aria-hidden': 'true' }));
-    groups.push(h('span', { class: 'cs-bar' }, ...els.filter((_, i) => cells[i].bar === b)));
+    if (b) groups.push(h('i', { class: 'cnt-sep', 'aria-hidden': 'true' }));
+    groups.push(h('span', { class: 'cnt-bar' }, ...els.filter((_, i) => cells[i].bar === b)));
   }
-  const el = h('div', { class: 'cs', 'aria-hidden': 'true' }, ...groups);
+  const el = h('div', { class: 'cnt', 'aria-hidden': 'true' }, ...groups);
   const total = beatsPerBar * bars;
   let shown = null;
   return {

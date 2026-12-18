@@ -22,7 +22,7 @@ async function start(step) {
   const { run } = await import('../app/js/steps/pulse.js');
   run(stage, { type: 'pulse', action: 'tap', beats: 4, tempo: 600, prompt: { id: 'p', text: 'p' }, ...step }, app, ui);
   await tick(1);
-  return { stage, said, next: () => next, btn: () => cls(stage, 'pulse-restart')[0], counting: () => cls(stage, 'cs').length > 0, cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
+  return { stage, said, next: () => next, btn: () => cls(stage, 'pulse-restart')[0], counting: () => cls(stage, 'cnt').length > 0, cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
 }
 
 test('пульс: «⟲ Заново» видна во время счёта и игры, нажали — счёт с начала без реплик', async () => {
