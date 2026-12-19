@@ -523,3 +523,17 @@ test('frame: копия последнего кадра; до старта и п
   const f = s.mic.frame(); assert.equal(f.rate, SR); assert.equal(f.buf.length, N); assert.ok(Math.max(...f.buf) > 0.4); f.buf.fill(0); assert.ok(Math.max(...s.mic.frame().buf) > 0.4);
   s.mic.mute(); assert.equal(s.mic.frame(), null);
 });
+test('тюнер: mic.tail(true) ведёт высоту дольше по затухающему хвосту струны (порог ниже), tail(false) — как было', async () => {
+  const fading = (f, a = 0.12, k = 0.6) => { let from = null; return (i) => { from ??= i; const t = (i - from) / SR; let v = 0; for (let h = 1; h <= 4; h++) v += (Math.sin(2 * Math.PI * f * h * t + h) / h) * Math.exp(-t * (k + 0.5 * h)); return a * v * Math.min(1, t / 0.003) + quiet()(i); }; };
+  const lastNote = async (tail) => {
+    const s = setup(); await s.mic.start(); s.run(quiet(), 1500); s.ev.note.length = 0;
+    s.mic.tail?.(tail);
+    const sig = fading(110); s.run(sig, 7000);
+    const ts = s.ev.note.filter((n) => Math.abs(n.freq - 110) < 3).map((n) => n.tMs);
+    const junk = s.ev.note.filter((n) => Math.abs(n.freq - 110) >= 3 && Math.abs(n.freq - 220) >= 6);
+    assert.ok(junk.length <= 2, `на хвосте не мусор: ${junk.map((n) => Math.round(n.freq))}`);
+    return ts.length ? ts.at(-1) - ts[0] : 0;
+  };
+  const off = await lastNote(false), on = await lastNote(true);
+  assert.ok(on > off + 300, `с хвостом ${on} мс, без — ${off} мс`);
+});

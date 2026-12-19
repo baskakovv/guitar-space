@@ -30,6 +30,9 @@ const INTERVAL_MS = 30;
 const FRAME = 4096; // кадр высоты, уровня и frame()
 const EAR_WIN = 32768; // снимок для уха (0,7 с): щипок, звук до него и после, запас на опоздавший на полсекунды тик
 const NOTE_CLARITY = 0.85;
+// тюнер (mic.tail): высоту ведём по затухающему хвосту почти до тишины. Верхний предел порога ниже обычного: пока струна
+// долго звенит, оценка «тишины комнаты» подрастает вместе с ней, и обычный порог (до NOTE_RMS) обрывал хвост раньше времени
+const TAIL_CLARITY = 0.75, TAIL_OVER_NOISE = 1.6, TAIL_RMS_MIN = 0.0005, TAIL_RMS = 0.002;
 const NOTE_RMS = 0.008, NOTE_RMS_MIN = 0.0012, NOTE_OVER_NOISE = 4; // порог высоты — от шума комнаты (микрофон планшета без усиления тихий), но не выше прежнего
 // Бас (6-я и 5-я струны): основной тон маленький микрофон почти не берёт, а обертоны толстой струны «растянуты» — период
 // по сырому кадру не повторяется точно (чёткость < NOTE_CLARITY). Тогда второй поиск по кадру без верхов (ФНЧ), и только бас.
@@ -95,6 +98,7 @@ export function createMic(ctx, deps = {}) {
   let lastSaveAt = -Infinity;
 
   let lastFrame = null;
+  let tailOn = false;
   const mic = {
     /** Копия последнего кадра без эха приложения — {buf, rate} (аккорды: core/chroma.js) или null. */
     frame: () => (lastFrame && !mic.muted ? { buf: lastFrame.slice(), rate: ctx.sampleRate } : null),
@@ -141,6 +145,8 @@ export function createMic(ctx, deps = {}) {
     saveAec() { return requestSave(true); },
     /** Шаг ждёт ноты: fn() → [midi, …] или null. Решает спорные случаи (задели соседнюю струну, октава). → отписка. */
     expect(fn) { expecting = fn; return () => { if (expecting === fn) expecting = null; }; },
+    /** Тюнер: true — порог высоты ниже, стрелка ведёт струну почти до тишины (выбросы отсеивает логика тюнера). */
+    tail(on) { tailOn = Boolean(on); },
     mute() { mic.muted = true; },
     unmute() { mic.muted = false; },
     start() {
@@ -338,9 +344,9 @@ export function createMic(ctx, deps = {}) {
     for (const e of found) if (e.at > deafTo) onset(e, tMs - ((nowS - e.at) / ctx.sampleRate) * 1000, r, margin);
 
     if (subs.note === 0 || margin < GATE_DB) return;
-    if (!(r > overNoise(NOTE_RMS_MIN, NOTE_OVER_NOISE, NOTE_RMS))) return;
+    if (!(r > (tailOn ? overNoise(TAIL_RMS_MIN, TAIL_OVER_NOISE, TAIL_RMS) : overNoise(NOTE_RMS_MIN, NOTE_OVER_NOISE, NOTE_RMS)))) return;
     let p = detectPitch(buf, ctx.sampleRate);
-    if (p && !(p.clarity > NOTE_CLARITY)) p = null;
+    if (p && !(p.clarity > (tailOn ? TAIL_CLARITY : NOTE_CLARITY))) p = null;
     if (p && aecOn && subharm) p = upFromSubharmonic(buf, p);
     if (!p) {
       const lw = bassWindow(buf, buf.length);

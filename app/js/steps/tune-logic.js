@@ -1,85 +1,105 @@
-// Логика тюнера: центы от частоты текущей струны; зелёная зона удерживается holdMs → следующая струна.
-// Замеры микрофона «дрожат» (атака струны выше, затухание, случайные скачки на октаву), поэтому:
-//  • стрелка и решение — по медиане последних `window` замеров: один выброс не сбивает ни стрелку, ни удержание;
-//  • вход в зелёную зону ±okCents, а выход — только за ±keepCents (гистерезис): на границе не мигает;
-//  • скачок определителя высоты ровно на октаву (обертон; часто у шестой струны) сворачиваем обратно к струне;
-//  • «другая струна» — только дальше ±otherCents (3 полутона): сильно расстроенная струна получает «подтяни/ослабь»;
-//  • уже настроенная струна (ещё звенит после перехода или её проверили снова) — живые центы к ней (state по порогам) + prev, а не «другая струна»;
-//  • все струны готовы — стрелка живая: ближайшая открытая струна и центы к ней (free: true), чтобы подстроить точно.
+// Логика тюнера «сам узнаёт струну» (docs/superpowers/specs/2026-12-19-tyuner-design.md).
+// Дёрнул любую струну — замеры идут к ней; никакого «по очереди». Звук — подряд идущие замеры одной струны без паузы.
+//  • стрелка — медиана последних `window` замеров звука (живая с первого замера, включая всплеск атаки);
+//  • коридор — мин./макс. сглаженных (медиана трёх) значений звука: один выброс его не расширяет;
+//  • ✓ — по успокоившейся части звука (после settleMs): держится в ±okCents (гистерезис до ±keepCents) holdMs;
+//    съехала дальше ±keepCents на holdMs — ✓ снимается («по последнему звуку»);
+//  • quiet() — итог затихшего звука: медиана успокоившейся части и коридор (стрелка остаётся на нём, а не в нуле);
+//  • обертон: замер ровно на октаву выше низкой струны (микрофон планшета часто слышит так шестую) — это она;
+//    на октаву ниже для нового звука не сворачиваем: иначе шестая, опущенная на тон (ре), прочиталась бы настроенной четвёртой;
+//  • чужая струна посреди звука: один замер — выброс, два подряд — новый звук;
+//  • guard(until) — пока звенит «дзынь», замеры дальше guardCents от звучащей струны отбрасываются.
 import { OPEN_STRINGS, midiToFreq } from '../core/notes.js';
 
-// центы к струне с поправкой на обертон: ошибка ровно на ±1 октаву (дальше otherCents) сворачивается обратно
-function foldedCents(freq, s, otherCents, octaveFold) {
-  let raw = 1200 * Math.log2(freq / midiToFreq(OPEN_STRINGS[s - 1].midi));
-  if (Math.abs(raw) > otherCents) for (const o of [1200, -1200]) if (Math.abs(raw - o) <= octaveFold) { raw -= o; break; }
-  return raw;
-}
-
-/** Ближайшая открытая струна → {string, cents}: с той же поправкой на октаву, что и в feed (при равенстве — нижняя струна). */
-export function nearestString(freq, { otherCents = 300, octaveFold = 150 } = {}) {
-  let best = null;
-  for (let s = 6; s >= 1; s--) {
-    const cents = foldedCents(freq, s, otherCents, octaveFold);
-    if (!best || Math.abs(cents) < Math.abs(best.cents)) best = { string: s, cents };
-  }
-  return best;
-}
-
-// нижняя медиана — всегда настоящий замер: среднее двух разных нот (смена струны) дало бы ложный «зелёный»
+const freqOf = (s) => midiToFreq(OPEN_STRINGS[s - 1].midi);
+const centsTo = (freq, s) => 1200 * Math.log2(freq / freqOf(s));
+// нижняя медиана — всегда настоящий замер
 const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[(b.length - 1) >> 1]; };
 
-export function createTuneLogic({ strings, holdMs = 1000, okCents = 12, keepCents = 18, otherCents = 300, octaveFold = 150, window = 5, gapMs = 400 }) {
-  let i = 0, okSince = null, lastT = -Infinity, hist = [], inOk = false;
-  let live = [], liveOk = false, liveT = -Infinity; // «живая» стрелка: замеры {s, c} к ближайшей/настроенной струне, отдельно от удержания
-  const done = new Set(); // струны, которые уже приняли (держали зелёную зону)
-  const freqOf = (s) => midiToFreq(OPEN_STRINGS[s - 1].midi);
-  const fresh = () => { okSince = null; hist = []; inOk = false; };
-  // живые центы к струне s (или к ближайшей, если s не задана): медиана по замерам той же струны, гистерезис зелёной зоны
-  const liveFeed = (freq, tMs, forced) => {
-    if (tMs - liveT > gapMs) { live = []; liveOk = false; }
-    liveT = tMs;
-    const n = forced ? { string: forced, cents: foldedCents(freq, forced, otherCents, octaveFold) } : nearestString(freq, { otherCents, octaveFold });
-    if (live.length && live[live.length - 1].s !== n.string) { live = []; liveOk = false; } // другая струна — медиану копим заново
-    live.push({ s: n.string, c: n.cents });
-    if (live.length > window) live.shift();
-    const cents = median(live.map((x) => x.c)), a = Math.abs(cents);
-    const state = a <= (liveOk ? keepCents : okCents) ? 'ok' : cents < 0 ? 'low' : 'high';
-    liveOk = state === 'ok';
-    return { string: n.string, cents, state };
-  };
+/** Ближайшая открытая струна → {string, cents} или null (дальше maxCents от любой): прямо или как обертон (октава вверх) более низкой. */
+export function nearestString(freq, { maxCents = 300 } = {}) {
+  let best = null;
+  for (const fold of [0, 1200]) {
+    for (let s = 6; s >= 1; s--) {
+      const cents = centsTo(freq, s) - fold;
+      if (!best || Math.abs(cents) < Math.abs(best.cents) - 1e-9) best = { string: s, cents };
+    }
+  }
+  return Math.abs(best.cents) <= maxCents ? best : null;
+}
+
+/** К уже звучащей струне s — с поправкой на ошибку определителя высоты ровно на октаву (вверх или вниз). */
+function foldedTo(freq, s) {
+  let c = centsTo(freq, s);
+  for (const o of [1200, -1200]) if (Math.abs(c - o) <= 150) { c -= o; break; }
+  return c;
+}
+
+/**
+ * createTuneLogic({need}) → {feed, pluck, quiet, guard, checked, allDone, need}
+ * feed({freq, tMs}) → null (замер отброшен) | {string, cents, state:'ok'|'low'|'high', far, range:{min,max}, checked?, lost?, allDone?}
+ * need — струны, которые надо настроить (allDone — у всех ✓); узнаются и показываются все шесть.
+ */
+export function createTuneLogic({ need = [6, 5, 4, 3, 2, 1], okCents = 10, keepCents = 15, settleMs = 300, holdMs = 500, gapMs = 400, window = 5, farCents = 100, guardCents = 60, sameCents = 120 } = {}) {
+  const done = new Set();
+  let snd = null; // текущий звук: {s, t0, lastT, raw:[{t,c}], min, max, liveOk, inOk, okSince, offSince}
+  let pending = null, replug = false, guardUntil = -Infinity, allWas = false;
+  const start = (s, t) => { snd = { s, t0: t, lastT: t, raw: [], min: Infinity, max: -Infinity, liveOk: false, inOk: false, okSince: null, offSince: null }; };
+  const live = () => median(snd.raw.slice(-window).map((x) => x.c));
+  const settled = () => snd.raw.filter((x) => x.t - snd.t0 >= settleMs);
+  const isAll = () => need.every((s) => done.has(s));
+
+  function feed({ freq, tMs }) {
+    if (!(freq > 0)) return null;
+    if (snd && tMs - snd.lastT > gapMs) snd = null; // пауза: следующий звук — новый
+    const cur = snd?.raw.length ? live() : null;
+    let s = null, c = null;
+    if (cur != null) { const fc = foldedTo(freq, snd.s); if (Math.abs(fc - cur) <= sameCents) { s = snd.s; c = fc; } }
+    if (tMs < guardUntil && (s == null || Math.abs(c - cur) > guardCents)) return null; // звон «дзынь»
+    if (s == null) {
+      const n = nearestString(freq);
+      if (!n) return null; // не струна гитары
+      if (snd && !replug && pending !== n.string) { pending = n.string; return null; } // посреди звука: ждём второй такой же замер
+      s = n.string; c = n.cents; start(s, tMs);
+    } else if (replug) start(s, tMs); // новый щипок той же струны
+    replug = false; pending = null;
+    snd.lastT = tMs;
+    snd.raw.push({ t: tMs, c });
+    const sm = median(snd.raw.slice(-3).map((x) => x.c));
+    snd.min = Math.min(snd.min, sm); snd.max = Math.max(snd.max, sm);
+    const cents = live(), a = Math.abs(cents);
+    const state = a <= (snd.liveOk ? keepCents : okCents) ? 'ok' : cents < 0 ? 'low' : 'high';
+    snd.liveOk = state === 'ok';
+    const out = { string: s, cents, state, far: a > farCents, range: { min: snd.min, max: snd.max } };
+    const st = settled(); // ✓ — только по успокоившейся части
+    if (st.length) {
+      const sc = Math.abs(median(st.slice(-window).map((x) => x.c)));
+      snd.inOk = sc <= (snd.inOk ? keepCents : okCents);
+      snd.okSince = snd.inOk ? (snd.okSince ?? tMs) : null;
+      snd.offSince = sc > keepCents ? (snd.offSince ?? tMs) : null;
+      if (snd.inOk && !done.has(s) && tMs - snd.okSince >= holdMs) { done.add(s); out.checked = s; }
+      if (snd.offSince != null && done.has(s) && tMs - snd.offSince >= holdMs) { done.delete(s); out.lost = s; }
+    }
+    const all = isAll();
+    if (all && !allWas) out.allDone = true;
+    allWas = all;
+    return out;
+  }
+
   return {
-    current: () => (i < strings.length ? strings[i] : null),
-    feed({ freq, tMs }) {
-      const s = strings[Math.min(i, strings.length - 1)];
-      if (i >= strings.length) return { ...liveFeed(freq, tMs), free: true };
-      if (tMs - lastT > gapMs) fresh(); // пауза между звуками: новый щипок оцениваем заново, удержание — непрерывное
-      lastT = tMs;
-      let raw = 1200 * Math.log2(freq / freqOf(s));
-      if (Math.abs(raw) > otherCents) { // обертон: определитель высоты ошибся ровно на октаву (или две) — это та же струна
-        // только ±1 октава: ×2 у открытых струн не совпадает с другой открытой струной, а ×4 у шестой — это первая струна
-        for (const o of [1200, -1200]) if (Math.abs(raw - o) <= octaveFold) { raw -= o; break; }
-      }
-      hist.push(raw);
-      if (hist.length > window) hist.shift();
-      const cents = median(hist);
-      const a = Math.abs(cents);
-      const state = a <= (inOk ? keepCents : okCents) ? 'ok' : a > otherCents ? 'other' : cents < 0 ? 'low' : 'high';
-      if (state === 'other') {
-        const near = (d) => [0, 1200, -1200].some((o) => Math.abs(1200 * Math.log2(freq / freqOf(d)) - o) <= 80);
-        for (const d of done) if (d !== s && near(d)) { hist.pop(); return { ...liveFeed(freq, tMs, d), string: s, prev: d }; }
-      }
-      inOk = state === 'ok';
-      if (state === 'ok') {
-        okSince ??= tMs;
-        if (tMs - okSince >= holdMs) { done.add(s); i++; fresh(); }
-      } else okSince = null;
-      return { string: s, cents, state };
+    feed,
+    /** Ухо услышало новый щипок: следующий замер начинает новый звук (коридор и успокоение — заново). */
+    pluck() { if (snd) replug = true; },
+    /** Итог последнего звука: медиана успокоившейся части (короткий звук — всего звука) и коридор; звука не было — null. */
+    quiet() {
+      if (!snd?.raw.length) return null;
+      const st = settled(), cents = median((st.length ? st : snd.raw).map((x) => x.c)), a = Math.abs(cents);
+      return { string: snd.s, cents, state: a <= okCents ? 'ok' : cents < 0 ? 'low' : 'high', far: a > farCents, range: { min: snd.min, max: snd.max } };
     },
-    /** Выбрать струну вручную (нажали на значок струны). */
-    select(string) { const k = strings.indexOf(string); if (k >= 0) { i = k; fresh(); } },
-    /** Начать отсчёт удержания заново (например, когда заговорил Аккордий). */
-    resetHold() { okSince = null; },
-    skip() { i = strings.length; fresh(); },
-    isDone: () => i >= strings.length,
+    /** До untilMs замеры дальше guardCents от звучащей струны отбрасываются (звон «дзынь» после ✓). */
+    guard(untilMs) { guardUntil = untilMs; },
+    checked: () => new Set(done),
+    allDone: isAll,
+    need: () => [...need],
   };
 }

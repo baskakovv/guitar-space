@@ -101,7 +101,7 @@ export async function run(stage, step, app, ui) {
     const openTuner = () => {
       box.remove(); // тюнер занимает весь шаг
       const tuner = createTuner(stage, {
-        strings: bad, mic: app.mic, dadButton: true, isTalking: () => voiceTalking(app), ding: () => tunerDing(app),
+        strings: bad, mic: app.mic, app, dadButton: true, isTalking: () => voiceTalking(app), ding: () => tunerDing(app, { mute: false }),
         onDone: () => resolve(),
       });
       ui.onCancel(() => tuner.destroy());

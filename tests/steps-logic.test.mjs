@@ -1,13 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayLogic } from '../app/js/steps/play-logic.js';
-import { createTuneLogic, nearestString } from '../app/js/steps/tune-logic.js';
 import { makeEarRounds } from '../app/js/steps/ear-logic.js';
 import { patternToBeats, judgeEcho, judgePulse, rhythmTolerances } from '../app/js/steps/echo-logic.js';
 import { stringFromOnset } from '../app/js/steps/mic-util.js';
 
-// непрерывный звук: событие каждые 100 мс (как note у настоящего микрофона)
-const hold = (t, freq, from, to, step = 100) => { for (let ms = from; ms <= to; ms += step) t.feed({ freq, tMs: ms }); };
 
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -29,16 +26,6 @@ test('play: оценка не ниже 0.5', () => {
   for (let i = 0; i < 9; i++) p.feed({ string: 5, tMs: i }); p.feed({ string: 6, tMs: 10 });
   assert.equal(p.score(), 0.5); });
 test('play: string null игнорируется', () => { const p = createPlayLogic({ targets: [6], count: 1 }); assert.equal(p.feed({ string: null, tMs: 0 }).kind, 'ignored'); });
-test('tune: держим 1 с в зелёной зоне → следующая струна', () => { const t = createTuneLogic({ strings: [6, 5] });
-  hold(t, 82.5, 0, 1100); assert.equal(t.current(), 5);
-  assert.equal(t.feed({ freq: 104, tMs: 1200 }).state, 'low'); });
-test('tune: сорвали зелёную зону — отсчёт заново; чужая струна = other; skip', () => {
-  const t = createTuneLogic({ strings: [6, 5] });
-  hold(t, 82.41, 0, 400); hold(t, 90, 500, 700); hold(t, 82.41, 800, 1500); assert.equal(t.current(), 6); // сорвали надолго — отсчёт заново
-  let st; for (let ms = 1600; ms <= 2000; ms += 100) st = t.feed({ freq: 146.8, tMs: ms }).state; // ре вместо ми: чужая струна
-  assert.equal(st, 'other'); t.resetHold();
-  hold(t, 82.41, 2100, 3700); assert.equal(t.current(), 5);
-  t.skip(); assert.ok(t.isDone()); });
 test('ear: детерминированно и без повторов подряд', () => { const r = makeEarRounds('high-low', [6, 1], 6, seeded(1));
   assert.equal(r.length, 6); assert.ok(r.every(x => (x.play[0] <= 3) === (x.answer === 'high')));
   for (let i = 1; i < r.length; i++) assert.notDeepEqual(r[i], r[i - 1]); });
@@ -62,25 +49,6 @@ test('pulse', () => { assert.equal(judgePulse([0, 1010, 1990, 3020], 1000).stead
   assert.equal(judgePulse([0, 1010, 1990, 3020, 4000], 1000, 0.2, { beats: 4 }).steady, true); });
 test('play: reset заново запускает отсчёт бездействия', () => { const p = createPlayLogic({ targets: [1], count: 4 });
   p.reset(30000); assert.equal(p.tick(45000), null); assert.equal(p.tick(50001), 'idle'); });
-test('tune: пауза между звуками сбрасывает удержание зелёной зоны', () => {
-  const t = createTuneLogic({ strings: [6, 5] });
-  t.feed({ freq: 82.41, tMs: 0 });
-  t.feed({ freq: 82.41, tMs: 10000 }); // тот же щипок «спустя 10 с» не должен засчитаться
-  assert.equal(t.current(), 6);
-  t.feed({ freq: 82.41, tMs: 11100 }); // пауза 1,1 с > gapMs
-  assert.equal(t.current(), 6);
-  hold(t, 82.41, 12000, 13000); assert.equal(t.current(), 5);
-});
-test('tune: resetHold обнуляет отсчёт', () => {
-  const t = createTuneLogic({ strings: [6, 5] });
-  hold(t, 82.41, 0, 800); t.resetHold(); hold(t, 82.41, 900, 1500); assert.equal(t.current(), 6);
-});
-test('tune: граница «другой струны» — 299 и 301 цент, зелёная ±12', () => {
-  const f0 = 82.4069;
-  const at = (c) => createTuneLogic({ strings: [6] }).feed({ freq: f0 * 2 ** (c / 1200), tMs: 0 }).state;
-  assert.equal(at(299), 'high'); assert.equal(at(301), 'other'); assert.equal(at(-299), 'low'); assert.equal(at(-301), 'other');
-  assert.equal(at(11.9), 'ok'); assert.equal(at(12.5), 'high'); // значения по умолчанию у логики; тюнер в игре берёт ±20
-});
 test('echo: граница допуска 0,35 доли', () => {
   assert.equal(judgeEcho([0, 1], [0, 1349], 1000).timingOk, true);
   assert.equal(judgeEcho([0, 1], [0, 1351], 1000).timingOk, false);
@@ -181,46 +149,6 @@ test('ear: ответ микрофона вне вариантов игнори�
   assert.equal(res.score, 1);
 });
 
-test('tune: дрожащие замеры — медиана держит зелёную зону, одиночный выброс не сбивает', () => {
-  const t = createTuneLogic({ strings: [3, 2] }); const f0 = 196;
-  const jit = [5, -9, 14, -3, 40, 8, -11, 6, -700, 2, 9, -6, 11];
-  jit.forEach((c, k) => t.feed({ freq: f0 * 2 ** (c / 1200), tMs: k * 100 }));
-  assert.equal(t.current(), 2, 'удержание 1 с прошло, несмотря на выбросы 40 и −700 центов');
-});
-test('tune: гистерезис — вошли в ±12, держимся до ±18', () => {
-  const t = createTuneLogic({ strings: [3] }); const f = (c) => 196 * 2 ** (c / 1200);
-  for (let k = 0; k < 5; k++) t.feed({ freq: f(10), tMs: k * 100 });
-  assert.equal(t.feed({ freq: f(16), tMs: 500 }).state, 'ok');
-  for (let k = 6; k < 12; k++) t.feed({ freq: f(25), tMs: k * 100 });
-  assert.equal(t.feed({ freq: f(25), tMs: 1200 }).state, 'high');
-});
-test('tune: сильно расстроенная струна (−2,5 тона) — «подтяни», а не «другая струна»; октава — та же струна', () => {
-  const at = (c, s = 6) => { const t = createTuneLogic({ strings: [s] }); let r; for (let k = 0; k < 5; k++) r = t.feed({ freq: 82.41 * 2 ** (c / 1200), tMs: k * 50 }); return r; };
-  assert.equal(at(-280).state, 'low');
-  const oct = at(1205); assert.equal(oct.state, 'ok'); assert.ok(Math.abs(oct.cents - 5) < 0.5, 'обертон на октаву свёрнут к струне');
-  assert.equal(at(1000).state, 'other', 'ре вместо ми (не октава) — другая струна');
-  assert.equal(at(2400).state, 'other', 'первая струна (две октавы выше шестой) — не шестая');
-});
-test('tune: настроенная шестая ещё звенит после перехода на пятую — «уже настроена», а не «другая струна»', () => {
-  const t = createTuneLogic({ strings: [6, 5] });
-  hold(t, 82.41, 0, 1100); assert.equal(t.current(), 5);
-  const r = t.feed({ freq: 82.5, tMs: 1150 }); assert.equal(r.prev, 6); assert.equal(r.state, 'ok');
-  assert.equal(t.feed({ freq: 165, tMs: 1200 }).prev, 6, 'и её обертон на октаву');
-  assert.equal(t.feed({ freq: 146.8, tMs: 1300 }).state, 'other', 'ре — по-прежнему другая струна');
-  hold(t, 110, 1800, 2900); assert.ok(t.isDone());
-});
-
-test('tune: мягкий режим тюнера в игре — зелёная ±20, держится до ±28', () => {
-  const t = createTuneLogic({ strings: [6], okCents: 20, keepCents: 28, holdMs: 1e9 }); const f = (c) => 82.41 * 2 ** (c / 1200);
-  for (let k = 0; k < 5; k++) t.feed({ freq: f(19), tMs: k * 100 });
-  assert.equal(t.feed({ freq: f(19), tMs: 500 }).state, 'ok');
-  for (let k = 6; k < 12; k++) t.feed({ freq: f(26), tMs: k * 100 });
-  assert.equal(t.feed({ freq: f(26), tMs: 1200 }).state, 'ok', 'гистерезис держит до ±28');
-  const u = createTuneLogic({ strings: [6], okCents: 20, keepCents: 28 }); let r;
-  for (let k = 0; k < 5; k++) r = u.feed({ freq: f(22), tMs: k * 100 });
-  assert.equal(r.state, 'high', 'вход — только в ±20');
-});
-
 test('earMode: играть — при живом микрофоне и вариантах-струнах; иначе нажимать', async () => {
   const { earMode } = await import('../app/js/steps/ear-logic.js');
   assert.equal(earMode({ micOk: true, options: ['1', '2', '3'] }), 'play');
@@ -301,25 +229,4 @@ test('каждый шаг, который слушает щипки по выс�
     const src = readFileSync(new URL(`../app/js/${f}.js`, import.meta.url), 'utf8'), from = src.lastIndexOf("listen(app, ui, 'onset'");
     assert.ok(from > 0, f); assert.match(src.slice(from), /\n  \}, (isString \? )?\(\) =>/, `${f}: нет подсказки`);
   }
-});
-
-test('tune: после всех струн стрелка живая — ближайшая струна и центы (free)', () => {
-  const t = createTuneLogic({ strings: [6, 5] }); t.skip();
-  const f2 = 246.94 * 2 ** (20 / 1200); let r;
-  for (let k = 0; k < 5; k++) r = t.feed({ freq: f2, tMs: k * 50 });
-  assert.equal(r.string, 2); assert.equal(r.state, 'high'); assert.equal(r.free, true); assert.ok(Math.abs(r.cents - 20) < 1, `cents ${r.cents}`);
-  const u = createTuneLogic({ strings: [6] }); hold(u, 82.41, 0, 1100); assert.ok(u.isDone());
-  assert.equal(u.feed({ freq: 110, tMs: 1200 }).free, true, 'и после настройки по порядку');
-});
-test('tune: уже настроенная струна — живые центы (prev), порядок не меняется', () => {
-  const t = createTuneLogic({ strings: [6, 5] }); hold(t, 82.41, 0, 1100); assert.equal(t.current(), 5);
-  let r; for (let k = 0; k < 5; k++) r = t.feed({ freq: 82.41 * 2 ** (-25 / 1200), tMs: 1200 + k * 50 });
-  assert.equal(r.state, 'low'); assert.equal(r.prev, 6); assert.ok(Math.abs(r.cents + 25) < 1);
-  assert.equal(t.current(), 5); assert.ok(!r.free);
-  hold(t, 110, 2000, 3100); assert.ok(t.isDone(), 'пятая принимается как обычно');
-});
-test('nearestString: ближайшая струна, октавный скачок у шестой', () => {
-  const a = nearestString(82.41 * 2 * 2 ** (5 / 1200)); assert.equal(a.string, 6); assert.ok(Math.abs(a.cents - 5) < 0.5);
-  const b = nearestString(110 * 2 ** (-30 / 1200)); assert.equal(b.string, 5); assert.ok(Math.abs(b.cents + 30) < 0.5);
-  assert.equal(nearestString(329.63).string, 1);
 });

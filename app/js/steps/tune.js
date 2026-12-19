@@ -11,16 +11,9 @@ export async function run(stage, step, app, ui) {
   ensureMic(app);
   let finish;
   const done = new Promise((r) => { finish = r; });
-  let lastSay = -1e9;
-  const say = (l, pose) => { const now = performance.now(); if (now - lastSay > 8000) { lastSay = now; ui.say(l, pose); } };
+  // Аккордий — только вступление и итог: пока он говорит, тюнер не слушает (стрелка не должна замирать)
   const tuner = createTuner(stage, {
-    strings: step.strings, mic: app.mic, dadButton: true, isTalking: () => voiceTalking(app), onDone: () => finish(), ding: () => tunerDing(app),
-    onEvent: ({ kind }) => {
-      if (kind === 'low') say(common.tuneUp);
-      else if (kind === 'high') say(common.tuneDown);
-      else if (kind === 'other') say(common.tuner.other);
-      else if (kind === 'advance') say(common.tuned[Math.floor(Math.random() * common.tuned.length)], 'celebrate');
-    },
+    strings: step.strings, mic: app.mic, app, dadButton: true, isTalking: () => voiceTalking(app), onDone: () => finish(), ding: () => tunerDing(app, { mute: false }),
   });
   ui.onCancel(() => tuner.destroy());
   const noMic = !micOk(app);
