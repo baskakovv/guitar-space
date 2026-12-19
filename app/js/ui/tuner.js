@@ -7,7 +7,7 @@ import { s, inkOn } from './visuals/svg.js';
 import { OPEN_STRINGS, stringColor } from '../core/notes.js';
 import { ANIMALS, STRING_NAMES } from './visuals/geometry.js';
 import { createTuneLogic } from '../steps/tune-logic.js';
-import { voiceTalking, micOk, muteFor } from '../steps/mic-util.js';
+import { voiceTalking, micOk, muteFor, holdListening } from '../steps/mic-util.js';
 
 const ORD = { 1: 'Первая', 2: 'Вторая', 3: 'Третья', 4: 'Четвёртая', 5: 'Пятая', 6: 'Шестая' };
 const CX = 300, CY = 285, R = 235, MAX_DEG = 70, SPAN = 50;
@@ -178,11 +178,14 @@ export function createTuner(el, { strings = [6, 5, 4, 3, 2, 1], mic, app = null,
   });
   const offOnset = mic.on('onset', (ev) => { if (!dead && ev?.freq > 0) logic.pluck(); }); // новый щипок той же струны — новый звук
   mic.tail?.(true);
+  // слушает, как шаги урока: фильтр эха не учится на гитаре, а не сошёлся он (звуковая карта, наушники — эха нет вовсе) —
+  // через 1,5 с сырой микрофон. Без этого любой звук приложения глушил стрелку: оценка эха = весь сигнал, запас 0 дБ
+  const release = app?.mic === mic ? holdListening(app) : (mic.listening?.(true), () => mic.listening?.(false));
 
   idle();
   return {
     logic, skip, side: root.querySelector?.('.tn-side') ?? null,
-    destroy() { dead = true; clearTimeout(quietTimer); offNote?.(); offOnset?.(); mic.tail?.(false); root.remove(); },
+    destroy() { dead = true; clearTimeout(quietTimer); offNote?.(); offOnset?.(); mic.tail?.(false); release(); root.remove(); },
   };
 }
 

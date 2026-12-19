@@ -40,10 +40,11 @@ export function listen(app, ui, type, fn, expect = null) {
 }
 
 /** Счётчик слушающих подписок приложения: фильтр эха замирает с первой и оживает после последней. */
-function holdListening(app) {
+export function holdListening(app) {
   const st = (app.listenHolds ??= { n: 0 });
   if (st.n++ === 0) app.mic.listening?.(true);
-  return () => { st.n = Math.max(0, st.n - 1); if (st.n === 0) app.mic.listening?.(false); };
+  let done = false;
+  return () => { if (done) return; done = true; st.n = Math.max(0, st.n - 1); if (st.n === 0) app.mic.listening?.(false); };
 }
 
 /** Не ловим собственный голос Аккордия как «игру» (в dev с клавишами 1–6 это не нужно). */

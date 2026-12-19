@@ -174,28 +174,65 @@ export function createMic(ctx, deps = {}) {
   }
   let switched = false;
 
+  /** Поток входа: выбранная папой карта ('cable') или микрофон по умолчанию ('builtin'); карты нет — 'fallback'. */
+  async function openStream(md) {
+    const audio = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const id = deps.inputId?.() ?? null;
+    try {
+      return { stream: await md.getUserMedia({ audio: id ? { ...audio, deviceId: { exact: id } } : audio }), input: id ? 'cable' : 'builtin' };
+    } catch (e) {
+      // карты нет (не вставлена, ещё не определилась, выдернули): слушаем микрофон по умолчанию, папа увидит «карта не найдена»
+      if (!id || !(e?.name === 'OverconstrainedError' || e?.name === 'NotFoundError')) throw e;
+      return { stream: await md.getUserMedia({ audio }), input: 'fallback' };
+    }
+  }
+
+  // Вход меняется на ходу: карту вставили после запуска (смена устройств, пока слушаем запасной микрофон) — переходим
+  // на неё; дорожка кончилась (карту выдернули, система забрала микрофон) — открываем заново, а не молчим до перезапуска.
+  let source = null, rawAn = null, reopening = null;
+  const stopStream = (st) => { try { st?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ } };
+  const trackOf = (st) => st?.getAudioTracks?.()[0] ?? null;
+  function watch(stream) {
+    trackOf(stream)?.addEventListener?.('ended', () => { if (mic.stream === stream) reopen(); });
+  }
+  function reopen() {
+    const md = globalThis.navigator?.mediaDevices;
+    if (!md?.getUserMedia || reopening) return reopening;
+    reopening = (async () => {
+      try {
+        const next = await openStream(md);
+        const alive = trackOf(mic.stream)?.readyState !== 'ended';
+        if (next.input === mic.input && alive) { stopStream(next.stream); return; } // ничего не изменилось
+        const src = ctx.createMediaStreamSource(next.stream);
+        src.connect(rawAn);
+        if (node) src.connect(node, 0, 0);
+        try { source?.disconnect(); } catch { /* ignore */ }
+        stopStream(mic.stream);
+        source = src; mic.stream = next.stream; mic.input = next.input;
+        floor = null; lastFrame = null; switched = true; // другой вход: свой шум, звук «до» — от прежнего
+        watch(next.stream);
+      } catch (e) { console.warn('микрофон: не открылся заново', e); } finally { reopening = null; }
+    })();
+    return reopening;
+  }
+
   async function doStart() {
     let stream = null;
     try {
       const md = globalThis.navigator?.mediaDevices;
       if (!md?.getUserMedia) return (mic.state = 'unavailable');
-      const audio = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      const id = deps.inputId?.() ?? null;
-      try {
-        stream = await md.getUserMedia({ audio: id ? { ...audio, deviceId: { exact: id } } : audio });
-        mic.input = id ? 'cable' : 'builtin';
-      } catch (e) {
-        // карту выдернули или её id сменился: слушаем микрофон по умолчанию, папа увидит «карта не найдена»
-        if (!id || !(e?.name === 'OverconstrainedError' || e?.name === 'NotFoundError')) throw e;
-        stream = await md.getUserMedia({ audio });
-        mic.input = 'fallback';
-      }
+      const opened = await openStream(md);
+      stream = opened.stream;
+      mic.input = opened.input;
       try { if (ctx.state !== 'running') await ctx.resume(); } catch { /* ignore */ }
       const src = ctx.createMediaStreamSource(stream);
       const raw = ctx.createAnalyser();
       raw.fftSize = EAR_WIN;
       src.connect(raw);
       mic.stream = stream;
+      source = src; rawAn = raw;
+      watch(stream);
+      md.addEventListener?.('devicechange', () => { if (mic.input === 'fallback' && mic.state === 'ok') reopen(); });
       const aec = await connectAec(src);
       if (aec && headphones()) { aec.on = false; post({ type: 'enable', on: false }); }
       mic.aec.active = Boolean(aec && aec.on);

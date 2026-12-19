@@ -10,7 +10,8 @@ const F = (s, cents = 0) => midiToFreq(OPEN_STRINGS[s - 1].midi) * 2 ** (cents /
 async function mount(opts = {}) {
   const mk = fakeDom(); document.createElementNS = (ns, tag) => mk(tag);
   const subs = [], events = [], plucks = [], log = { mute: 0, tail: [], dings: 0, done: 0 };
-  const mic = { on: (type, fn) => { subs.push([type, fn]); return () => {}; }, tail: (on) => log.tail.push(on), mute: () => { log.mute++; }, unmute() {} };
+  log.listening = [];
+  const mic = { on: (type, fn) => { subs.push([type, fn]); return () => {}; }, tail: (on) => log.tail.push(on), listening: (on) => log.listening.push(on), mute: () => { log.mute++; }, unmute() {} };
   const app = { mic, audio: { ctx: { currentTime: 0 }, synth: { pluck: (m) => plucks.push(m), bell() {} } } };
   const { createTuner } = await import('../app/js/ui/tuner.js');
   const el = document.createElement('div');
@@ -71,4 +72,11 @@ test('затихло: стрелка тусклая на итоге (не в н�
 
 test('пока тюнер открыт, микрофон ведёт высоту до тишины (mic.tail), закрыли — обычный режим', async () => {
   const t = await mount(); t.tuner.destroy(); assert.deepEqual(t.log.tail, [true, false]);
+});
+
+test('тюнер слушает, как шаги урока: listening(true) — не сошёлся фильтр эха (звуковая карта, наушники) — сырой микрофон; закрыли — false', async () => {
+  const t = await mount();
+  assert.deepEqual(t.log.listening, [true]);
+  t.tuner.destroy(); t.tuner.destroy();
+  assert.deepEqual(t.log.listening, [true, false], 'общий счётчик с шагами урока: снимается один раз');
 });
