@@ -30,3 +30,26 @@ export function heardText(midi) {
   const n = midiToName(midi);
   return s ? `Слышу ${s.string}-ю струну (${n.solfege})` : `Слышу ноту ${n.solfege}${n.sharp ? '♯' : ''} (${n.latin})`;
 }
+
+const SIGNAL_RMS = 0.003; // ≈ −50 дБ: тише — считаем, что в канале тишина
+/** Пиковые уровни (rms) каналов входа за пробу → где звук гитары, словами (панель ?mic=1). */
+export function channelVerdict(peaks) {
+  const has = (x) => x > SIGNAL_RMS;
+  if (peaks.length < 2) return `Один канал (моно): ${has(peaks[0]) ? 'звук есть' : 'тишина'}`;
+  const [l, r] = peaks;
+  if (!has(l) && !has(r)) return 'Тишина в обоих каналах';
+  const db = 20 * Math.log10(Math.max(l, 1e-9) / Math.max(r, 1e-9));
+  if (db > 20) return 'Звук только в ЛЕВОМ канале';
+  if (db < -20) return 'Звук только в ПРАВОМ канале';
+  return 'Звук в обоих каналах';
+}
+
+/** Дорожка микрофона (MediaStreamTrack) → имя, жива ли, каналы и частота (панель ?mic=1). */
+export function trackLine(track) {
+  if (!track) return 'нет (микрофон не включён)';
+  const name = track.label || 'без имени';
+  if (track.readyState === 'ended') return `${name} · ОТКЛЮЧЁН`;
+  const st = track.getSettings?.() ?? {};
+  return [name, 'работает', track.muted ? 'нет данных (muted)' : null,
+    st.channelCount ? `${st.channelCount} кан.` : null, st.sampleRate ? `${st.sampleRate} Гц` : null].filter(Boolean).join(' · ');
+}

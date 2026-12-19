@@ -38,3 +38,20 @@ test('heardText: открытая струна называется по ном�
   assert.equal(heardText(55), 'Слышу 3-ю струну (соль)');
   assert.match(heardText(60), /^Слышу ноту /);
 });
+
+import { channelVerdict, trackLine } from '../app/js/core/audio-input.js';
+test('channelVerdict: по пиковым уровням каналов — где звук гитары', () => {
+  assert.equal(channelVerdict([0.0001, 0.0002]), 'Тишина в обоих каналах');
+  assert.equal(channelVerdict([0.05, 0.0001]), 'Звук только в ЛЕВОМ канале');
+  assert.equal(channelVerdict([0.0001, 0.05]), 'Звук только в ПРАВОМ канале');
+  assert.equal(channelVerdict([0.05, 0.03]), 'Звук в обоих каналах');
+  assert.equal(channelVerdict([0.05]), 'Один канал (моно): звук есть');
+  assert.equal(channelVerdict([0]), 'Один канал (моно): тишина');
+});
+test('trackLine: что за вход у Аккордия и жив ли он', () => {
+  const track = { label: 'USB-Audio', readyState: 'live', muted: false, getSettings: () => ({ channelCount: 1, sampleRate: 48000 }) };
+  assert.equal(trackLine(track), 'USB-Audio · работает · 1 кан. · 48000 Гц');
+  assert.equal(trackLine({ ...track, readyState: 'ended', getSettings: () => ({}) }), 'USB-Audio · ОТКЛЮЧЁН');
+  assert.equal(trackLine({ ...track, muted: true }), 'USB-Audio · работает · нет данных (muted) · 1 кан. · 48000 Гц');
+  assert.equal(trackLine(null), 'нет (микрофон не включён)');
+});
