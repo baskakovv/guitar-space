@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDom, textOf, findAll } from './fixtures/fake-dom.mjs';
 import { fakeCanvas, fakeMakeCanvas } from './fixtures/fake-canvas.mjs';
-import { sfToMidi } from '../app/js/core/notes.js';
+import { sfToMidi, midiToName } from '../app/js/core/notes.js';
 import { createSongScene } from '../app/js/ui/scene/scene.js';
+import { fingerStyle } from '../app/js/ui/visuals/finger-style.js';
 import { createFpsGuard } from '../app/js/ui/scene/fps-guard.js';
 import { SPACE } from '../app/js/ui/scene/theme.js';
 
@@ -172,4 +173,11 @@ test('большой гриф показывает, как сделать при
   assert.equal(neckText(bend, '1 тон'), 2, 'на дорожке и на грифе'); assert.ok(bend.main.calls.includes(`stroke:${SPACE.bent[0]}`), 'струна нарисована сдвинутой');
   const ham = at(3, 1); assert.equal(neckText(ham, 'H'), 2, 'молоточек виден заранее, пока ждём первую ноту'); assert.equal(ham.main.calls.includes(`stroke:${SPACE.bent[0]}`), false);
   const song = make(); song.sc.load(tl); song.sc.update(2); song.tick(64); assert.equal(neckText(song, '1 тон'), 1, 'в «Песне» гриф маленький: только дорожка');
+});
+
+test('сцена: ладовая метка рисуется с finger — цвет пальца и кольцо цвета ноты, открытая — без пальца', () => {
+  const made = [], env = { makeCanvas: (w, h) => { const c = fakeCanvas(w, h); made.push(c); return { canvas: c.canvas, ctx: c.ctx }; } };
+  const a = make({ env }); a.sc.load({ ...TL, events: [ev(2, '2-3'), ev(3, '1-0')], fingers: ['i', 'i'] }); a.sc.update(2); a.tick(64);
+  const calls = made.flatMap((c) => c.calls), note = midiToName(sfToMidi('2-3')).color;
+  assert.ok(calls.includes(`stop:${fingerStyle(3).color}`), 'камень — цвет пальца 3'); assert.ok(calls.includes(`stroke:${note}`), 'кольцо — цвет ноты');
 });

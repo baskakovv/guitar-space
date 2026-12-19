@@ -23,6 +23,7 @@ function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
     if (tag === 'canvas') { const { ctx } = fakeCanvas(); e.getContext = () => ctx; document.mainCanvas ??= ctx.canvas; }
     return e;
   };
+  document.createElementNS = (_ns, tag) => Object.assign(document.createElement(tag), { querySelectorAll: () => [] }); // рука рисуется SVG
   const frameErrors = []; // браузер тоже только пишет ошибку кадра в консоль
   globalThis.requestAnimationFrame = (f) => setTimeout(() => { try { f(performance.now()); } catch (e) { frameErrors.push(e); } }, 4); globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
   let hint = null; const subs = [], cancels = [], poses = [], said = []; let alive = true;
@@ -37,6 +38,7 @@ function setup({ step = {}, song = SONG, mic = 'ok', settings = {} } = {}) {
   const stage = document.createElement('div');
   const sc = () => findAll(stage, (e) => e.className === 'sc')[0]?.dataset;
   return { stage, app, ui, poses, hint: () => hint?.(), frameErrors, said, sc, step: { songData: song, level: 'green', prompt: { id: 'x', text: 'x' }, ...step },
+    emit: (type, ev) => subs.filter(([k]) => k === type).forEach(([, f]) => f(ev)),
     play: (freq, tMs = performance.now()) => subs.filter(([t]) => t === 'onset').forEach(([, f]) => f({ freq, tMs, strength: 1, level: 1 })),
     cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
 }
@@ -315,4 +317,62 @@ test('показ одного урока не отменяет показ в д�
   const t2 = setup({ step: { perform: true } }); t2.ui.lesson = { id: 'Z10' }; t2.ui.info = { index: 4 };
   run(t2.stage, t2.step, t1.app, t2.ui).catch(() => {});
   try { await until(() => modeOf(t2) === 'watch'); } finally { t2.cancel(); }
+});
+
+// ---------- подсказки левой руке: «палец соскочил?», «глухо», мини-рука ----------
+const tip = (t) => findAll(t.stage, (e) => e.className === 'fret-tip')[0];
+const lit = (t) => findAll(t.stage, (e) => e.className === 'sg-hand')[0]?.dataset.lit;
+test('песня «Жду»: ждали 2-1, сыграна открытая 59 → показан slip с пальцем 1', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); t.play(freqOf('1-0')); await until(() => t.sc().now === '2-1');
+    assert.equal(tip(t).hidden, true); t.play(freqOf('2-0'));
+    assert.equal(tip(t).hidden, false); assert.deepEqual([tip(t).dataset.kind, tip(t).dataset.finger], ['slip', '1']);
+    assert.ok(t.said.some((l) => l.id === 'C-fingers-slip1'));
+  } finally { t.cancel(); }
+});
+test('песня «Жду»: ждали 2-1, сыграна 62 → slip не показан (просто неверная нота)', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); t.play(freqOf('1-0')); await until(() => t.sc().now === '2-1');
+    t.play(freqOf('2-3')); assert.equal(t.sc().wrongs, '1'); assert.equal(tip(t).hidden, true); assert.equal(t.said.filter((l) => /fingers/.test(l.id ?? '')).length, 0);
+  } finally { t.cancel(); }
+});
+test('«соскочил» не чаще раза в 8 с', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); t.play(freqOf('1-0')); await until(() => t.sc().now === '2-1');
+    t.play(freqOf('2-0')); t.play(freqOf('2-0')); await tick(900); t.play(freqOf('2-0'));
+    assert.equal(t.said.filter((l) => /slip/.test(l.id)).length, 1);
+  } finally { t.cancel(); }
+});
+test('«Жду»: щипок ладовой ноты и тишина — «глухо» с пальцем ноты; открытая нота «глухо» не вызывает', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  const frames = async (ms) => { for (let k = 0; k < ms; k += 20) { t.emit('level', { rms: 0.001 }); await tick(20); } };
+  try {
+    await until(() => t.sc()?.now === '1-0'); t.play(freqOf('1-0')); await frames(500);
+    assert.equal(tip(t).hidden, true, 'открытая струна — не глухо');
+    await until(() => t.sc().now === '2-1'); t.play(freqOf('2-1')); await frames(500);
+    assert.equal(tip(t).hidden, false); assert.deepEqual([tip(t).dataset.kind, tip(t).dataset.finger], ['dull', '1']);
+    assert.ok(t.said.some((l) => l.id === 'C-fingers-dull'));
+  } finally { t.cancel(); }
+});
+test('выступление: глухая ладовая нота — подсказки нет', async () => {
+  const t = await start({ song: SLOW, step: { perform: true, concert: true } });
+  try {
+    await until(() => document.body.dataset.run === '1', 6000);
+    for (let k = 0; k < 20; k++) { t.play(freqOf('2-1')); t.emit('level', { rms: 0.001 }); await tick(30); t.emit('level', { rms: 0.001 }); await tick(30); }
+    assert.equal(tip(t).hidden, true); assert.equal(t.said.filter((l) => /fingers/.test(l.id ?? '')).length, 0);
+  } finally { t.cancel(); }
+});
+test('мини-рука: есть, когда в куске ладовые ноты; подсвечивает палец текущей ладовой ноты; на открытых нотах и без ладов её нет', async () => {
+  const t = await start({ step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now === '1-0'); assert.equal(lit(t), '', 'открытая нота — палец не подсвечен');
+    t.play(freqOf('1-0')); await until(() => lit(t) === '1'); // 2-1: палец 1
+    t.play(freqOf('2-1')); await until(() => lit(t) === '3'); // 2-3: палец 3
+  } finally { t.cancel(); }
+  const open = { ...SONG, bars: Object.fromEntries(['green', 'yellow', 'red'].map((l) => [l, [[note('1-0'), note('2-0')], [note('3-0'), note('1-0')]]])) };
+  const o = await start({ song: open, step: { practice: 'wait' } });
+  try { assert.equal(findAll(o.stage, (e) => e.className === 'sg-hand').length, 0); } finally { o.cancel(); }
 });

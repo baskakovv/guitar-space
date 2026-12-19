@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fakeCanvas, fakeMakeCanvas } from './fixtures/fake-canvas.mjs';
 import { noteView } from '../app/js/ui/scene/note-view.js';
 import { createPainter } from '../app/js/ui/scene/paint.js';
+import { fingerStyle } from '../app/js/ui/visuals/finger-style.js';
 import { SPACE } from '../app/js/ui/scene/theme.js';
 
 const painter = () => createPainter({ theme: SPACE, makeCanvas: fakeMakeCanvas });
@@ -58,6 +59,16 @@ test('метка грифа: палец и название; у аккорда �
   assert.ok(f.texts.at(-1).x < 390, 'плашка слева от метки');
   const g = fakeCanvas(); p.mark(g.ctx, { x: 60, y: 50 }, { r: 20, col: '#3a6df0', text: '2' });
   assert.deepEqual(seen(g), ['2']);
+});
+test('метка грифа с пальцем: камень цвета пальца, кольцо цвета ноты, без пальца — как было', () => {
+  const made = [], p = createPainter({ theme: SPACE, makeCanvas: (w, h) => { const c = fakeCanvas(w, h); made.push(c); return { canvas: c.canvas, ctx: c.ctx }; } });
+  const f = fakeCanvas(), note = '#3a6df0';
+  p.mark(f.ctx, { x: 60, y: 50 }, { r: 20, col: note, text: '3', finger: 3 });
+  assert.deepEqual(seen(f), ['3']);
+  const calls = made.flatMap((c) => c.calls);
+  assert.ok(calls.includes(`stop:${fingerStyle(3).color}`), 'заливка — цвет пальца'); assert.ok(calls.includes(`stroke:${note}`), 'кольцо — цвет ноты');
+  made.length = 0; p.mark(f.ctx, { x: 60, y: 50 }, { r: 20, col: note, text: '3' });
+  const plain = made.flatMap((c) => c.calls); assert.ok(plain.includes(`stop:${note}`)); assert.ok(!plain.includes(`stroke:${note}`));
 });
 test('аккорд: имя — если известно; стрелка — только когда направление удара есть в данных', () => {
   const f = fakeCanvas(), p = painter();

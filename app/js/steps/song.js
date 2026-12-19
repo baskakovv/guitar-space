@@ -11,6 +11,9 @@ import { createBackdrop, placeAkkordiy } from '../ui/scene/backdrop.js';
 import { missedNow } from '../ui/scene/logic.js';
 import { hintFrets } from '../ui/visuals/fret-hint-logic.js';
 import { createFingerLegend } from '../ui/visuals/finger-legend.js';
+import { renderHand } from '../ui/visuals/hand.js';
+import { leftFingerFor } from '../ui/visuals/geometry.js';
+import { createFretTip } from '../ui/fret-tip.js';
 import { createSongTempo } from '../ui/song-tempo-ctl.js';
 import { explain } from '../ui/explain.js';
 import { micEnableButton } from '../ui/mic-enable.js';
@@ -21,7 +24,8 @@ import { tempoText } from '../core/song-tempo.js';
 import { tempoLadder, countIn, loopsForMinNotes } from '../core/perform.js';
 import { createCountStrip } from '../ui/count-strip.js';
 import { fingerTerm } from '../core/terms.js';
-import { freqToMidi } from '../core/notes.js';
+import { freqToMidi, parseSF } from '../core/notes.js';
+import { createDullWatch, slipOf } from '../core/fret-watch.js';
 import { hearStrum, isStrum } from '../core/chords.js';
 import { recordSong, recordTraining, grantTrainingCaps, addDay } from '../store/progress.js';
 import { album as sharedAlbum } from '../store/album.js';
@@ -113,8 +117,23 @@ export async function run(stage, step, app, ui) {
       onLayout: (l) => placeAkkordiy(l.cat, sceneHost.getBoundingClientRect()),
     });
     if (legend) scene.legendHost.append(legendHost);
+    // мини-левая рука рядом с легендой: показывает палец ладовой ноты (только если в куске есть ладовые ноты)
+    hand?.destroy(); hand = null; leftLit = undefined;
+    if (timeline(song, level, { bars: step.bars }).events.some((e) => topFretted(e))) {
+      const box = h('div', { class: 'sg-hand', 'aria-hidden': 'true' });
+      scene.legendHost.append(box);
+      hand = Object.assign(renderHand(box, { hand: 'left' }), { box });
+    }
   }
+  /** Ладовая нота события с наибольшим ладом → {sf, fret} или null (открытые струны не в счёт). */
+  function topFretted(e) {
+    let best = null;
+    for (const sf of e?.sf ?? []) { const { fret } = parseSF(sf); if (fret > 0 && (!best || fret > best.fret)) best = { sf, fret }; }
+    return best;
+  }
+  let hand = null, leftLit;
   buildScene();
+  const fretTip = createFretTip(sceneHost, { app, ui });
 
   // ---------- управление ----------
   let practice = 'song'; // song | wait | loop
@@ -279,7 +298,11 @@ export async function run(stage, step, app, ui) {
   /** Услышанная нота для «Не та: слышу…»: микрофон не дал высоты — null. */
   const heardMidi = (freq) => (freq > 0 ? Math.round(freqToMidi(freq)) : null);
   let lastFinger;
-  function paintFinger(f) {
+  /** Палец левой руки одиночной ладовой ноты события (иначе null): его подсвечивает мини-рука. */
+  const leftOf = (e) => { const top = e && e.sf.length === 1 ? topFretted(e) : null; return top ? leftFingerFor(top.fret, e.leftFinger ?? null) : null; };
+  function paintFinger(f, e = null) {
+    const left = leftOf(e);
+    if (hand && left !== leftLit) { leftLit = left; hand.setHighlight(left == null ? null : String(left)); hand.box.dataset.lit = String(left ?? ''); }
     if (f === lastFinger) return;
     lastFinger = f;
     legend?.setActive(f ?? null); legend?.setPlaying(f ?? null);
@@ -302,11 +325,53 @@ export async function run(stage, step, app, ui) {
     else synth.pluck(it.midi, when, { gain: it.gain, dur: Math.min(1.8, Math.max(0.4, sec)) });
   };
   let transport = null, raf = 0, waitIv = 0, glideRaf = 0, wrongTimer = 0, strip = null;
-  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); synth.cancel?.(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); strip?.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); }
+  function teardown() { speaker.cancel(); if (listenOnly || cur?.mute) shortenMute(app, 1000); if (cur?.count) app.voice?.cancelScheduled?.(); delete document.body.dataset.run; transport?.stop(); synth.cancel?.(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); clearInterval(waitIv); clearTimeout(wrongTimer); scene.destroy(); strip?.destroy(); backdrop.destroy(); placeAkkordiy(null); legend?.destroy(); tempoCtl.destroy(); fretTip.destroy(); hand?.destroy(); }
 
   // ---------- микрофон ----------
   // утечка звука приложения сравнивается по моменту, когда звук вышел из колонки: атака минус задержка микрофона
   const notLeak = (pass, o) => dropLeaks([{ tMs: o.tMs - pass.latencyMs, freq: o.freq }], pass.leaks, pass.expected).length > 0;
+  // «глухо» и «палец соскочил?»: не в выступлении, концерте и «Слушай»; «глухо» — не чаще раза в 20 с (сторож), «соскочил» — раза в 8 с
+  const SLIP_GAP_MS = 8000;
+  const tipsOn = () => !listenOnly && !concert && !(perform && phase === 'perform');
+  const dullWatch = createDullWatch();
+  let dullFinger = null, gotNote = false, lastLevelT = null, lastSlipAt = -Infinity;
+  /** Ладовая нота, которую ждут в момент щипка: в «Жду» — ожидаемая, в прогоне — ближайшая по времени к щипку. */
+  function pluckEvent(tMs) {
+    if (cur.kind === 'wait') return waitLogic?.expected() ?? null;
+    if (cur.startMs == null) return null;
+    let best = null, bestErr = cur.windowMs ?? Infinity;
+    for (const e of cur.events) { const err = Math.abs(tMs - (cur.startMs + e.beat * cur.msPerBeat + (cur.latencyMs ?? 0))); if (err <= bestErr) { best = e; bestErr = err; } }
+    return best;
+  }
+  function onDull(r) {
+    if (r !== 'dull' || !tipsOn()) return;
+    fretTip.show('dull', { finger: dullFinger });
+  }
+  listen(app, ui, 'onset', (ev) => {
+    if (!cur || !tipsOn() || !(ev.freq > 0) || voiceTalking(app)) return;
+    if (cur.kind === 'song' && cur.leaks && !notLeak(cur, { tMs: ev.tMs ?? performance.now(), freq: ev.freq })) return; // звук оркестра, а не гитара
+    const e = pluckEvent(ev.tMs ?? performance.now()), top = topFretted(e);
+    dullFinger = top ? leftFingerFor(top.fret, e.leftFinger ?? null) : null;
+    dullWatch.pluck(performance.now(), Boolean(top));
+  });
+  listen(app, ui, 'level', () => {
+    const t = performance.now();
+    if (lastLevelT != null && !gotNote) onDull(dullWatch.note(null, lastLevelT)); // кадр без высоты
+    gotNote = false; lastLevelT = t;
+  });
+  listen(app, ui, 'note', (ev) => {
+    gotNote = true;
+    onDull(dullWatch.note(ev.midi ?? Math.round(freqToMidi(ev.freq)), performance.now()));
+  });
+  /** «Жду»: ждали ладовую ноту, а звучит её открытая струна — подсказка про палец (раз в 8 с). */
+  function checkSlip(freq) {
+    if (!tipsOn() || cur?.kind !== 'wait' || !(freq > 0)) return;
+    const e = waitLogic.expected(), top = topFretted(e), t = performance.now();
+    const slip = top ? slipOf(top.sf, heardMidi(freq)) : null;
+    if (!slip || t - lastSlipAt < SLIP_GAP_MS) return;
+    lastSlipAt = t;
+    fretTip.show('slip', { finger: slip.finger });
+  }
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app) || !cur) return;
     if (cur.events.some(isStrum)) return strumFeed(ev);
@@ -446,7 +511,7 @@ export async function run(stage, step, app, ui) {
         scene.update(b); strip?.at(b);
         if (judged) for (const i of missedNow({ events: tl.events, marked: pass.marked, beatNow: b, msPerBeat, windowMs: pass.windowMs, latencyMs: pass.latencyMs, fromBeat: strict ? tl.countInBeats : 0 })) { pass.marked.add(i); scene.mark(i, 'miss'); }
         const nxt = tl.events.findIndex((e) => e.beat >= b - 0.3);
-        paintFinger(nxt >= 0 ? fing[nxt] : null);
+        paintFinger(nxt >= 0 ? fing[nxt] : null, tl.events[nxt]);
       };
       raf = requestAnimationFrame(frame);
     });
@@ -466,7 +531,7 @@ export async function run(stage, step, app, ui) {
     };
     glideRaf = requestAnimationFrame(stepFn);
   }
-  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null); scene.wait(e ? cur.events.indexOf(e) : cur.events.length); } // после последней ноты цели нет
+  function waitFinger() { const e = waitLogic.expected(); paintFinger(e ? cur.fing[cur.events.indexOf(e)] : null, e); scene.wait(e ? cur.events.indexOf(e) : cur.events.length); } // после последней ноты цели нет
   function waitFeed(freq) {
     const r = waitLogic.feed(freq);
     if (r.kind !== 'ignored') waitApply(r, freq);
@@ -480,6 +545,7 @@ export async function run(stage, step, app, ui) {
       if (waitLogic.isDone()) { waitDone?.('done'); return; }
       glide(waitLogic.beat());
     } else {
+      checkSlip(freq);
       scene.mark(i, null); scene.mark(i, 'wrong', { heard: heardMidi(freq) }); // вторая ошибка подряд — новая: услышанная нота могла смениться
       // «неверно» гасим, только пока нота так и не сыграна (иначе сотрём настоящее попадание)
       wrongTimer = setTimeout(() => { if (cur?.kind === 'wait' && waitLogic.index() === i && !waitLogic.isHit(i)) scene.mark(i, null); }, 900);

@@ -109,8 +109,8 @@ export function createSongScene(host, { neck = true, frets = 5, showFingers = tr
     const now = tl.events[target.now], next = tl.events[target.next], single = (e) => e && e.sf.length === 1;
     const at = (e, i) => { const p = parseSF(e.sf[i]); return pos(p.string, p.fret); };
     const marks = (e, k, opts) => e.sf.forEach((sf, i) => {
-      const { fret } = parseSF(sf), col = colorOf(midiAt(e, i));
-      painter.mark(ctx, at(e, i), { r: rOf(e) * k, col, text: fret ? String(leftFingerFor(fret, e.leftFinger ?? null)) : '0', open: !fret, maxX: N.x + N.w, ...opts, name: opts.named && single(e) ? midiToName(midiAt(e, i)).solfege : null });
+      const { fret } = parseSF(sf), col = colorOf(midiAt(e, i)), finger = fret ? leftFingerFor(fret, e.leftFinger ?? null) : null;
+      painter.mark(ctx, at(e, i), { r: rOf(e) * k, col, text: fret ? String(finger) : '0', finger, open: !fret, maxX: N.x + N.w, ...opts, name: opts.named && single(e) ? midiToName(midiAt(e, i)).solfege : null });
     });
     if (learnOn && waitIdx != null && single(now) && single(next)) painter.hop(ctx, at(now, 0), at(next, 0), N.h * 0.14, smooth(grow));
     // приём на большом грифе: куда вести струну (к толстым — с тонких, к тонким — с толстых) и между какими ладами молоточек или сдёргивание

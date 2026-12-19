@@ -59,16 +59,18 @@ export function createPainter({ theme: T, makeCanvas = domCanvas }) {
   }
 
   /** Камушек ноты: картинка на целый радиус, рисуется с точным (рост грифа и «дыхание» не плодят картинок). */
-  function gem(ctx, x, y, r, col, t) {
+  // ring — цвет ноты по ободу (камень закрашен цветом пальца); k — во сколько раз крупнее номер
+  function gem(ctx, x, y, r, col, t, { ring = null, k: tk = 1 } = {}) {
     const R = Math.max(4, Math.round(r)), S = R * 1.3;
-    const o = cached(`gem|${col}|${t}|${R}`, S * 2, S * 2, (g) => {
+    const o = cached(`gem|${col}|${t}|${R}|${ring ?? ''}|${tk}`, S * 2, S * 2, (g) => {
       g.fillStyle = T.noteShadow; g.beginPath(); g.ellipse(S, S + R * 0.3, R * 1.02, R * 0.9, 0, 0, TAU); g.fill();
       g.fillStyle = mix(col, T.shade, 0.45); disc(g, S, S + R * 0.1, R); g.fill();
       const q = g.createLinearGradient(0, S - R, 0, S + R);
       q.addColorStop(0, mix(col, WHITE, 0.42)); q.addColorStop(0.5, col); q.addColorStop(1, mix(col, T.shade, 0.18));
       g.fillStyle = q; disc(g, S, S, R * 0.96); g.fill();
       g.fillStyle = T.noteShine; g.beginPath(); g.ellipse(S, S - R * 0.56, R * 0.5, R * 0.2, 0, 0, TAU); g.fill();
-      text(g, t, S, S, R * (t.length > 1 ? 1 : 1.16), isLight(col) ? T.inkDark : WHITE);
+      if (ring) { g.lineWidth = R * 0.2; g.strokeStyle = ring; disc(g, S, S, R * 0.9); g.stroke(); }
+      text(g, t, S, S, R * (t.length > 1 ? 1 : 1.16) * tk, isLight(col) ? T.inkDark : WHITE);
     });
     const k = r / R;
     ctx.drawImage(o, x - S * k, y - S * k, S * 2 * k, S * 2 * k);
@@ -213,11 +215,15 @@ export function createPainter({ theme: T, makeCanvas = domCanvas }) {
       const G = geo(box.w, box.h);
       return (string, fret) => ({ x: box.x + PAD + G.mid(fret), y: box.y + PAD + G.st(string) });
     },
-    /** Метка на грифе: палец (или «0» на открытой струне), рядом название ноты; maxX — правый край грифа. */
-    mark(ctx, { x, y }, { r, col, text: t, open = false, name = null, alpha = 1, shine = 0, maxX = Infinity }) {
+    /**
+     * Метка на грифе: палец (или «0» на открытой струне), рядом название ноты; maxX — правый край грифа.
+     * finger (1–4) — ладовая нота: камень цвета пальца, кольцо цвета ноты, номер крупнее в 1,25 раза (как fingerBadge на грифе урока).
+     */
+    mark(ctx, { x, y }, { r, col, text: t, open = false, name = null, alpha = 1, shine = 0, maxX = Infinity, finger = null }) {
       ctx.save(); ctx.globalAlpha = alpha;
       if (shine) glow(ctx, x, y, r * 2.3, col, shine);
       if (open) { ctx.lineWidth = r * 0.26; ctx.strokeStyle = col; ctx.fillStyle = T.openFill; disc(ctx, x, y, r * 0.82); ctx.fill(); ctx.stroke(); text(ctx, t, x, y, r * 0.95, WHITE); }
+      else if (finger) gem(ctx, x, y, r, fingerStyle(finger).color, t, { ring: col, k: 1.25 });
       else gem(ctx, x, y, r, col, t);
       if (name) {
         const size = Math.max(16, r * 0.8); ctx.font = `700 ${size}px ${FONT}`;
