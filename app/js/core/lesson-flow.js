@@ -50,6 +50,11 @@ export function seedScores(current, lessonId, step) {
 }
 
 /** Отпечаток позиции: сколько шагов в уроке и кто стоит на этом шаге (id реплики или тип). Урок переписали → отпечаток другой. */
+/** Шаги, которые сейчас видны: шаг с after появляется, когда урок after пройден (разминка «Якорь» — после Z11). */
+export function visibleSteps(steps, done) {
+  return steps.filter((s) => !s.after || Boolean(done?.[s.after]));
+}
+
 export function stepFingerprint(steps, i) {
   const st = steps?.[i];
   return `${steps?.length ?? 0}:${st?.prompt?.id ?? st?.id ?? st?.type ?? ''}`;

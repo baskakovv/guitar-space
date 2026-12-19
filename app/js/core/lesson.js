@@ -136,6 +136,7 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
       lastBlock = Math.max(lastBlock, b);
     }
     if (s.dad !== undefined && !isStr(s.dad)) err('dad должен быть строкой');
+    if (s.after !== undefined && (!/^[A-Z]\d+$/.test(s.after) || s.after === prefix)) err('after: id другого урока (шаг виден, когда тот пройден)');
     if (s.type === 'finish' && !allowFinish) err('finish в тренировке не нужен');
     else if (s.type === 'finish' && i !== steps.length - 1) err('finish должен быть последним');
 

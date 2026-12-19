@@ -294,6 +294,7 @@ test('разминка «Якорь» в Z4–Z10: сразу после про�
     assert.equal(w?.type, 'fingers', `Z${i}: за проверкой струн — разминка`);
     assert.equal(w.drill, 'anchor'); assert.equal(w.block, 'warmup'); assert.equal(w.seconds, i === 9 ? 20 : 30, 'Z9 — генеральная репетиция, урок и так длинный'); assert.equal(w.prompt, undefined, 'реплика общая (common.fingers.anchorWarmup)');
     assert.deepEqual(w.pairs, [['2-1', '2-3'], ['1-1', '1-3']]);
+    assert.equal(w.after, 'Z11', 'разминка — только после урока «Свой палец», где «Якорь» объясняют (папа, 19.12)');
     const firstFret = steps.findIndex((s) => s.type === 'song' && s.level !== 'green');
     assert.ok(cs + 1 < firstFret, `Z${i}: разминка до первой песни с ладами`);
   }

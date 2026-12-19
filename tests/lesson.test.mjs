@@ -129,3 +129,11 @@ test('новое для уроков: гости песни, слух мажор
   assert.deepEqual(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'Am'], rounds: 4 }), []); assert.ok(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'Hm'], rounds: 4 }).length); assert.ok(errs({ type: 'ear', game: 'major-minor', chords: ['C', 'G'], rounds: 4 }).length, 'нужны и мажор, и минор');
   assert.deepEqual(errs({ type: 'rhythm', pattern: 'ti-ti ti-ti ta ti-ti ta ta', meter: 2, tempo: 70, ways: ['clap'] }), []);
 });
+
+test('поле шага after: id урока (^[A-Z]\\d+$), не свой урок', () => {
+  const base = { id: 'Z4', planet: 'zima', title: 't', kind: 'new', dad: 'x'.repeat(50), steps: [{ type: 'say', block: 'ritual', text: 'Привет', id: 'Z4-01' }, { type: 'finish', block: 'final' }] };
+  const withAfter = (after) => ({ ...base, steps: [{ ...base.steps[0], after }, base.steps[1]] });
+  assert.equal(validateLesson(withAfter('Z11')).filter((e) => /after/.test(e)).length, 0);
+  assert.ok(validateLesson(withAfter('z11')).some((e) => /after/.test(e)));
+  assert.ok(validateLesson(withAfter('Z4')).some((e) => /after/.test(e)));
+});

@@ -385,3 +385,16 @@ test('верхнего «Ещё раз» нет: шаг заново — в па
   made.find((e) => e.textContent === '🏠' || e.attrs['aria-label'] === 'Домой').listeners.click[0]();
   await p;
 });
+
+test('шаг с after: урок не пройден — шага нет (и уши перед ним не настраиваются); пройден — есть', async () => {
+  const mkLesson = () => ({ ...lesson(['say', 'fingers', 'finish']), steps: [{ type: 'say', block: 'ritual' }, { type: 'fingers', block: 'warmup', after: 'Z11' }, { type: 'finish', block: 'final' }] });
+  const play = async (done) => {
+    const app = makeApp(mkLesson());
+    if (done) app.progress.update((s) => ({ ...s, done: { ...s.done, Z11: { stars: 3 } } }));
+    const seen = [];
+    await playLesson('X1', { el: new FakeEl('div'), loadStep: (type) => ({ run: async () => { seen.push(type); return { score: 1 }; } }) }, app);
+    return seen;
+  };
+  assert.deepEqual(await play(false), ['say', 'finish']);
+  assert.ok((await play(true)).includes('fingers'));
+});

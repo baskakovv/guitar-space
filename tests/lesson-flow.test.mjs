@@ -82,3 +82,11 @@ test('resumeFrom: отпечаток совпал — продолжаем; не
   assert.deepEqual(resumeFrom({ ...cur, fp: '3:A-9' }, 'A', 1, steps), { i: 0, scores: [] }); // на шаге другой шаг
   assert.deepEqual(resumeFrom(cur, 'B', 1, steps), { i: 1, scores: [] }); // сохранения этого урока нет: шаг как просили
 });
+
+test('visibleSteps: шаг с after виден, только когда тот урок пройден', async () => {
+  const { visibleSteps } = await import('../app/js/core/lesson-flow.js');
+  const steps = [{ type: 'say' }, { type: 'fingers', after: 'Z11' }, { type: 'song' }];
+  assert.deepEqual(visibleSteps(steps, {}).map((s) => s.type), ['say', 'song']);
+  assert.deepEqual(visibleSteps(steps, { Z11: { stars: 2 } }).map((s) => s.type), ['say', 'fingers', 'song']);
+  assert.deepEqual(visibleSteps(steps, undefined).map((s) => s.type), ['say', 'song']);
+});

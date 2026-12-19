@@ -31,7 +31,7 @@ import { shortenMute } from '../steps/mic-util.js';
 import { tuneEars, needsTuning, TUNE_MAX } from '../audio/tune-ears.js';
 import { closeExplain } from './explain.js';
 import { bubbleLines, bubbleMode } from './bubble-pos.js';
-import { starsFromScores, navigate, blockSpans, resumeFrom, stepFingerprint, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
+import { starsFromScores, navigate, blockSpans, resumeFrom, stepFingerprint, visibleSteps, BLOCK_ICONS, BLOCK_NAMES } from '../core/lesson-flow.js';
 import { afterTrainingRun } from './trainings-logic.js';
 import { needsFuel, stepSkills } from '../core/fuel.js';
 import { practiced } from '../steps/practice.js';
@@ -119,7 +119,7 @@ export async function playLesson(lessonId, opts, app) {
 async function run(lessonId, opts, app, hooks) {
   const { el, signal } = opts;
   const lesson = opts.inline ?? await app.content.lesson(opts.file ?? lessonId); // inline — одноразовый «урок» из одного шага (экран «Мои песни»)
-  const steps = lesson.steps;
+  const steps = opts.inline ? lesson.steps : visibleSteps(lesson.steps, app.progress.get().done); // шаг с after — когда тот урок пройден
   const n = steps.length;
   const common = app.content.common;
   const akk = app.akkordiy;
