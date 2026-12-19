@@ -193,6 +193,7 @@ export function knownNotes(s, lessons = {}) {
 
 export function isUnlocked(s, lessonId, order) {
   if (s.settings.unlockAll) return true; // папа открыл всё: любой id, даже которого нет в порядке
+  if (s.done?.[lessonId]) return true; // пройденный — открыт, даже если перед ним потом вставили новый урок
   const i = order.indexOf(lessonId);
   if (i <= 0) return i === 0;
   return Boolean(s.done[order[i - 1]]);

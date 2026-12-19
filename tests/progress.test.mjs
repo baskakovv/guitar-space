@@ -300,3 +300,11 @@ test('настройки папы «Ритм построже» и длител�
   const back = p(s(st)).settings; assert.equal(back.rhythmStrict, true); assert.equal(back.sessionMin, 10);
   assert.deepEqual([undefined, 7, 'x', 5].map((v) => p(JSON.stringify({ schemaVersion: 1, settings: { sessionMin: v } })).settings.sessionMin), [15, 15, 15, 5]);
 });
+
+test('пройденный урок открыт, даже если перед ним вставили новый', () => {
+  const order = ['Z3', 'Z11', 'Z4'];
+  const s = { ...emptyState(), done: { Z3: 3, Z4: 2 } };
+  assert.equal(isUnlocked(s, 'Z4', order), true);
+  assert.equal(isUnlocked(s, 'Z11', order), true);
+  assert.equal(isUnlocked({ ...emptyState(), done: { Z3: 3 } }, 'Z4', order), false);
+});
