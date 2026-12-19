@@ -43,7 +43,7 @@ import { completeLesson, setCurrent, planetDone, akkordiyLevel } from '../store/
 
 // шаги, где микрофон слушает игру ребёнка: перед первым таким шагом урока Аккордий «настраивает уши» (просит тишины,
 // «вжух» — фильтр эха учится), перед следующими — только если фильтр не сошёлся; не больше TUNE_MAX раз за урок
-const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song', 'rhythm', 'meteors', 'sing', 'chord']);
+const EAR_STEPS = new Set(['play', 'echo', 'pulse', 'ear', 'tune', 'melt', 'song', 'rhythm', 'meteors', 'sing', 'chord', 'fingers']);
 const hearsChild = (s) => EAR_STEPS.has(s.type) && !s.listenOnly && !(s.type === 'rhythm' && !s.ways.some((w) => w === 'clap' || w === 'string'));
 
 /** Типы шагов, для которых уже есть файл в app/js/steps. Остальные показывают заглушку «ещё строится». */

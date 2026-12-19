@@ -226,6 +226,7 @@ test('«Аккордий настраивает уши»: перед первы�
   assert.deepEqual(await run({ active: false, converged: false }, ['play']), ['play'], 'наушники/без микрофона — без «вжуха»');
   assert.deepEqual(await run({ active: true, converged: false }, ['play', 'echo', 'play', 'ear'], { converges: false }), [...W, 'play', ...W, 'echo', 'play', 'ear'], 'не сходится — не больше двух раз за урок');
   assert.deepEqual(await run({ active: true, converged: true }, ['play'], { talking: 3 }), [...W, 'play'], 'прежняя реплика договаривается до «вжуха» (без обрыва)');
+  assert.deepEqual(await run({ active: true, converged: false }, ['say', 'fingers']), ['say', ...W, 'fingers'], '«Свой палец» слушает микрофон — уши настраиваются и перед ним');
 });
 
 test('«Аккордий настраивает уши»: «Назад»/выход во время настройки — сразу, шаг не запускается, окно настройки закрыто', async () => {
