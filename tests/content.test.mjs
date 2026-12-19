@@ -91,7 +91,9 @@ test('guitarParts: все 8 частей', () => {
 });
 test('длительность уроков new/review: 240–720 с', () => {
   for (const { f, data } of lessons) if (['new', 'review'].includes(data.kind)) {
-    const s = estimateSeconds(data, songs);
+    // Z11: папа (19.12) взял все четыре ролика про левую руку; их можно пропустить «Дальше» — в лимит не идут
+    const films = data.id === 'Z11' ? data.steps.filter((x) => x.type === 'video').reduce((t, x) => t + x.seconds, 0) : 0;
+    const s = estimateSeconds(data, songs) - films;
     assert.ok(s >= 240 && s <= 720, `${f}: ${Math.round(s)} с`);
   }
 });
@@ -281,5 +283,18 @@ test('этюды: темп ≤ 80, такты сходятся с размеро
       if (!(j.pickup && i === 0)) assert.ok(Math.abs(sum - j.meter[0]) < 1e-9, `${f} ${lv} такт ${i}: ${sum}`);
       for (const n of bar) if (!n.rest) for (const sf of [].concat(n.sf)) assert.match(sf, /^[1-6]-0$/, `${f}: ${sf}`);
     });
+  }
+});
+
+test('разминка «Якорь» в Z4–Z10: сразу после проверки струн, до первой песни с ладами', () => {
+  for (let i = 4; i <= 10; i++) {
+    const steps = read(`app/content/lessons/Z${i}.json`).steps;
+    const cs = steps.findIndex((s) => s.type === 'checkStrings');
+    const w = steps[cs + 1];
+    assert.equal(w?.type, 'fingers', `Z${i}: за проверкой струн — разминка`);
+    assert.equal(w.drill, 'anchor'); assert.equal(w.block, 'warmup'); assert.equal(w.seconds, i === 9 ? 20 : 30, 'Z9 — генеральная репетиция, урок и так длинный'); assert.equal(w.prompt, undefined, 'реплика общая (common.fingers.anchorWarmup)');
+    assert.deepEqual(w.pairs, [['2-1', '2-3'], ['1-1', '1-3']]);
+    const firstFret = steps.findIndex((s) => s.type === 'song' && s.level !== 'green');
+    assert.ok(cs + 1 < firstFret, `Z${i}: разминка до первой песни с ладами`);
   }
 });
