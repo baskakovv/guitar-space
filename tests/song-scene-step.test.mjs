@@ -369,6 +369,9 @@ test('мини-рука: есть, когда в куске ладовые но�
   const t = await start({ step: { practice: 'wait' } });
   try {
     await until(() => t.sc()?.now === '1-0'); assert.equal(lit(t), '', 'открытая нота — палец не подсвечен');
+    assert.equal(findAll(t.stage, (e) => e.className === 'sg-hand')[0].children[0]?.attrs?.viewBox, '15 15 625 420', 'мини-рука — компактная (рамка по руке, без подписей)');
+    const host = findAll(t.stage, (e) => e.className === 'sg-scene')[0], akkX = parseInt(document.body.style['--akk-x'], 10);
+    assert.equal(parseInt(host.style['--tip-right'], 10), 1280 - akkX + 8, 'карточка «соскочил/глухо» встаёт левее кота, кот её не закрывает');
     t.play(freqOf('1-0')); await until(() => lit(t) === '1'); // 2-1: палец 1
     t.play(freqOf('2-1')); await until(() => lit(t) === '3'); // 2-3: палец 3
   } finally { t.cancel(); }

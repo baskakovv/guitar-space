@@ -23,6 +23,7 @@ test('fret-tip: show slip {finger:3} → текст про палец 3, рук�
   assert.equal(t.card().hidden, false);
   assert.match(textOf(t.card()), /Палец 3 стоит на третьем ладу/);
   assert.deepEqual([t.card().dataset.kind, t.card().dataset.finger], ['slip', '3']);
+  assert.equal(findAll(t.card(), (e) => e.tag === 'svg')[0]?.attrs?.viewBox, '15 15 625 420', 'рука в карточке — компактная');
   assert.deepEqual(t.said, [['C-fingers-slip3', 'explain']]);
   assert.equal(t.timers.at(-1).ms, TIP_MS); assert.equal(TIP_MS, 3000);
   t.timers.at(-1).f();

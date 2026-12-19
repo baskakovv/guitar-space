@@ -27,20 +27,22 @@ function taper(x0, y, L, w0, w1) {
 }
 
 /**
- * opts: {hand:'right'|'left', map, show:'both'|'letters'|'names', onFinger(key)}.
+ * opts: {hand:'right'|'left', map, show:'both'|'letters'|'names', compact, onFinger(key)}.
+ * compact (только левая): мини-рука для песни — рамка по руке, без имён пальцев и мини-грифа, подсказка гасит чужие пальцы.
  * show скрывает один из видов подписи (для викторины: ответ не подписан); onFinger — касание пальца (p i m a или 1–4).
  * Возвращает {flash(key, kind), setHighlight(key|null), destroy()}.
  */
 export function renderHand(el, opts = {}) {
-  const showLetters = opts.show !== 'names', showNames = opts.show !== 'letters';
-  const hits = new Map();
-  const id = `hd${++uid}`;
   const right = opts.hand !== 'left';
+  const compact = !right && Boolean(opts.compact);
+  const showLetters = opts.show !== 'names', showNames = opts.show !== 'letters' && !compact;
+  const hits = new Map(), bodies = new Map();
+  const id = `hd${++uid}`;
   const map = right ? opts.map : null;
-  const svg = s('svg', { class: 'vz-svg vz-hand', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': right ? 'Правая рука' : 'Левая рука' });
+  const svg = s('svg', { class: 'vz-svg vz-hand', viewBox: compact ? '15 15 625 420' : `0 0 ${W} ${H}`, role: 'img', 'aria-label': right ? 'Правая рука' : 'Левая рука' });
   svg.append(
     s('defs', {}, s('linearGradient', { id: `${id}-skin`, x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': '#ffdcbd' }), s('stop', { offset: 1, 'stop-color': '#efb085' }))),
-    s('rect', { x: 6, y: 6, width: W - 12, height: H - 12, rx: 36, fill: 'rgba(8,12,44,.78)', stroke: 'rgba(126,240,217,.4)', 'stroke-width': 3 }));
+    s('rect', { x: compact ? 21 : 6, y: compact ? 21 : 6, width: compact ? 613 : W - 12, height: compact ? 408 : H - 12, rx: 36, fill: 'rgba(8,12,44,.78)', stroke: 'rgba(126,240,217,.4)', 'stroke-width': 3 }));
 
   const LY = LAYOUT[right ? 'right' : 'left'];
   const [palmT, palmB] = LY.palm, cdy = LY.cuffDy, TH = LY.thumb;
@@ -61,8 +63,8 @@ export function renderHand(el, opts = {}) {
   const ends = {};
   const finger = (key, y, xt, color, name, badge, base = 292, dim = false) => {
     const L = xt - base, w0 = dim ? 56 : 66, w1 = dim ? 46 : 54;
-    const fg = s('g', dim ? { opacity: .45 } : {});
-    g.append(fg);
+    const fg = s('g', { class: 'vz-fbody', 'data-finger': String(key), ...(dim ? { opacity: .45 } : {}) });
+    g.append(fg); bodies.set(String(key), fg);
     fg.append(s('path', { d: taper(base, y, L, w0, w1), ...skin }));
     // кольцо цвета пальца и ноготь
     fg.append(
@@ -130,7 +132,7 @@ export function renderHand(el, opts = {}) {
       }
     }
     svg.append(links, strs);
-  } else if (!right) {
+  } else if (!right && !compact) {
     // мини-гриф: пальцы 1–4 на ладах 1–4, соседние струны
     const FX0 = 730, FW = 235, frets = 4;
     const sy = n => stringY(n, 330, 30) + 66;
@@ -155,7 +157,7 @@ export function renderHand(el, opts = {}) {
     g.append(grp);
     hits.set(String(key), grp);
   };
-  const area = (x, y, w, h, r = 22) => s('rect', { class: 'vz-hit', x, y, width: w, height: h, rx: r, fill: 'rgba(255,255,255,0)', stroke: 'rgba(255,255,255,0)', 'stroke-width': 6 });
+  const area = (x, y, w, h, r = 22) => s('rect', { class: 'vz-hit', x, y, width: w, height: h, rx: r, fill: 'rgba(255,255,255,0)', stroke: 'rgba(255,255,255,0)', 'stroke-width': compact ? 14 : 6 });
   for (const [key, y, xt] of LY.rows) if (key !== 'k') hit(key, [area(292, y - 41, xt + 74 - 292, 82)]);
   if (right) {
     const a = TH.rot * Math.PI / 180;
@@ -184,6 +186,7 @@ export function renderHand(el, opts = {}) {
       if (lit != null) paintHit(lit, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)');
       lit = key == null ? null : key;
       if (lit != null) paintHit(lit, FL.hint, `${FL.hint}40`);
+      if (compact) for (const [k, b] of bodies) { if (lit != null && k !== String(lit)) b.setAttribute('opacity', '0.3'); else b.removeAttribute('opacity'); }
     },
     destroy() { timers.forEach(clearTimeout); svg.remove(); },
   };

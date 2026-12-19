@@ -114,7 +114,11 @@ export async function run(stage, step, app, ui) {
       neck: sceneFrets > 0, frets: sceneFrets || 5, showFingers: settingsNow().fingerLegend !== false,
       onHeat: (k) => backdrop.warm(k),
       onStreak: (n) => { if (n % 10) return; cheering = true; ui.pose('celebrate'); ui.later(1500, calmDown); },
-      onLayout: (l) => placeAkkordiy(l.cat, sceneHost.getBoundingClientRect()),
+      onLayout: (l) => {
+        const r = sceneHost.getBoundingClientRect();
+        placeAkkordiy(l.cat, r);
+        sceneHost.style.setProperty('--tip-right', `${l.cat ? Math.round(r.width - l.cat.x + 8) : 12}px`); // карточка fret-tip — левее кота, иначе он её закрывает
+      },
     });
     if (legend) scene.legendHost.append(legendHost);
     // мини-левая рука рядом с легендой: показывает палец ладовой ноты (только если в куске есть ладовые ноты)
@@ -122,7 +126,7 @@ export async function run(stage, step, app, ui) {
     if (timeline(song, level, { bars: step.bars }).events.some((e) => topFretted(e))) {
       const box = h('div', { class: 'sg-hand', 'aria-hidden': 'true' });
       scene.legendHost.append(box);
-      hand = Object.assign(renderHand(box, { hand: 'left' }), { box });
+      hand = Object.assign(renderHand(box, { hand: 'left', compact: true }), { box });
     }
   }
   /** Ладовая нота события с наибольшим ладом → {sf, fret} или null (открытые струны не в счёт). */

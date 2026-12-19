@@ -346,11 +346,11 @@ body[data-screen=lesson]:has(.lp-step[data-type=tune]) #akk .bubble { max-width:
 @media (prefers-reduced-motion: reduce) { .nudge { animation: none; } }
 
 /* песня: подсказка левой руке («глухо», «палец соскочил?») — в правом верхнем углу сцены, справа от грифа, и мини-рука рядом с легендой пальцев */
-.fret-tip { position: absolute; top: 40px; right: 12px; z-index: 6; width: 250px; padding: 12px 14px 8px; border-radius: 20px; text-align: center; pointer-events: none; color: #10123a; background: #fff6d6; border: 4px solid var(--tip-color, #ff9f1c); box-shadow: 0 0 24px rgba(255, 159, 28, .55), 0 6px 18px rgba(0, 0, 0, .35); animation: fret-tip-in .22s ease-out; }
+.fret-tip { position: absolute; top: 40px; right: var(--tip-right, 12px); z-index: 6; width: 250px; padding: 12px 14px 8px; border-radius: 20px; text-align: center; pointer-events: none; color: #10123a; background: #fff6d6; border: 4px solid var(--tip-color, #ff9f1c); box-shadow: 0 0 24px rgba(255, 159, 28, .55), 0 6px 18px rgba(0, 0, 0, .35); animation: fret-tip-in .22s ease-out; }
 .fret-tip[hidden] { display: none; }
 .fret-tip-text { font-size: 24px; font-weight: 900; line-height: 1.15; }
 .fret-tip-hand { width: 150px; margin: 6px auto 0; }
 .fret-tip-hand svg, .sg-hand svg { display: block; width: 100%; height: auto; }
-.sg-hand { flex: none; width: 130px; margin-left: 12px; align-self: flex-end; opacity: .95; }
+.sg-hand { flex: 0 1 130px; min-width: 96px; margin-left: 12px; align-self: flex-end; opacity: .95; }
 @keyframes fret-tip-in { from { opacity: 0; transform: translateY(-8px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .fret-tip { animation: none; } }

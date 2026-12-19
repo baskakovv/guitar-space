@@ -16,7 +16,7 @@ export function createFretTip(host, { app, ui }) {
   const handEl = h('div', { class: 'fret-tip-hand' });
   const card = h('div', { class: 'fret-tip', hidden: true, role: 'status' }, textEl, handEl);
   host.append(card);
-  const hand = renderHand(handEl, { hand: 'left' });
+  const hand = renderHand(handEl, { hand: 'left', compact: true });
   let shown = 0;
 
   function show(kind, { finger = null } = {}) {
