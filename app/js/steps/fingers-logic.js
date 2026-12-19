@@ -8,12 +8,15 @@ const same = (a, b) => a != null && b != null && (a === b || Math.abs(a - b) ===
 /**
  * createAnchor({low, high, open, soft}) — midi нот пальца 1, пальца 3 и открытой струны этой пары.
  * level(rms, tMs) — громкость каждого кадра (ловит щипки и тишину), note(midi, tMs) — высота кадра.
+ * «Звук пропал» — больше gapFrames кадров подряд без высоты (считаем кадры, а не мс: тик микрофона 30 мс и заминки планшета).
+ * Новый щипок посреди якоря — скачок громкости не слабее pluckShare от пика первого щипка: стук пальцем 3 и снятие
+ * пальца по затихшей струне тоже дают скачок над хвостом, но заметно тише настоящего щипка.
  * Ответы: null | {kind:'start'|'up'|'done'} | {kind:'broken', reason:'pluck'|'open'|'other'|'gap'}.
  * soft — запасной вариант: возврат к нижней ноте новым щипком не позже softMs после «стука» засчитывается.
  */
 export function createAnchor({
-  low, high, open, soft = false, pluckRatio = 1.8, minRms = 0.004,
-  gapMs = 100, otherMs = 60, holdMs = 60, idleMs = 4000, startMs = 150, softMs = 600,
+  low, high, open, soft = false, pluckRatio = 1.8, pluckShare = 0.5, minRms = 0.004,
+  gapFrames = 4, otherMs = 60, holdMs = 60, idleMs = 4000, startMs = 150, softMs = 600,
 } = {}) {
   // щипок — скачок громкости над минимумом трёх прошлых кадров (затухание и «стук» пальцем такого скачка не дают)
   const recent = [];
@@ -25,7 +28,8 @@ export function createAnchor({
     lastHit = tMs;
     return true;
   }
-  let stage = 'idle', pluckAt = -Infinity, lastPitch = -Infinity, stageAt = 0, upAt = -Infinity;
+  let stage = 'idle', pluckAt = -Infinity, quiet = 0, stageAt = 0, upAt = -Infinity;
+  let peak = 0; // пик громкости первого щипка попытки (атака — до startMs после него)
   let cand = null; // нота, которая сменила текущую: {what:'next'|'open'|'other', midi, since}
   const reset = () => { stage = 'idle'; cand = null; };
   const broken = (reason) => { reset(); return { kind: 'broken', reason }; };
@@ -34,23 +38,28 @@ export function createAnchor({
     stage: () => stage,
     level(rms, tMs) {
       const hit = onset(rms, tMs);
-      if (hit) pluckAt = tMs;
-      if (stage === 'idle') return null;
-      if (hit) {
+      quiet += 1; // кадров с последней высоты, включая этот (его высота придёт следом, в note)
+      if (stage === 'idle') {
+        if (hit) { pluckAt = tMs; peak = rms; } else if (tMs - pluckAt <= startMs) peak = Math.max(peak, rms);
+        return null;
+      }
+      if (stage === 'low' && tMs - pluckAt <= startMs) peak = Math.max(peak, rms); // атака ещё растёт
+      else if (hit && rms >= peak * pluckShare) {
+        pluckAt = tMs;
         if (soft && stage === 'high' && tMs - upAt <= softMs) return null;
         return broken('pluck');
       }
-      if (tMs - lastPitch > gapMs) return broken('gap');
+      if (quiet - 1 > gapFrames) return broken('gap');
       if (stage === 'low' && tMs - stageAt > idleMs) reset();
       return null;
     },
     note(midi, tMs) {
       if (stage === 'idle') {
         if (!same(midi, low) || tMs - pluckAt > startMs) return null;
-        stage = 'low'; stageAt = tMs; lastPitch = tMs; cand = null;
+        stage = 'low'; stageAt = tMs; quiet = 0; cand = null;
         return { kind: 'start' };
       }
-      lastPitch = tMs;
+      quiet = 0;
       const cur = stage === 'low' ? low : high, next = stage === 'low' ? high : low;
       if (same(midi, cur)) { cand = null; return null; }
       const what = same(midi, next) ? 'next' : same(midi, open) ? 'open' : 'other';

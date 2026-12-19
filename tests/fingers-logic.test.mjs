@@ -115,3 +115,42 @@ test('drillScore: 4 из 4 → 1; 2 из 4 → 0.4; 0 из 4 с попыткой
   assert.equal(drillScore(0, 4, true), 0.3);
   assert.equal(drillScore(0, 4, false), null);
 });
+
+// Как у настоящего микрофона (финальное ревью C1/I1): кадр 30 мс, нейлон затухает −12 дБ/с,
+// «стук» пальцем 3 по затихшей струне — короткий всплеск громкости, на стыке нот 3 кадра без высоты.
+const R = 30, DECAY = 10 ** (-12 * R / 1000 / 20);
+/** parts — [мс, midi, всплеск громкости в начале части (доля пика) или 0]. Пустые кадры на стыке — gap. */
+function real(parts, { at = 210, peak = 0.05, gap = 3 } = {}) {
+  const out = [];
+  for (let t = 0; t < at; t += R) out.push([t, 0.001, null]);
+  let t = at, r = peak, first = true;
+  for (const [ms, midi, burst] of parts) {
+    if (!first) for (let i = 0; i < gap; i++, t += R) { out.push([t, r, null]); r *= DECAY; }
+    if (burst) r = Math.max(r, burst * peak);
+    for (const end = t + ms; t < end; t += R) { out.push([t, r, midi]); r *= DECAY; }
+    first = false;
+  }
+  return out;
+}
+
+test('медленный якорь как дома: держит до 2,5 с, стук ре — всплеск 25 % пика, снятие — 15 %, 3 пустых кадра на стыках → засчитан', () => {
+  const fr = real([[2500, LOW, 0], [600, HIGH, 0.25], [500, LOW, 0.15]]);
+  assert.deepEqual(kinds(run(anchor(), fr)), ['start', 'up', 'done']);
+});
+
+test('новый щипок на возврате в 80 % силы первого (после 2,5 с) → broken/pluck', () => {
+  const fr = real([[2500, LOW, 0], [600, HIGH, 0.25], [500, LOW, 0.8]]);
+  assert.deepEqual(kinds(run(anchor(), fr)).slice(0, 3), ['start', 'up', 'broken/pluck']);
+});
+
+test('заминка планшета: кадр опоздал на 140 мс, высота в нём есть → не «звук пропал»', () => {
+  const fr = real([[600, LOW, 0], [600, HIGH, 0.25], [500, LOW, 0]], { gap: 0 });
+  for (const f of fr) if (f[0] >= 900) f[0] += 110; // после 900 мс все кадры сдвинуты: между двумя кадрами 140 мс
+  assert.deepEqual(kinds(run(anchor(), fr)), ['start', 'up', 'done']);
+});
+
+test('тишина 5 кадров подряд (150 мс) посреди до → broken/gap', () => {
+  const fr = real([[1200, LOW, 0]], { gap: 0 });
+  for (const f of fr) if (f[0] >= 600 && f[0] < 750) f[2] = null;
+  assert.deepEqual(kinds(run(anchor(), fr)), ['start', 'broken/gap']);
+});
