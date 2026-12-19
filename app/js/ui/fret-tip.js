@@ -9,6 +9,7 @@ export const TIP_MS = 3000;
 /**
  * createFretTip(host, {app, ui}) → {show(kind: 'dull'|'slip', {finger}), destroy()}.
  * finger — 1…4 (у «глухо» можно без пальца: рука без подсветки). Не говорит поверх речи Аккордия.
+ * quiet — только карточка, без голоса (во время прохода песни: пока Аккордий говорит, шаг не слышит щипков).
  */
 export function createFretTip(host, { app, ui }) {
   const L = app.content.common.fingers;
@@ -19,7 +20,7 @@ export function createFretTip(host, { app, ui }) {
   const hand = renderHand(handEl, { hand: 'left', compact: true });
   let shown = 0;
 
-  function show(kind, { finger = null } = {}) {
+  function show(kind, { finger = null, quiet = false } = {}) {
     const f = finger >= 1 && finger <= 4 ? finger : null;
     const line = kind === 'slip' ? L[`slip${f ?? 1}`] : L.dull;
     if (!line) return;
@@ -29,7 +30,7 @@ export function createFretTip(host, { app, ui }) {
     card.style.setProperty('--tip-color', f ? fingerStyle(f).color : '#ff9f1c');
     hand.setHighlight(f ? String(f) : null);
     card.hidden = false;
-    if (!(!app.dev && app.akkordiy?.talking)) ui.say(line, 'explain');
+    if (!quiet && !(!app.dev && app.akkordiy?.talking)) ui.say(line, 'explain');
     ui.later(TIP_MS, () => { if (shown === mine) card.hidden = true; });
   }
   return { show, destroy() { shown++; hand.destroy(); card.remove(); } };

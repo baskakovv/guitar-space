@@ -43,3 +43,9 @@ test('fret-tip: пока Аккордий говорит — карточка е
   assert.equal(t.card().hidden, false); assert.equal(t.said.length, 0);
   t.tip.destroy(); assert.equal(t.card(), undefined);
 });
+
+test('fret-tip: quiet — карточка видна, Аккордий молчит (во время прохода песни)', () => {
+  const t = setup();
+  t.tip.show('dull', { finger: 1, quiet: true });
+  assert.equal(t.card().hidden, false); assert.deepEqual(t.said, []);
+});

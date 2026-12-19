@@ -164,7 +164,8 @@ export async function run(stage, step, app, ui) {
     const want = ladderSf[ladder.index()];
     const r = ladder.feed(midi);
     if (r) tried = true;
-    if (r === 'run') { paintCount(); if (ladder.done()) return stop('done'); speak(L.run, 'celebrate'); }
+    // круг пройден — звон, без голоса: метроном идёт, а пока Аккордий говорит, щипки следующего круга не слышны
+    if (r === 'run') { paintCount(); if (ladder.done()) return stop('done'); app.audio?.synth?.chime?.('star'); }
     else if (r === 'wrong') {
       shake();
       const slip = slipOf(want, midi); // вместо ладовой ноты прозвучала открытая струна: палец не прижал

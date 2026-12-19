@@ -379,3 +379,32 @@ test('мини-рука: есть, когда в куске ладовые но�
   const o = await start({ song: open, step: { practice: 'wait' } });
   try { assert.equal(findAll(o.stage, (e) => e.className === 'sg-hand').length, 0); } finally { o.cancel(); }
 });
+
+// ---------- финальное ревью I2/I3: «глухо» только там, где оно честно, и голос подсказки не глушит игру ----------
+const FRET = { ...SONG, form: [0, 1, 0, 1], tempo: { green: 120, yellow: 120, red: 120 }, bars: Object.fromEntries(['green', 'yellow', 'red'].map((l) => [l, [[note('2-1'), note('2-3')], [note('2-1'), note('2-3')]]])) };
+const quietFor = async (t, ms) => { for (let k = 0; k < ms; k += 30) { t.emit('level', { rms: 0.001 }); await tick(30); } };
+test('«глухо»: аккорд с ладом в «Жду» — не глухо (у аккорда часто нет одной высоты)', async () => {
+  const CH = { ...SONG, bars: Object.fromEntries(['green', 'yellow', 'red'].map((l) => [l, [[{ sf: ['3-0', '2-1', '1-0'], d: 2 }], [{ sf: ['3-0', '2-1', '1-0'], d: 2 }]]])) };
+  const t = await start({ song: CH, step: { practice: 'wait' } });
+  try {
+    await until(() => t.sc()?.now); t.play(freqOf('2-1')); await quietFor(t, 600);
+    assert.equal(tip(t).hidden, true);
+  } finally { t.cancel(); }
+});
+test('«глухо» молчит, пока звучит приложение («Вместе»): высоту ребёнка глушит подавитель эха', async () => {
+  const t = await start({ song: FRET, step: { together: true } });
+  try {
+    await until(() => document.body.dataset.run === '1', 6000); await tick(600);
+    for (let k = 0; k < 4; k++) { await until(() => t.hint()?.length > 0, 8000); t.play(freqOf('2-1')); await quietFor(t, 450); } // щипок — в окне ноты (после отсчёта)
+    assert.equal(tip(t).hidden, true);
+  } finally { t.cancel(); }
+});
+test('«глухо» в «Сам» (приложение молчит): карточка есть, а голоса нет — щипки ребёнка не теряются', async () => {
+  const t = await start({ song: FRET, step: { double: false } }); // «Сам»: колокольчик не звучит
+  try {
+    await until(() => document.body.dataset.run === '1', 6000); await tick(600);
+    for (let k = 0; k < 4 && tip(t).hidden; k++) { await until(() => t.hint()?.length > 0, 8000); t.play(freqOf('2-1')); await quietFor(t, 450); }
+    assert.equal(tip(t).hidden, false); assert.equal(tip(t).dataset.kind, 'dull');
+    assert.equal(t.said.filter((l) => /fingers/.test(l.id ?? '')).length, 0, 'во время прохода — карточка без голоса');
+  } finally { t.cancel(); }
+});

@@ -22,7 +22,7 @@ async function mount(step, { mic = 'ok', seen = null } = {}) {
   document.createElement = (tag) => { const e = baseCreate(tag); e.getBoundingClientRect ??= () => ({ width: 0, height: 0, left: 0, top: 0 }); return e; };
   globalThis.requestAnimationFrame = () => 0;
   const { run } = await import('../app/js/steps/fingers.js');
-  const subs = [], said = [], timers = [], tails = [], clicks = [], cancels = [];
+  const subs = [], said = [], timers = [], tails = [], clicks = [], cancels = [], chimes = [];
   let t = 0, nextCalls = 0, press;
   const nextP = new Promise((r) => { press = r; });
   const ui = {
@@ -35,7 +35,7 @@ async function mount(step, { mic = 'ok', seen = null } = {}) {
   };
   const app = {
     mic: { state: mic, on(type, fn) { const s = [type, fn]; subs.push(s); return () => subs.splice(subs.indexOf(s), 1); }, tail: (on) => tails.push(on), listening() {} },
-    content: { common: COMMON }, audio: { ctx: { currentTime: 0 }, synth: { click: (...a) => clicks.push(a), chime() {} } },
+    content: { common: COMMON }, audio: { ctx: { currentTime: 0 }, synth: { click: (...a) => clicks.push(a), chime: (...a) => chimes.push(a) } },
     akkordiy: { talking: false }, dev: false, now: () => t, seen,
   };
   const stage = mk('div'); stage.closest = () => null;
@@ -43,7 +43,7 @@ async function mount(step, { mic = 'ok', seen = null } = {}) {
   await sleep(5);
   const emit = (type, ev) => subs.filter(([ty]) => ty === type).forEach(([, f]) => f(ev));
   const h = {
-    p, said, timers, tails, clicks, cancels, emit, app, nextCalls: () => nextCalls, press,
+    p, said, timers, tails, clicks, chimes, cancels, emit, app, nextCalls: () => nextCalls, press,
     /** кадр: level, затем note (если высота есть) */
     frame(rms, midi) { t += F; emit('level', { rms }); if (midi != null) emit('note', { midi, tMs: t }); },
     /** щипок до, затем части [мс, midi] подряд с затуханием */
@@ -187,4 +187,16 @@ test('отмена шага: tail(false) и подписки сняты', async 
   const h = await mount(anchorStep());
   h.cancels.forEach((fn) => fn());
   assert.deepEqual(h.tails, [true, false]);
+});
+
+test('лесенка: между кругами — звон без голоса (метроном идёт, щипки следующего круга не теряются)', async () => {
+  const h = await mount({ drill: 'ladder', string: 2, frets: [1, 2, 3], rounds: 3, prompt: undefined });
+  const said0 = h.said.length;
+  for (const m of [60, 61, 62]) h.pluckMidi(m);
+  await sleep(5);
+  assert.deepEqual(h.said.slice(said0), [], 'круг пройден — Аккордий молчит');
+  assert.ok(h.chimes.length >= 1, 'звон за круг');
+  for (const m of [60, 61, 62]) h.pluckMidi(m); // сразу следующий круг — засчитан
+  await sleep(5);
+  assert.equal(h.chimes.length, 2);
 });

@@ -347,14 +347,17 @@ export async function run(stage, step, app, ui) {
     for (const e of cur.events) { const err = Math.abs(tMs - (cur.startMs + e.beat * cur.msPerBeat + (cur.latencyMs ?? 0))); if (err <= bestErr) { best = e; bestErr = err; } }
     return best;
   }
+  /** Приложение молчит: «Жду» или проход без колокольчика и оркестра. Под их звук подавитель эха глушит высоту ребёнка — «глухо» соврёт. */
+  const appSilent = () => cur?.kind === 'wait' || (cur?.kind === 'song' && !cur.leaks?.length);
   function onDull(r) {
     if (r !== 'dull' || !tipsOn()) return;
-    fretTip.show('dull', { finger: dullFinger });
+    fretTip.show('dull', { finger: dullFinger, quiet: cur?.kind !== 'wait' }); // в проходе — без голоса: пока Аккордий говорит, щипки не слышны
   }
   listen(app, ui, 'onset', (ev) => {
     if (!cur || !tipsOn() || !(ev.freq > 0) || voiceTalking(app)) return;
     if (cur.kind === 'song' && cur.leaks && !notLeak(cur, { tMs: ev.tMs ?? performance.now(), freq: ev.freq })) return; // звук оркестра, а не гитара
-    const e = pluckEvent(ev.tMs ?? performance.now()), top = topFretted(e);
+    // только одиночная ладовая нота и тишина приложения: у аккорда часто нет одной высоты — «глухо» на чистом аккорде
+    const e = pluckEvent(ev.tMs ?? performance.now()), top = appSilent() && e?.sf?.length === 1 ? topFretted(e) : null;
     dullFinger = top ? leftFingerFor(top.fret, e.leftFinger ?? null) : null;
     dullWatch.pluck(performance.now(), Boolean(top));
   });
