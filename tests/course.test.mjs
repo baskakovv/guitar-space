@@ -19,7 +19,7 @@ const tokens = (s) => [s.pattern ?? '', ...(s.patterns ?? [])].join(' ').split('
 
 test('планеты курса: порядок, музыканты, фоны, кепки', () => {
   assert.deepEqual(planets.planets.slice(2).map((p) => [p.id, p.musician, p.lessons]), COURSE.map(([id, l, n, m]) => [id, m, Array.from({ length: n }, (_, i) => `${l}${i + 1}`)]));
-  assert.deepEqual(planets.order.slice(16), ids);
+  assert.deepEqual(planets.order.slice(planets.order.indexOf('Z10') + 1), ids); // после Космодрома и Зимней (в Зимней 11 уроков: Z11 стоит после Z3)
   for (const p of planets.planets.slice(2)) { assert.ok(existsSync(`app/${p.bg}`), p.bg); assert.ok(existsSync(`app/assets/caps/${p.reward.id}.webp`), p.reward.id); }
   const done = Object.fromEntries([...planets.order].map((id) => [id, { stars: 3 }])); assert.deepEqual(musiciansOf({ done }, planets).sort(), ['bass', 'drums', 'keys', 'violin']);
 });

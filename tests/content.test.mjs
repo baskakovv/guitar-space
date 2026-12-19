@@ -13,7 +13,7 @@ const TODO_LESSONS = [];
 const songFiles = listJson('app/content/songs');
 const songs = new Map(songFiles.map(f => { const j = read(`app/content/songs/${f}`); return [j.id, loadSong(j)]; }));
 const sprites = new Set();
-for (const dir of ['akkordiy', 'crew', 'caps']) for (const f of existsSync(`app/assets/${dir}`) ? readdirSync(`app/assets/${dir}`) : [])
+for (const dir of ['akkordiy', 'crew', 'caps', 'lessons']) for (const f of existsSync(`app/assets/${dir}`) ? readdirSync(`app/assets/${dir}`) : [])
   if (f.endsWith('.webp')) sprites.add(`${dir}/${f.replace(/\.webp$/, '')}`);
 const ctx = { songs: new Set(songs.keys()), sprites };
 
@@ -297,4 +297,23 @@ test('разминка «Якорь» в Z4–Z10: сразу после про�
     const firstFret = steps.findIndex((s) => s.type === 'song' && s.level !== 'green');
     assert.ok(cs + 1 < firstFret, `Z${i}: разминка до первой песни с ладами`);
   }
+});
+
+test('урок Z11 «Свой палец — свой лад»: сразу после Z3 в порядке и на Зимней планете', () => {
+  const pl = read('app/content/planets.json');
+  assert.equal(pl.order[pl.order.indexOf('Z3') + 1], 'Z11');
+  const zima = pl.planets.find((p) => p.id === 'zima').lessons;
+  assert.equal(zima[zima.indexOf('Z3') + 1], 'Z11');
+});
+
+test('урок Z11: анимация, четыре ролика папы, лесенка и якорь на 2-й и 1-й струне, картинки есть', () => {
+  const z = read('app/content/lessons/Z11.json');
+  assert.equal(z.planet, 'zima'); assert.equal(z.kind, 'new');
+  const vids = z.steps.filter((s) => s.type === 'video').map((s) => `${s.platform}/${s.videoId}/${s.seconds}`);
+  assert.deepEqual(vids, ['youtube/quCS9bWTGxo/94', 'rutube/0d8ffe11f71423feedfa161327b9879f/126', 'youtube/UaglmxKxh9E/300', 'rutube/5fe98a711037e9184d8487321e369c5b/193']);
+  assert.deepEqual(z.steps.find((s) => s.type === 'press').scenes.map((s) => s.id), ['rule', 'shape', 'spot']);
+  const drills = z.steps.filter((s) => s.type === 'fingers').map((s) => (s.drill === 'ladder' ? `ladder:${s.string}` : `anchor:${s.pairs[0].join('/')}`));
+  assert.deepEqual(drills, ['ladder:2', 'ladder:1', 'anchor:2-1/2-3', 'anchor:1-1/1-3']);
+  for (const src of z.steps.map((s) => s.show?.kind === 'sprite' && s.show.src).filter(Boolean)) assert.ok(existsSync(`app/assets/${src}.webp`), src);
+  assert.equal(z.steps.at(-1).type, 'finish');
 });
