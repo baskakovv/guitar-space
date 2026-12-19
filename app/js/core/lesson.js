@@ -8,9 +8,11 @@ import { HEROES } from './heroes.js';
 import { LADDER_MIN, tempoLadder, loopsForMinNotes } from './perform.js';
 
 export const BLOCKS = ['ritual', 'warmup', 'new', 'game', 'song', 'final'];
-export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord', 'story', 'fingers'];
+export const STEP_TYPES = ['say', 'checklist', 'mistake', 'video', 'ear', 'play', 'tune', 'echo', 'pulse', 'quiz', 'song', 'melt', 'record', 'checkStrings', 'finish', 'rhythm', 'meteors', 'sing', 'chord', 'story', 'fingers', 'press'];
 const GUESTS = ['drums', 'bass', 'violin', 'keys']; // кто может прийти в песню гостем (как MUSICIANS в core/band.js)
 export const RHYTHM_WAYS = ['listen', 'clap', 'tap', 'string', 'any']; // any — как удобно: хлопок или струна в микрофон либо экран (дуэль)
+/** Сцены анимации «Как прижимать струну» (шаг press; рисует ui/visuals/press-scene.js, порядок тот же). */
+export const PRESS_SCENE_IDS = ['rule', 'shape', 'spot'];
 
 const POSES = ['wave', 'explain', 'guitar', 'celebrate', 'think', 'oops'];
 const PARTS = ['head', 'pegs', 'neck', 'frets', 'body', 'soundhole', 'bridge', 'strings'];
@@ -235,6 +237,13 @@ function validateSteps(steps, prefix, ctx, { allowFinish }) {
           else if (!HEROES[f.who].poses.includes(f.pose)) err(`кадр ${k + 1}: у героя «${f.who}» нет позы «${f.pose}»`);
         });
         break;
+      case 'press':
+        if (!Array.isArray(s.scenes) || s.scenes.length < 1 || s.scenes.length > 6) { err('scenes: от 1 до 6 сцен'); break; }
+        s.scenes.forEach((sc, k) => {
+          if (!PRESS_SCENE_IDS.includes(sc?.id)) err(`сцена ${k + 1}: нет сцены «${sc?.id}» (${PRESS_SCENE_IDS.join(' ')})`);
+          line(sc?.line, `сцена ${k + 1}`);
+        });
+        break;
       case 'chord':
         line(s.prompt, 'prompt');
         if (!Array.isArray(s.chords) || !s.chords.length) err('chords: список аккордов');
@@ -372,6 +381,7 @@ export function estimateSeconds(lesson, songs = new Map()) {
       }
       case 'melt': t += s.rounds * 6; break;
       case 'fingers': t += s.drill === 'ladder' ? s.rounds * (s.frets?.length ?? 3) * 60 / (s.tempo ?? 60) + 10 : (s.seconds ?? s.rounds * (s.pairs?.length ?? 1) * 8) + 10; break;
+      case 'press': t += s.scenes.length * 13; break; // анимация сцены ≈ 10–13 с
       case 'chord': t += s.chords.length * ((s.parts.includes('shape') ? 10 : 0) + (s.parts.includes('strings') ? 12 : 0) + (s.parts.includes('strum') ? 8 : 0)) + (s.parts.includes('change') ? s.changes * 3.5 : 0); break;
       case 'sing': t += s.notes.length * 5; break;
       case 'meteors': t += s.rounds * s.fallSec * 0.6; break;
