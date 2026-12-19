@@ -234,3 +234,19 @@ test('ползунок темпа — не поле ввода: после не�
   assert.equal(isTextTarget({ tagName: 'INPUT', type: 'range' }), false);
   assert.deepEqual([{ tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'SELECT' }].map(isTextTarget), [true, true, true, true]);
 });
+
+test('Пробел-стук: слой tap ловит Пробел раньше main, время берёт из события, дребезг не мешает', () => {
+  const { hk, press } = setup();
+  const main = btn('main'); hk.bind({ main });
+  const taps = []; let on = true;
+  const off = hk.bind({ tap: (t) => (on ? (taps.push(t), true) : false) });
+  const ev = press('Space', { timeStamp: 5000 }); press('Space', { timeStamp: 5100, fast: true });
+  assert.deepEqual(taps, [5000, 5100]); assert.equal(main.clicks, 0); assert.equal(ev.prevented, true);
+  press('Space', { repeat: true, timeStamp: 5200 }); assert.equal(taps.length, 2, 'удержание — не стук');
+  press('PageDown'); assert.equal(main.clicks, 1, 'педаль PageDown — по-прежнему «main»'); assert.equal(taps.length, 2);
+  on = false; press('Space'); assert.equal(main.clicks, 2, 'стук не нужен — Пробел снова «main»');
+  off(); on = true; press('Space'); assert.equal(main.clicks, 3);
+});
+test('окно «Клавиши» говорит, что Пробелом стучат в ритме', () => {
+  assert.ok(HELP_ROWS.some(([k, t]) => /Пробел/.test(k) && /стук/i.test(t)));
+});

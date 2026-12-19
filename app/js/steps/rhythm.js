@@ -69,12 +69,21 @@ export async function run(stage, step, app, ui) {
   }
   // стучать можно по всему полю с поездом, а не только по кнопке: с гитарой в руках в маленькую кнопку не попасть.
   // Время — самого касания (e.timeStamp), а не когда браузер дошёл до обработчика.
+  function screenTap(t) {
+    if (way === 'any') { if (phase !== 'play' || src === 'mic') return; src = 'screen'; } // источник круга выбирается только игрой, не счётом
+    pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110);
+    hit(t);
+  }
   host.addEventListener('pointerdown', (e) => {
     if (way !== 'tap' && way !== 'any') return;
-    if (way === 'any') { if (phase !== 'play' || src === 'mic') return; src = 'screen'; } // источник круга выбирается только игрой, не счётом
-    e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110);
-    hit(e.timeStamp > 0 ? e.timeStamp : performance.now());
+    e.preventDefault(); screenTap(e.timeStamp > 0 ? e.timeStamp : performance.now());
   });
+  // Пробел на клавиатуре — тот же стук. Во время счёта и игры Пробел наш (не «Стоп»), иначе — обычные клавиши.
+  ui.hotkeys?.bind({ tap: (t) => {
+    if ((way !== 'tap' && way !== 'any') || (phase !== 'count' && phase !== 'play')) return false;
+    screenTap(t);
+    return true;
+  } });
   listen(app, ui, 'onset', (ev) => {
     if (voiceTalking(app)) return;
     // «как удобно»: хлопок (без высоты) или открытая струна; голос со своей высотой — не удар. Источник фиксируется только в игре.

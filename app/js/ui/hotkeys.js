@@ -17,7 +17,7 @@ export const CAPS = { main: 'Пробел', again: 'R', next: 'Enter', demo: 'D'
 const PRIORITY = ['main', 'next', 'again', 'demo', 'slower', 'faster', 'loop', 'wait', 'mode', 'metro'];
 /** Список для окна «Клавиши». */
 export const HELP_ROWS = [
-  ['Пробел / PageDown', 'Играть, Стоп, Дальше'],
+  ['Пробел / PageDown', 'Играть, Стоп, Дальше; в ритм-играх Пробел — стук'],
   ['R / PageUp', 'Ещё раз'],
   ['Enter', 'Дальше, Понятно'],
   ['← →', 'Медленнее, Быстрее'],
@@ -174,6 +174,16 @@ export function createHotkeys({ doc = globalThis.document, win = globalThis.wind
     if (help) return;
     if ((e.code === 'Enter' || e.code === 'Space') && foreignTarget(e.target, isBound)) return;
     if (e.repeat) { if (handled.has(e.code)) e.preventDefault?.(); return; } // удержание клавиши: не дёргаем кнопку снова
+    // Пробел-стук в ритм-играх (планшет с клавиатурой: по экрану стучать неудобно): слой tap главнее «main»,
+    // без защиты от дребезга (восьмые в быстром темпе чаще 250 мс), время — самого нажатия. Вернул false — «не моё».
+    if (e.code === 'Space') {
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const f = layers[i].tap;
+        if (typeof f !== 'function' || f(e.timeStamp > 0 ? e.timeStamp : performance.now()) === false) continue;
+        e.preventDefault?.(); handled.add(e.code);
+        return;
+      }
+    }
     for (let i = layers.length - 1; i >= 0; i--) {
       const v = layers[i][name];
       if (!v) continue;

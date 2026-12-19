@@ -61,8 +61,11 @@ export async function run(stage, step, app, ui) {
   const mpb = () => 60000 / tempo;
   let phase = 'wait', micUsed = false;
 
-  function tap() { if (phase === 'you') pending?.push(performance.now()); }
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 120); tap(); });
+  function tap(t = performance.now()) { if (phase === 'you') pending?.push(t); }
+  const flash = () => { pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 120); };
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); flash(); tap(e.timeStamp > 0 ? e.timeStamp : performance.now()); });
+  // Пробел на клавиатуре — тот же стук; пока Аккордий играет образец, Пробел глотается (не «Стоп»)
+  ui.hotkeys?.bind({ tap: (t) => { if (phase === 'wait') return false; if (phase === 'you') { flash(); tap(t); } return true; } });
   listen(app, ui, 'onset', (ev) => {
     if (phase !== 'you' || voiceTalking(app)) return;
     if (isString && stringFromOnset(ev) !== step.string) return;

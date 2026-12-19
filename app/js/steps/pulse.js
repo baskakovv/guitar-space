@@ -44,7 +44,10 @@ export async function run(stage, step, app, ui) {
     heart.classList.add('tapped'); setTimeout(() => heart.classList.remove('tapped'), 120);
     if (recording) taps.push(t);
   };
-  heart.addEventListener('pointerdown', (e) => { e.preventDefault(); if (recording && src === 'mic') return; if (recording) src = 'screen'; addTap(e.timeStamp > 0 ? e.timeStamp : performance.now()); });
+  const screenTap = (t) => { if (recording && src === 'mic') return; if (recording) src = 'screen'; addTap(t); };
+  heart.addEventListener('pointerdown', (e) => { e.preventDefault(); screenTap(e.timeStamp > 0 ? e.timeStamp : performance.now()); });
+  // Пробел на клавиатуре — то же касание сердца; во время счёта и игры Пробел наш (не «Стоп»)
+  ui.hotkeys?.bind({ tap: (t) => { if (!recording && strip === null) return false; screenTap(t); return true; } });
   listen(app, ui, 'onset', (ev) => { if (action !== 'clap' || voiceTalking(app) || !recording || src === 'screen') return; src = 'mic'; addTap(micTime(app, ev)); });
 
   const beat = (i, audible) => {
@@ -70,7 +73,7 @@ export async function run(stage, step, app, ui) {
       if (i % 2 === 0) beat(i / 2, true);
       await new Promise((r) => ui.later(mpb() / 2, r));
       if (!ui.alive()) return null;
-      if (!gate.alive(my)) { strip.destroy(); return ABORT; }
+      if (!gate.alive(my)) { strip.destroy(); strip = null; return ABORT; }
     }
     strip.destroy(); strip = null;
     sub.textContent = hintTxt;

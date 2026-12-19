@@ -19,13 +19,15 @@ function setup(step = {}, { mic = 'ok' } = {}) {
   const app = { dev: false, silent: true, today: () => '2026-12-17', content: { common }, progress: { get: () => s, update: (f) => { s = f(s); } },
     audio: { ctx: { get currentTime() { return performance.now() / 1000; } }, synth }, akkordiy: { talking: false },
     mic: { state: mic, on: (t, f) => { subs.push([t, f]); return () => { const i = subs.findIndex((x) => x[1] === f); if (i >= 0) subs.splice(i, 1); }; }, mute() {}, unmute() {}, listening() {} } };
-  const ui = { alive: () => alive, hotkeys: { bind: () => () => {} }, layout() {}, pose() {}, showDadTip() {}, idleHint() {}, info: {}, lesson: null,
+  const binds = [];
+  const ui = { alive: () => alive, hotkeys: { bind: (a) => { binds.push(a); return () => { const i = binds.indexOf(a); if (i >= 0) binds.splice(i, 1); }; } }, layout() {}, pose() {}, showDadTip() {}, idleHint() {}, info: {}, lesson: null,
     onCancel: (f) => cancels.push(f), later: (ms, f) => { timers++; return setTimeout(() => { timers--; if (alive) f(); }, ms); }, onExplain: (x) => { explain = x; },
     say: async (l) => { said.push(l.id); cues.push(`«${l.id}»`); }, cue: (k) => cues.push(k), setNext: () => new Promise((r) => { next = r; }) };
   const stage = document.createElement('div');
   const t = { stage, app, ui, said, cues, sounds, subs, host: () => cls(stage, 'rt-host')[0], explain: () => explain, waiting: () => Boolean(next), finish: () => next(),
     step: { type: 'rhythm', prompt: { id: 'x', text: 'x' }, pattern: 'ta ta ta-a', meter: 4, tempo: 600, ways: ['tap'], ...step },
     onset: (tMs, freq = null) => subs.filter(([k]) => k === 'onset').forEach(([, f]) => f({ freq, tMs, rms: 0.2 })),
+    space: (ts = performance.now()) => { for (let i = binds.length - 1; i >= 0; i--) { const f = binds[i].tap; if (f && f(ts) !== false) return true; } return false; },
     cancel: () => { alive = false; cancels.splice(0).forEach((f) => f()); } };
   return t;
 }
@@ -177,5 +179,30 @@ test('как удобно: звук до первой доли не отнима
     await at(t0); press(t); t.onset(t0 + 50, 280); // экран, потом голос «и» с высотой, не открытая струна
     await until(() => t.waiting()); t.finish(); const r = await t.done;
     assert.ok(Math.abs(r.score - 1 / 3) < 1e-9, `экран засчитан: ${r.score}`);
+  } finally { t.cancel(); }
+});
+
+test('ритм «стучи»: Пробел на клавиатуре — тот же стук; во время счёта Пробел глотается (не «Стоп»)', async () => {
+  const t = await start({ ways: ['tap'] });
+  try {
+    await until(() => { if (t.error) throw t.error; return d(t).phase === 'count'; }); assert.equal(t.space(), true, 'счёт: Пробел наш, ничего не останавливает');
+    const t0 = await playing(t, 'tap'); for (const b of [0, 1, 2]) { await at(t0 + b * 100); t.space(performance.now()); }
+    await until(() => t.waiting()); assert.equal(t.space(), false, 'круг кончился — Пробел снова «Дальше»');
+    t.finish(); assert.equal((await t.done).score, 1);
+  } finally { t.cancel(); }
+});
+test('ритм «хлопай»: Пробел не стучит — им играют только там, где можно стучать по экрану', async () => {
+  const t = await start({ ways: ['clap'] });
+  try { await playing(t, 'clap'); assert.equal(t.space(), false); } finally { t.cancel(); }
+});
+test('эхо: Пробел стучит, пока Аккордий ждёт повтор; пока он играет — Пробел глотается', async () => {
+  const t = setup({ type: 'echo', input: 'clap', patterns: ['ta ta ta-a'], prompt: { id: 'x', text: 'x' } }); const { run } = await import('../app/js/steps/echo.js');
+  const p = run(t.stage, t.step, t.app, t.ui); p.catch((e) => { t.error = e; });
+  const pad = () => cls(t.stage, 'echo-pad')[0];
+  try {
+    await until(() => { if (t.error) throw t.error; return t.cues.includes('listen'); }); assert.equal(t.space(), true, 'Аккордий играет образец');
+    assert.equal(pad().classList.has('hit'), false, 'образец — не стук ребёнка');
+    await until(() => t.cues.includes('clap')); await tick(5);
+    assert.equal(t.space(), true); assert.equal(pad().classList.has('hit'), true, 'стук виден на кнопке');
   } finally { t.cancel(); }
 });
